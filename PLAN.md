@@ -92,7 +92,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - loop-test: doctor output for a profile with a missing tool names that tool
 - [ ] Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart check) on the host and prints PASS/FAIL per step
   - runs on the host, so it replaces most manual verification: one command instead of several
-  - result is cached in .agentloop.local-free state (logs/selftest-PROFILE.txt) so --doctor can warn when a profile was never verified
+  - the result is written to logs/selftest-PROFILE.txt so --doctor can warn when a profile was never verified
   - loop-test: stubbed docker and tart, one passing and one failing step
 - [ ] Add a `windows` profile stub that only documents the extension point (no Dockerfile, no tests)
   - docs/ENGINES.md or docs/SETUP.md gets a "Writing a profile" section
