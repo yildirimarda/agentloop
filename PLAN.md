@@ -90,6 +90,10 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
 - [ ] Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart for apple)
   - checks are skipped when PROFILE is unset
   - loop-test: doctor output for a profile with a missing tool names that tool
+- [ ] Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart check) on the host and prints PASS/FAIL per step
+  - runs on the host, so it replaces most manual verification: one command instead of several
+  - result is cached in .agentloop.local-free state (logs/selftest-PROFILE.txt) so --doctor can warn when a profile was never verified
+  - loop-test: stubbed docker and tart, one passing and one failing step
 - [ ] Add a `windows` profile stub that only documents the extension point (no Dockerfile, no tests)
   - docs/ENGINES.md or docs/SETUP.md gets a "Writing a profile" section
 
@@ -99,7 +103,10 @@ Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because 
 
 - [ ] Add template/profiles/Dockerfile.android: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
   - linux/amd64; pin versions with build args; no emulator
-  - blocked for the real image build: needs a human to run `docker build` once on the Mac (agent sessions cannot build images). Open the PR with the blocked label and describe the command
+  - blocked for the real image build: agent sessions cannot build images. Open the PR with the blocked label and put this in the PR description:
+    - run `./run.sh --selftest android` (added in M8) or by hand: `docker build --platform linux/amd64 -f template/profiles/Dockerfile.android -t agent-android .`
+    - success: `docker run --rm --platform linux/amd64 agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
+    - failure: paste the last 30 lines of the build output into the PR and keep the checkbox unchecked
 - [ ] Add android.env profile defaults: IMAGE, PLATFORM=linux/amd64, DOCKER_MEMORY, Gradle cache volume, VERIFY_CMD
   - VERIFY_CMD runs the quiet Gradle wrapper (next item) for build, unit tests and lint
 - [ ] Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines and the first FAILED task, exit with Gradle's code
@@ -113,14 +120,19 @@ Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because 
   - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
 - [ ] Add an Android scenario to tests/loop-test.sh using stubs only
   - PROFILE=android: image, platform flag and cache volume reach docker; verify gate runs the quiet wrapper
-- [ ] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (blocked, needs a human with Colima `--vm-type vz --nested-virtualization`; record whether /dev/kvm appears and whether the emulator boots; decide go or no-go in docs/SETUP.md)
+- [ ] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (blocked, needs a human)
+  - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`
+  - success: /dev/kvm exists and an arm64 emulator image boots to the home screen (`adb wait-for-device shell getprop sys.boot_completed` returns 1)
+  - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
 
 ## Milestone 10: Apple profile (iOS and macOS)
 
 Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a throwaway Tart macOS VM driven by bash, never by the model. No GitHub macOS runners.
 
 - [ ] Add template/profiles/Dockerfile.swift (Swift toolchain on Ubuntu, arm64) and verify `swift build` and `swift test` for a SwiftPM package
-  - blocked for the real image build: needs a human to confirm the arm64 Swift image on the Mac
+  - blocked for the real image build: open the PR with the blocked label and put this in the description:
+    - run `./run.sh --selftest apple` (added in M8) or by hand: `docker build -f template/profiles/Dockerfile.swift -t agent-swift .`
+    - success: `docker run --rm agent-swift swift --version` prints the toolchain version
 - [ ] Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for the logic package
 - [ ] Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the first error), keep the exit code
 - [ ] Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after the Docker gate is green, one fix session on red, skipped when unset
@@ -130,15 +142,22 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - no host folders mounted into the VM; no signing keys inside it
   - cleanup on exit, error and Ctrl-C (trap); VM name unique per run
   - one macOS VM at a time (Apple limits to two)
-  - blocked for the first real run: needs a human with Tart and a Cirrus Labs Xcode image
+  - blocked for the first real run: open the PR with the blocked label and put this in the description:
+    - prerequisites: `brew install cirruslabs/cli/tart`, 100 GB free disk, then `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` (large download, run once)
+    - run `./run.sh --selftest apple` or `scripts/tart-verify.sh` against a tiny sample SwiftPM project
+    - success: the script prints the test summary, exits 0, and `tart list` shows no leftover run VM afterwards
 - [ ] Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the image and free disk space (60 GB minimum)
 - [ ] Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and cleanup after interruption
 - [ ] Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 and iOS 26 notes) and agentloop-macos (macOS target in the same repo, shared SwiftUI code)
 - [ ] Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which run in Tart, and why UI code must stay thin
-- [ ] Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a macOS target (blocked, needs a human; record timings and the working image name in docs/SETUP.md)
+- [ ] Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a macOS target (blocked, needs a human)
+  - steps: after the Tart item above works, run `./run.sh --selftest apple --xcode` on a sample app
+  - success: `xcodebuild test` for the iOS simulator and the macOS target both pass inside the VM
+  - record timings and the working image name in docs/SETUP.md under "Manual verification"
 
 ## Milestone 11: Cross-platform consistency
 
+- [ ] Add a "Manual verification" section to docs/SETUP.md listing every blocked step of M9 and M10 with exact commands, success criteria and where to record the result
 - [ ] Add a product-spec template (features, API contract, design tokens, acceptance criteria) that both platform repos copy from
 - [ ] Add a PLAN.md derivation helper note in docs/SETUP.md: how to split one spec into an Android and an Apple PLAN.md and keep them in sync
 - [ ] Document the private-repo, GitHub Free setup: no required checks, the merge gate lives in run.sh (local gates first), Linux-only CI, and the one-time `git mv` of ci-proposals
