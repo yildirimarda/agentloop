@@ -1928,4 +1928,31 @@ new_project tart-env
 run_sh -n 1 --set TART_CPUS=4 --set TART_MEMORY=8192 --set "HOST_VERIFY_CMD=env > $TMP/tart-env.txt"
 grep -qx 'TART_CPUS=4' "$TMP/tart-env.txt" && grep -qx 'TART_MEMORY=8192' "$TMP/tart-env.txt" && grep -qx 'TART_IMAGE=ghcr.io/cirruslabs/macos-tahoe-xcode:latest' "$TMP/tart-env.txt" || fail "TART_* settings were not exported to the host gate"
 
+# ── 56. An installed profile is active without PROFILE: run.sh falls back to the .agentloop stamp's profile=
+new_project stamp-profile
+mkdir -p "$PROJ/profiles"
+printf 'IMAGE=agent-stamp\nVERIFY_CMD="true"\n' > "$PROJ/profiles/demo.env"
+printf 'version=0.0.0\nprofile=demo\nprofile-file:profiles/demo.env\n' > "$PROJ/.agentloop"
+git -C "$PROJ" add -A && git -C "$PROJ" commit -qm "chore: installed profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "stamp profile: exited $RC"
+grep -q ' agent-stamp ' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls" | head -1)" || fail "stamp profile: the stamp's profile was not applied"
+run_sh --doctor
+expect_out "active because install.sh --profile demo recorded it in .agentloop"
+run_sh -n 1 --set IMAGE=mine
+grep -q ' mine ' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1)" || fail "stamp profile: --set IMAGE did not win over the stamp's profile"
+run_sh -n 1 --set PROFILE=
+grep -q ' agent-stamp ' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1)" && fail "stamp profile: PROFILE= (empty) must switch the profile off"
+echo 'PROFILE=' >> "$PROJ/.agentloop.local"
+run_sh --doctor
+reject_out "active because install.sh"
+sed -i.bak '/^PROFILE=/d' "$PROJ/.agentloop.local" && rm -f "$PROJ/.agentloop.local.bak"
+printf 'version=0.0.0\nprofile=gone\n' > "$PROJ/.agentloop"; git -C "$PROJ" commit -qam "chore: stamp names a missing profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "stamp profile: a missing profile file must not stop the run (rc $RC)"
+expect_out "profiles/gone.env is missing"
+new_project stamp-none
+run_sh --doctor
+reject_out "active because install.sh"
+
 echo "loop-test OK"
