@@ -1037,41 +1037,52 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
   [[ -n "$plat" ]] || plat="$({ grep -m1 -E '^FROM --platform=' "$df" 2>/dev/null || true; } | sed -E 's/^FROM --platform=([^ ]+).*/\1/')"
   tag="agentloop-selftest-$name"
   mkdir -p "$REPO_DIR/logs"
-  {
-    echo "selftest $name — $(date '+%Y-%m-%d %H:%M:%S')"
-    for c in $need; do
-      if command -v "$c" >/dev/null 2>&1; then echo "PASS host tool: $c"
-      else echo "FAIL host tool: $c not found"; fails=$((fails+1)); fi
+  : > "$out"
+  # every step is printed as it happens (a first emulated build takes many
+  # minutes) and also recorded in logs/selftest-NAME.txt
+  _say() { printf '%s\n' "$*" | tee -a "$out"; }
+  _say "selftest $name — $(date '+%Y-%m-%d %H:%M:%S')"
+  for c in $need; do
+    if command -v "$c" >/dev/null 2>&1; then _say "PASS host tool: $c"
+    else _say "FAIL host tool: $c not found"; fails=$((fails+1)); fi
+  done
+  if ! docker info >/dev/null 2>&1; then
+    _say "FAIL docker is not running"; fails=$((fails+1))
+  elif [[ ! -f "$df" ]]; then
+    _say "FAIL no Dockerfile.agent for profile $name"; fails=$((fails+1))
+  else
+    _say "... docker build ${plat:+(platform $plat) }- the first build can take 10+ minutes"
+    _blog="$(mktemp "${TMPDIR:-/tmp}/agentloop-selftest.XXXXXX")"
+    docker build ${plat:+--platform "$plat"} ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} -t "$tag" -f "$df" "$REPO_DIR" >"$_blog" 2>&1 &
+    _bpid=$!; _t0=$SECONDS
+    while kill -0 "$_bpid" 2>/dev/null; do
+      sleep 20
+      kill -0 "$_bpid" 2>/dev/null || break
+      echo "    ... building, $(( (SECONDS - _t0) / 60 )) min so far: $(tail -n 1 "$_blog" 2>/dev/null | tr -d '\r' | cut -c1-110)"
     done
-    if ! docker info >/dev/null 2>&1; then
-      echo "FAIL docker is not running"; fails=$((fails+1))
-    elif [[ ! -f "$df" ]]; then
-      echo "FAIL no Dockerfile.agent for profile $name"; fails=$((fails+1))
+    if wait "$_bpid"; then
+      _say "PASS docker build ($(basename "$(dirname "$df")")/$(basename "$df"))"
+      # Without the buildx plugin the classic builder ignores --platform and
+      # silently builds for the host architecture: catch that here.
+      _arch="$(docker image inspect -f '{{.Architecture}}' "$tag" 2>/dev/null || true)"
+      if [[ -n "$plat" && -n "$_arch" && "$_arch" != "${plat#*/}" ]]; then
+        _say "FAIL image architecture is $_arch, expected ${plat#*/}: docker ignored --platform (the classic builder does). Install buildx: brew install docker-buildx, then link it into ~/.docker/cli-plugins (docs/SETUP.md, Manual verification)"
+        fails=$((fails+1))
+      elif docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then _say "PASS image starts"
+      else _say "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
     else
-      if out_b="$(docker build ${plat:+--platform "$plat"} ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} -t "$tag" -f "$df" "$REPO_DIR" 2>&1)"; then
-        echo "PASS docker build ($(basename "$(dirname "$df")")/$(basename "$df"))"
-        # Without the buildx plugin the classic builder ignores --platform and
-        # silently builds for the host architecture: catch that here.
-        _arch="$(docker image inspect -f '{{.Architecture}}' "$tag" 2>/dev/null || true)"
-        if [[ -n "$plat" && -n "$_arch" && "$_arch" != "${plat#*/}" ]]; then
-          echo "FAIL image architecture is $_arch, expected ${plat#*/}: docker ignored --platform (the classic builder does). Install buildx: brew install docker-buildx, then link it into ~/.docker/cli-plugins (docs/SETUP.md, Manual verification)"
-          fails=$((fails+1))
-        elif docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then echo "PASS image starts"
-        else echo "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
-      else
-        echo "FAIL docker build"; printf '%s\n' "$out_b" | tail -15 | cut -c1-300 | sed 's/^/     /'; fails=$((fails+1))
-      fi
+      _say "FAIL docker build"; tail -n 15 "$_blog" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1))
     fi
-    case " $need " in
-      *" tart "*)
-        if command -v tart >/dev/null 2>&1; then
-          if tart list >/dev/null 2>&1; then echo "PASS tart list"
-          else echo "FAIL tart list"; fails=$((fails+1)); fi
-        fi ;;
-    esac
-    if (( fails )); then echo "result: FAIL ($fails step(s))"; else echo "result: PASS"; fi
-  } > "$out" 2>&1
-  cat "$out"
+    rm -f "$_blog"
+  fi
+  case " $need " in
+    *" tart "*)
+      if command -v tart >/dev/null 2>&1; then
+        if tart list >/dev/null 2>&1; then _say "PASS tart list"
+        else _say "FAIL tart list"; fails=$((fails+1)); fi
+      fi ;;
+  esac
+  if (( fails )); then _say "result: FAIL ($fails step(s))"; else _say "result: PASS"; fi
   grep -q '^result: PASS' "$out"
 }
 if [[ "$MODE" == "selftest" ]]; then

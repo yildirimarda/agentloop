@@ -1622,6 +1622,7 @@ expect_out "profile demo was never verified"
 run_sh --selftest demo
 [[ "$RC" == 0 ]] || fail "selftest: passing profile exited $RC"
 expect_out "PASS host tool: git"
+expect_out "... docker build (platform linux/amd64)"
 expect_out "PASS docker build"
 expect_out "PASS image starts"
 expect_out "result: PASS"
