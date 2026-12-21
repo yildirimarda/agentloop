@@ -1,0 +1,150 @@
+# The agent's workspace container.
+# Whatever you install here, the agent can use for local testing.
+#
+# Build:  docker build -t agent -f Dockerfile.agent .
+#
+# APPLE PROFILE (Swift on Linux). Same tools as the default image (keep the two
+# in step), plus the Swift toolchain from swift.org: `swift build` and `swift
+# test` for SwiftPM packages run here, in Docker, native on arm64. Anything that
+# needs Xcode, SwiftUI, UIKit or a simulator runs in a Tart macOS VM on the
+# host instead (scripts/tart-verify.sh), never in this container.
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ARG TF_VERSION=1.9.8
+ARG SWIFT_VERSION=6.2.1
+ARG SWIFT_SHA256=3b70a3b23b9435c37112d96ee29aa70061e23059ef9c4d3cfa4951f49c4dfedb
+
+# ── Base tools + Java (required by Spark) ────────────────────────────────────
+# python3-venv is required for `python3 -m venv` below (Headroom) — Ubuntu's
+# python3 package does not bundle ensurepip/venv on its own, so without this
+# the Headroom install step fails with "ensurepip is not available".
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates jq unzip gnupg lsb-release shellcheck \
+      python3 python3-venv openjdk-17-jre-headless \
+      binutils libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev libpython3-dev \
+      libsqlite3-0 libstdc++-13-dev libxml2-dev libncurses-dev libz3-dev pkg-config tzdata zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Node 22 (required by OpenCode) ───────────────────────────────────────────
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/*
+
+# ── GitHub CLI ───────────────────────────────────────────────────────────────
+RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+      -o /usr/share/keyrings/githubcli.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" \
+      > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update && apt-get install -y --no-install-recommends gh \
+ && rm -rf /var/lib/apt/lists/*
+
+# ── uv (Python + package management) ─────────────────────────────────────────
+RUN curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+
+# ── Terraform (detects its own arch: arm64 / amd64) ──────────────────────────
+RUN ARCH="$(dpkg --print-architecture)" \
+ && curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_${ARCH}.zip" \
+      -o /tmp/tf.zip \
+ && unzip -q /tmp/tf.zip -d /usr/local/bin \
+ && rm /tmp/tf.zip \
+ && terraform version
+
+# ── OpenCode (free engine: OpenRouter models) ────────────────────────────────
+RUN npm install -g opencode-ai
+
+# ── Claude Code (optional paid engine: Anthropic models) ─────────────────────
+# Used only when you run `./run.sh --engine claude`. Authenticates with
+# ANTHROPIC_API_KEY passed at runtime — no login flow needed in headless mode.
+RUN npm install -g @anthropic-ai/claude-code
+
+# Codex CLI (optional third engine: ./run.sh --engine codex)
+RUN npm install -g @openai/codex
+
+# Headroom (optional context-compression proxy: ./run.sh --headroom).
+# Compresses tool outputs locally before they reach the model; lossless-
+# retrievable, prompt-cache-aware. Isolated in its own venv like graphify.
+RUN python3 -m venv /opt/headroom \
+    && /opt/headroom/bin/pip install --no-cache-dir "headroom-ai[proxy]" \
+    && ln -s /opt/headroom/bin/headroom /usr/local/bin/headroom
+
+# ── Graphify: codebase knowledge graph, cuts token usage substantially ───────
+# PyPI package name is "graphifyy" (double y) — plain "graphify" on PyPI is a
+# different, unaffiliated project. The [mcp] extra ships the MCP server the
+# agent queries instead of reading whole files.
+#
+# Indexing with --code-only is pure tree-sitter: no LLM calls, no API key,
+# no network. Installed into its own venv at /opt/graphify so the MCP command
+# can point at an unambiguous interpreter.
+RUN uv venv /opt/graphify --python 3.12 \
+ && VIRTUAL_ENV=/opt/graphify uv pip install --quiet "graphifyy[mcp]" \
+ && ln -sf /opt/graphify/bin/graphify /usr/local/bin/graphify \
+ && test -x /opt/graphify/bin/graphify \
+ && /opt/graphify/bin/python -c "import graphify.serve" \
+ && chmod -R a+rX /opt/graphify
+
+# ── Swift toolchain (swift.org, Ubuntu 24.04 aarch64; checksum-pinned) ───────
+# aarch64 only: the checksum is for that tarball. The libraries the swift.org
+# install guide lists for Ubuntu 24.04 are in the first apt-get step above (a
+# second apt-get update this late in the build failed with signature errors).
+RUN test "$(dpkg --print-architecture)" = "arm64" \
+ && curl -fsSL "https://download.swift.org/swift-${SWIFT_VERSION}-release/ubuntu2404-aarch64/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE-ubuntu24.04-aarch64.tar.gz" -o /tmp/swift.tgz \
+ && echo "${SWIFT_SHA256}  /tmp/swift.tgz" | sha256sum -c - \
+ && mkdir /opt/swift && tar -xzf /tmp/swift.tgz -C /opt/swift --strip-components=1 && rm /tmp/swift.tgz
+ENV PATH="${PATH}:/opt/swift/usr/bin"
+RUN swift --version
+
+# ── ADD YOUR OWN TOOLS HERE ──────────────────────────────────────────────────
+# Examples:
+#   RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client
+#   RUN uv tool install ruff
+#   RUN npm install -g some-cli
+#
+# NOTE: we deliberately do NOT install pyspark here. Keep it as a project
+# dependency in pyproject.toml so the agent installs it with `uv sync` and
+# versions never drift. Java is already available above, so
+# `spark-submit --master local[2]` works.
+
+# ── Non-root user ────────────────────────────────────────────────────────────
+RUN useradd -m -s /bin/bash agent
+# Create /work and hand it to agent BEFORE the WORKDIR line below. WORKDIR
+# creates its target directory root-owned regardless of the active USER (at
+# least on this Docker/colima build), so without this, the agent user can't
+# write into /work at all — including the mkdir -p .../work/.venv a few
+# lines down, which failed with "Permission denied" until this was added.
+RUN mkdir -p /work && chown agent:agent /work
+USER agent
+WORKDIR /work
+
+# Pre-create the volume mount points. A fresh named volume copies ownership
+# from the image path at first mount; if the path does not exist in the
+# image, Docker creates it root-owned and opencode/claude cannot write
+# their caches (EACCES on /home/agent/.cache). Same reason /work/.venv is
+# pre-created here: the agent-venv volume that shadows it (see run.sh)
+# would otherwise land root-owned, and `uv sync` as the agent user fails
+# with "Permission denied" the moment it tries to create the venv there.
+# .swiftpm: the CACHE_VOLUMES=swiftpm volume mounts here and must start agent-owned;
+# SwiftPM's package cache (~/.cache/org.swift.swiftpm) is linked into it so it persists too.
+RUN mkdir -p /home/agent/.cache /home/agent/.claude /home/agent/.swiftpm/cache /work/.venv \
+ && ln -s /home/agent/.swiftpm/cache /home/agent/.cache/org.swift.swiftpm
+
+# ── Smoke test: a SwiftPM package must build and pass its tests in this image ─
+# (fails the image build when the toolchain is broken; also proves XCTest works)
+RUN set -e; mkdir -p /tmp/smoke/Sources/Smoke /tmp/smoke/Tests/SmokeTests; cd /tmp/smoke; \
+    printf '// swift-tools-version:6.0\nimport PackageDescription\nlet package = Package(name: "Smoke", targets: [.target(name: "Smoke"), .testTarget(name: "SmokeTests", dependencies: ["Smoke"])])\n' > Package.swift; \
+    printf 'public func answer() -> Int { 42 }\n' > Sources/Smoke/Smoke.swift; \
+    printf 'import XCTest\n@testable import Smoke\nfinal class SmokeTests: XCTestCase { func testAnswer() { XCTAssertEqual(answer(), 42) } }\n' > Tests/SmokeTests/SmokeTests.swift; \
+    (swift build && swift test) > /tmp/smoke.log 2>&1 || { tail -30 /tmp/smoke.log; exit 1; }; \
+    grep -q 'Executed 1 test, with 0 failures' /tmp/smoke.log; cd /; rm -rf /tmp/smoke /tmp/smoke.log
+
+# A git identity is REQUIRED — without it the agent cannot create commits.
+# The credential helper line makes `git push`/`git pull` over HTTPS work with
+# the GH_TOKEN env var (gh serves it as the credential). Without it, git in
+# the container has no way to authenticate and every push fails with
+# "could not read Username".
+RUN git config --global user.name  "agent" \
+ && git config --global user.email "agent@local" \
+ && git config --global --add safe.directory '*' \
+ && git config --global init.defaultBranch main \
+ && git config --global credential.https://github.com.helper '!gh auth git-credential'

@@ -662,6 +662,21 @@ done
 [[ ! -e scripts/gradle-quiet.sh && ! -e profiles/android.env && ! -e .agents/skills/agentloop-android/SKILL.md ]] || fail "android profile: uninstall left managed profile files"
 cd "$TMP"
 
+# ── 13b3. The shipped apple profile: Swift toolchain (checksum-pinned) + every default tool
+cd "$TMP"; git init -q proj7 && cd proj7 && git commit --allow-empty -q -m init
+"$ROOT/install.sh" . --profile apple >/dev/null || fail "apple profile: install failed"
+A=Dockerfile.agent
+grep -q '^FROM ubuntu:24.04$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "apple profile: image must be native (no FROM --platform)"
+grep -q 'ARG SWIFT_VERSION=' "$A" && grep -qE 'ARG SWIFT_SHA256=[0-9a-f]{64}$' "$A" && grep -q 'sha256sum -c' "$A" || fail "apple profile: Swift toolchain is not version- and checksum-pinned"
+grep -q 'ubuntu2404-aarch64' "$A" || fail "apple profile: not the Ubuntu 24.04 aarch64 toolchain"
+grep -q '/home/agent/.swiftpm' "$A" || fail "apple profile: .swiftpm mount point not pre-created"
+grep -q 'swift test' "$A" || fail "apple profile: no swift build/test smoke test in the Dockerfile"
+for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terraform; do
+  grep -q -- "$_tool" "$A" || fail "apple profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
+done
+"$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
+cd "$TMP"
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.
