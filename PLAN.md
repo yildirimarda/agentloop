@@ -161,7 +161,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - steps: after the Tart item above works, run `./run.sh --selftest apple --xcode` on a sample app
   - success: `xcodebuild test` for the iOS simulator and the macOS target both pass inside the VM
   - record timings and the working image name in docs/SETUP.md under "Manual verification"
-- [ ] Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name the safe cleanup commands
+- [x] Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name the safe cleanup commands
   - found when a full disk made apt report invalid signatures; check `df` inside a throwaway container and `docker system df`
 
 ## Milestone 11: Cross-platform consistency

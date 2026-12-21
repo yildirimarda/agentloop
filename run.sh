@@ -1131,6 +1131,17 @@ if [[ "$MODE" == "doctor" ]]; then
     d_fail "docker CLI not found (brew install docker colima)"
   elif docker info >/dev/null 2>&1; then
     d_ok "docker daemon running"; _docker_ok=1
+    # A full Docker VM disk breaks things in confusing ways (apt reports
+    # "invalid signature": root can still write, the _apt user cannot).
+    if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+      _dpct="$(docker run --rm "$IMAGE" df -Pk / 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print $5 }' || true)"
+      if [[ "$_dpct" =~ ^[0-9]+$ ]]; then
+        _dclean="docker builder prune -f  ·  docker image prune -f  ·  docker system df (shows what is large)"
+        if (( _dpct >= 95 )); then d_fail "docker disk is ${_dpct}% full — builds and apt will fail. Free space: $_dclean"
+        elif (( _dpct >= 85 )); then d_warn "docker disk is ${_dpct}% full. Free space before it fills up: $_dclean"
+        else d_ok "docker disk ${_dpct}% full"; fi
+      else d_info "docker disk usage could not be read"; fi
+    else d_info "docker disk usage not checked (image '$IMAGE' not built yet)"; fi
   else
     d_fail "docker daemon not running — colima start (or open Docker Desktop)"
   fi
