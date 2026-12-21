@@ -105,15 +105,15 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
 
 ## Milestone 9: Android profile
 
-Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because Android build tools such as aapt2 are x86-64 only.
+Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosetta, no emulation): Android build tools such as aapt2 are x86-64 only, so the image swaps in a pinned community arm64 aapt2 and points Gradle at it (verified by building a sample app, see the Dockerfile).
 
-- [ ] Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
-  - linux/amd64; pin versions with build args; no emulator
+- [x] Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
+  - native to the host architecture; pin versions with build args; no emulator
   - not blocked: the host gate (`HOST_VERIFY_CMD`, M8) builds the image on the Mac and fails the item if it breaks; do not label the PR blocked. Manual equivalent for a human:
-    - run `./run.sh --selftest android` or by hand: `docker build --platform linux/amd64 -f template/profiles/android/Dockerfile.agent -t agent-android .`
-    - success: `docker run --rm --platform linux/amd64 agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
+    - run `./run.sh --selftest android` or by hand: `docker build -f template/profiles/android/Dockerfile.agent -t agent-android .`
+    - success: `docker run --rm agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
     - failure: paste the last 30 lines of the build output into the PR and keep the checkbox unchecked
-- [ ] Add android.env profile defaults: IMAGE, PLATFORM=linux/amd64, DOCKER_MEMORY, Gradle cache volume, VERIFY_CMD
+- [ ] Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), Gradle cache volume, VERIFY_CMD
   - VERIFY_CMD runs the quiet Gradle wrapper (next item) for build, unit tests and lint
 - [ ] Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines and the first FAILED task, exit with Gradle's code
   - token budget: the full Gradle log must never reach the model
@@ -130,6 +130,8 @@ Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because 
   - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`
   - success: /dev/kvm exists and an arm64 emulator image boots to the home screen (`adb wait-for-device shell getprop sys.boot_completed` returns 1)
   - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
+- [ ] Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/profiles/android/ built with `assembleDebug` inside the image, so a broken aapt2 override is caught
+  - the manual experiment that proved the override: AGP 8.7.3, Gradle 8.9, compileSdk 35, one activity and one string resource; it produced a debug APK on arm64
 
 ## Milestone 10: Apple profile (iOS and macOS)
 

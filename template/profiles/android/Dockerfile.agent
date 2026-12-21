@@ -4,17 +4,23 @@
 # Build:  docker build -t agent -f Dockerfile.agent .
 #
 # ANDROID PROFILE. Same tools as the default image (keep the two in step), plus
-# a JDK and the Android SDK. Always linux/amd64: aapt2 and other Android build
-# tools are x86-64 only, so on Apple Silicon this runs under Rosetta/QEMU.
-# Pin versions with --build-arg. No emulator (see docs/SETUP.md, Manual verification).
+# a JDK and the Android SDK. Native on the host architecture (arm64 on Apple
+# Silicon, no Rosetta or emulation): Google ships aapt2, aapt and zipalign for
+# Linux x86-64 only, so those three are replaced with a pinned community build
+# for arm64 (below) and Gradle is told to use it. Pin versions with --build-arg.
+# No emulator (see docs/SETUP.md, Manual verification).
 
-FROM --platform=linux/amd64 ubuntu:24.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ARG TF_VERSION=1.9.8
 ARG ANDROID_CMDLINE_TOOLS=11076708
 ARG ANDROID_PLATFORM=35
 ARG ANDROID_BUILD_TOOLS=35.0.0
+# Community arm64 build of aapt2/aapt/zipalign (github.com/lzhiyong/android-sdk-tools).
+# Used only on arm64 hosts; on x86-64 the official ones from sdkmanager stay.
+ARG AAPT2_ARM64_VERSION=35.0.2
+ARG AAPT2_ARM64_SHA256=db1cea2c4454d5f9c5a802646b2d1cf560b4ee7badbe23e51ab8e1881bb50fc2
 
 # ── Base tools + JDK 17 (Gradle and the Android tools need a JDK) ────────────────────────────────────
 # python3-venv is required for `python3 -m venv` below (Headroom) — Ubuntu's
@@ -88,7 +94,7 @@ RUN uv venv /opt/graphify --python 3.12 \
 # never stop on a prompt.
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
-ENV PATH="${PATH}:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools"
+ENV PATH="${PATH}:/opt/android-sdk/cmdline-tools/latest/bin"
 RUN mkdir -p /opt/android-sdk/cmdline-tools \
  && curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS}_latest.zip" \
       -o /tmp/cmdline-tools.zip \
@@ -96,8 +102,23 @@ RUN mkdir -p /opt/android-sdk/cmdline-tools \
  && mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
  && rm /tmp/cmdline-tools.zip \
  && (yes || true) | sdkmanager --licenses >/dev/null \
- && sdkmanager "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;${ANDROID_BUILD_TOOLS}" >/dev/null \
+ && sdkmanager "platforms;android-${ANDROID_PLATFORM}" "build-tools;${ANDROID_BUILD_TOOLS}" >/dev/null \
  && sdkmanager --version
+
+# arm64 hosts: swap the x86-64-only build tools for the pinned arm64 ones, and
+# point Gradle at them (AGP otherwise downloads an x86-64 aapt2 from Maven).
+# The property goes through GRADLE_OPTS (an org.gradle.project.* system
+# property), so it survives the ~/.gradle cache volume and shells that drop
+# environment variables with dots in their names.
+RUN if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+      curl -fsSL "https://github.com/lzhiyong/android-sdk-tools/releases/download/${AAPT2_ARM64_VERSION}/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2.zip \
+   && echo "${AAPT2_ARM64_SHA256}  /tmp/aapt2.zip" | sha256sum -c - \
+   && unzip -q /tmp/aapt2.zip -d /tmp/aapt2 \
+   && for t in aapt aapt2 zipalign; do install -m 0755 "/tmp/aapt2/build-tools/$t" "/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS}/$t"; done \
+   && rm -rf /tmp/aapt2 /tmp/aapt2.zip \
+   && "/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS}/aapt2" version; \
+    fi
+ENV GRADLE_OPTS="-Dorg.gradle.project.android.aapt2FromMavenOverride=/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS}/aapt2"
 
 # ── ADD YOUR OWN TOOLS HERE ──────────────────────────────────────────────────
 # Examples:

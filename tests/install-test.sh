@@ -624,7 +624,8 @@ cd "$TMP"
 cd "$TMP"; git init -q proj6 && cd proj6 && git commit --allow-empty -q -m init
 "$ROOT/install.sh" . --profile android >/dev/null || fail "android profile: install failed"
 A=Dockerfile.agent
-grep -q '^FROM --platform=linux/amd64 ' "$A" || fail "android profile: image is not pinned to amd64"
+grep -q '^FROM ubuntu:24.04$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "android profile: image must be native (no FROM --platform)"
+grep -q 'aapt2FromMavenOverride' "$A" && grep -q 'AAPT2_ARM64_SHA256' "$A" || fail "android profile: pinned arm64 aapt2 override missing"
 grep -q 'openjdk-17-jdk-headless' "$A" || fail "android profile: no JDK"
 grep -q 'ANDROID_HOME=/opt/android-sdk' "$A" && grep -q 'sdkmanager --licenses' "$A" || fail "android profile: SDK not set up"
 grep -q '/home/agent/.gradle' "$A" || fail "android profile: .gradle mount point not pre-created"
