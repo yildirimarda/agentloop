@@ -1893,6 +1893,10 @@ Quickest path (after Milestone 8 lands): `./run.sh --selftest android` and `./ru
 
 Record results (go or no-go, Mac model, timings) below this table when you run them.
 
+### One command: `--selftest`
+
+`./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
+
 ## Quick reference
 
 ### Daily commands

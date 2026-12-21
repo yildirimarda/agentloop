@@ -76,6 +76,7 @@ RESUME_ACTIVE=0          # true during the first item of a --resume run
 RESUME_ITEM=""
 TRUST_INPUT=0           # --trust-input: accept GitHub text from non-maintainers
 ARG_TEXT=""
+SELFTEST_NAME=""
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
 # would abort modes (like --doctor) that run containers before the preflight.
@@ -206,6 +207,11 @@ Options
                             HEADROOM=1 in .agentloop.local
       --profile NAME        platform profile: defaults from profiles/NAME.env
                             (persist: PROFILE=NAME in .agentloop.local)
+      --selftest NAME       verify a profile on this machine: host tools, image
+                            build, image smoke run (and Tart when the profile
+                            needs it); PASS/FAIL per step, result in
+                            logs/selftest-NAME.txt. NAME=all checks every
+                            installed profile and skips the rest
   -m, --model ID            override the model from opencode.json
                             (OpenRouter: openrouter/vendor/model; NVIDIA NIM:
                             nvidia-nim/vendor/model, keychain entry "nvidia")
@@ -349,6 +355,7 @@ while (( $# )); do
     --max-growth)   MAX_GROWTH="${2:?--max-growth needs a number}"; shift 2 ;;
     --wait)         WAIT=1; shift ;;
     --profile)      PROFILE="${2:?--profile needs a name}"; shift 2 ;;
+    --selftest)     MODE="selftest"; SELFTEST_NAME="${2:?--selftest needs a profile name (or 'all')}"; shift 2 ;;
     --no-wait)      WAIT=0; shift ;;
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
@@ -1003,6 +1010,74 @@ image_dockerfile_hash() {   # the hash the image was built from (empty: unstampe
   [[ "$h" == "<no value>" ]] && h=""
   printf '%s' "$h"
 }
+# ── Selftest: verify a profile on the host, one PASS/FAIL line per step ────
+# A profile lives in profiles/NAME.env (installed projects) or in
+# template/profiles/NAME/ (this repository). Not installed: --selftest NAME
+# fails, --selftest all skips it, so HOST_VERIFY_CMD can be enabled early.
+selftest_env_file() {   # path of the profile's env file, empty when not installed
+  if [[ -f "$REPO_DIR/profiles/$1.env" ]]; then printf '%s' "$REPO_DIR/profiles/$1.env"
+  elif [[ -f "$REPO_DIR/template/profiles/$1/profile.env" ]]; then printf '%s' "$REPO_DIR/template/profiles/$1/profile.env"; fi
+}
+selftest_env_get() {    # selftest_env_get FILE KEY -> value (quotes stripped)
+  local v
+  v="$(grep -E "^$2=" "$1" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)"
+  case "$v" in \"*\") v="${v#\"}"; v="${v%\"}" ;; \'*\') v="${v#\'}"; v="${v%\'}" ;; esac
+  printf '%s' "$v"
+}
+selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
+  local name="$1" envf df plat need out="$REPO_DIR/logs/selftest-$1.txt" fails=0 c tag
+  envf="$(selftest_env_file "$name")"
+  plat="$(selftest_env_get "$envf" PLATFORM)"; need="$(selftest_env_get "$envf" NEED_CMDS)"
+  df="$REPO_DIR/Dockerfile.agent"
+  [[ -f "$REPO_DIR/template/profiles/$name/Dockerfile.agent" ]] && df="$REPO_DIR/template/profiles/$name/Dockerfile.agent"
+  tag="agentloop-selftest-$name"
+  mkdir -p "$REPO_DIR/logs"
+  {
+    echo "selftest $name — $(date '+%Y-%m-%d %H:%M:%S')"
+    for c in $need; do
+      if command -v "$c" >/dev/null 2>&1; then echo "PASS host tool: $c"
+      else echo "FAIL host tool: $c not found"; fails=$((fails+1)); fi
+    done
+    if ! docker info >/dev/null 2>&1; then
+      echo "FAIL docker is not running"; fails=$((fails+1))
+    elif [[ ! -f "$df" ]]; then
+      echo "FAIL no Dockerfile.agent for profile $name"; fails=$((fails+1))
+    else
+      if out_b="$(docker build ${plat:+--platform "$plat"} ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} -t "$tag" -f "$df" "$REPO_DIR" 2>&1)"; then
+        echo "PASS docker build ($(basename "$(dirname "$df")")/$(basename "$df"))"
+        if docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then echo "PASS image starts"
+        else echo "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
+      else
+        echo "FAIL docker build"; printf '%s\n' "$out_b" | tail -15 | cut -c1-300 | sed 's/^/     /'; fails=$((fails+1))
+      fi
+    fi
+    case " $need " in
+      *" tart "*)
+        if command -v tart >/dev/null 2>&1; then
+          if tart list >/dev/null 2>&1; then echo "PASS tart list"
+          else echo "FAIL tart list"; fails=$((fails+1)); fi
+        fi ;;
+    esac
+    if (( fails )); then echo "result: FAIL ($fails step(s))"; else echo "result: PASS"; fi
+  } > "$out" 2>&1
+  cat "$out"
+  grep -q '^result: PASS' "$out"
+}
+if [[ "$MODE" == "selftest" ]]; then
+  _st_rc=0
+  if [[ "$SELFTEST_NAME" == all ]]; then
+    _st_names="$({ cd "$REPO_DIR" 2>/dev/null || exit 0; ls profiles/*.env template/profiles/*/profile.env 2>/dev/null || true; } \
+      | sed -E 's|^profiles/(.*)\.env$|\1|; s|^template/profiles/([^/]*)/profile\.env$|\1|' | sort -u | tr '\n' ' ')"
+    if [[ -z "${_st_names// }" ]]; then echo "selftest: no profiles installed — nothing to check"; exit 0; fi
+    for _n in $_st_names; do selftest_one "$_n" || _st_rc=1; echo; done
+  else
+    [[ "$SELFTEST_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "selftest name must be a plain profile name like android (got '$SELFTEST_NAME')"
+    [[ -n "$(selftest_env_file "$SELFTEST_NAME")" ]] || die "profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env)"
+    selftest_one "$SELFTEST_NAME" || _st_rc=1
+  fi
+  exit "$_st_rc"
+fi
+
 if [[ "$MODE" == "build" ]]; then
   [[ -f Dockerfile.agent ]] || die "Dockerfile.agent not found in $REPO_DIR"
   docker info >/dev/null 2>&1 \
@@ -1054,6 +1129,15 @@ if [[ "$MODE" == "doctor" ]]; then
       if [[ -z "$_free_gb" ]]; then d_info "free disk space could not be read"
       elif (( _free_gb < NEED_DISK_GB )); then d_fail "only ${_free_gb} GB free, profile $PROFILE needs ${NEED_DISK_GB} GB"
       else d_ok "${_free_gb} GB free (profile needs ${NEED_DISK_GB} GB)"; fi
+    fi
+    if [[ -f "logs/selftest-$PROFILE.txt" ]]; then
+      _st_res="$(grep '^result:' "logs/selftest-$PROFILE.txt" | tail -1)"
+      case "$_st_res" in
+        "result: PASS") d_ok "selftest: verified ($(head -1 "logs/selftest-$PROFILE.txt" | sed 's/^[^—]*— //'))" ;;
+        *) d_warn "selftest: last run failed — see logs/selftest-$PROFILE.txt, then ./run.sh --selftest $PROFILE" ;;
+      esac
+    else
+      d_warn "profile $PROFILE was never verified on this machine — run ./run.sh --selftest $PROFILE"
     fi
     if [[ -n "$PLATFORM" ]] && (( _docker_ok )); then
       _arch="$(docker info --format '{{.Architecture}}' 2>/dev/null || true)"
