@@ -1,0 +1,3 @@
+# Run inside the image with sample/ mounted at /work (--selftest android). Gradle uses
+# the image's warm cache; resources.arsc in the APK proves the arm64 aapt2 override works.
+gradle --console=plain -q assembleDebug && unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q resources.arsc

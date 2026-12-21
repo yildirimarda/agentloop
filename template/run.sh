@@ -1068,7 +1068,22 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
       if [[ -n "$plat" && -n "$_arch" && "$_arch" != "${plat#*/}" ]]; then
         _say "FAIL image architecture is $_arch, expected ${plat#*/}: docker ignored --platform (the classic builder does). Install buildx: brew install docker-buildx, then link it into ~/.docker/cli-plugins (docs/SETUP.md, Manual verification)"
         fails=$((fails+1))
-      elif docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then _say "PASS image starts"
+      elif docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then
+        _say "PASS image starts"
+        # a profile may ship selftest/sample/ (a tiny project) and selftest/cmd (what to run on it)
+        _sdir="$REPO_DIR/template/profiles/$name/selftest"
+        if [[ -f "$_sdir/cmd" && -d "$_sdir/sample" ]]; then
+          # under logs/ (gitignored), not $TMPDIR: the Docker VM only shares the home directory
+          _sproj="$(mktemp -d "$REPO_DIR/logs/.selftest-sample.XXXXXX")"
+          cp -R "$_sdir/sample/." "$_sproj/"
+          _say "... sample project: $(grep -v '^#' "$_sdir/cmd" | head -1 | cut -c1-80)"
+          if docker run --rm ${plat:+--platform "$plat"} -v "$_sproj:/work" "$tag" bash -c "$(cat "$_sdir/cmd")" > "$_sproj/.selftest.log" 2>&1; then
+            _say "PASS sample project builds"
+          else
+            _say "FAIL sample project (selftest/cmd)"; tail -n 15 "$_sproj/.selftest.log" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1))
+          fi
+          rm -rf "$_sproj"
+        fi
       else _say "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
     else
       _say "FAIL docker build"; tail -n 15 "$_blog" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1))
