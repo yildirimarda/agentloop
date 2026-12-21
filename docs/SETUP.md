@@ -1885,8 +1885,9 @@ Quickest path (after Milestone 8 lands): `./run.sh --selftest android` and `./ru
 
 | Check | Command | Success |
 |---|---|---|
-| Android image builds | `docker build --platform linux/amd64 -f template/profiles/Dockerfile.android -t agent-android .` | `docker run --rm --platform linux/amd64 agent-android java -version` works |
-| Swift image builds | `docker build -f template/profiles/Dockerfile.swift -t agent-swift .` | `docker run --rm agent-swift swift --version` works |
+| Docker can build for another architecture | `docker buildx version`, then `./run.sh --selftest android` | prints a version; the selftest reports `PASS` and no "image architecture" failure. Without the buildx plugin the classic builder ignores `--platform` and silently builds an arm64 image. Install: `brew install docker-buildx && mkdir -p ~/.docker/cli-plugins && ln -sfn "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx` |
+| Android image builds | `docker build --platform linux/amd64 -f template/profiles/android/Dockerfile.agent -t agent-android .` | `docker run --rm --platform linux/amd64 agent-android java -version` works |
+| Swift image builds | `docker build -f template/profiles/apple/Dockerfile.agent -t agent-swift .` | `docker run --rm agent-swift swift --version` works |
 | Tart base image | `brew install cirruslabs/cli/tart` then `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` (about 100 GB free needed) | `tart list` shows agentloop-base |
 | Tart verify run | `scripts/tart-verify.sh` on a sample SwiftPM project | exits 0 and leaves no VM behind |
 | Android emulator (optional) | `colima start --vm-type vz --nested-virtualization` then `docker run --rm --privileged alpine ls -l /dev/kvm` | /dev/kvm exists |

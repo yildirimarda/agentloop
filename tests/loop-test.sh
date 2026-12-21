@@ -52,6 +52,7 @@ case "${1:-}" in
   info) [[ -n "${FAKE_DOCKER_ARCH:-}" ]] && echo "$FAKE_DOCKER_ARCH"; exit 0 ;;
   image)
     [[ -e "$FAKE_STATE/no_image" ]] && exit 1
+    case "$*" in *"{{.Architecture}}"*) [[ -n "${FAKE_IMAGE_ARCH:-}" ]] && echo "$FAKE_IMAGE_ARCH"; exit 0 ;; esac
     case "$*" in *"Config.Labels"*) cat "$FAKE_STATE/image_label" 2>/dev/null || echo "<no value>" ;; esac
     exit 0 ;;
   build)
@@ -1635,6 +1636,12 @@ expect_out "no such package"
 grep -q '^result: FAIL' "$PROJ/logs/selftest-demo.txt" || fail "selftest: FAIL not recorded"
 run_sh --doctor --profile demo
 expect_out "selftest: last run failed"
+FAKE_IMAGE_ARCH=arm64 run_sh --selftest demo
+[[ "$RC" == 1 ]] || fail "selftest: an arm64 image for linux/amd64 must fail (got $RC)"
+expect_out "image architecture is arm64, expected amd64"
+reject_out "PASS image starts"
+FAKE_IMAGE_ARCH=amd64 run_sh --selftest demo
+[[ "$RC" == 0 ]] || fail "selftest: matching image architecture must pass (got $RC)"
 run_sh --selftest mac
 [[ "$RC" == 0 ]] || fail "selftest: tart step failed unexpectedly (rc $RC)"
 expect_out "PASS tart list"
@@ -1650,6 +1657,13 @@ run_sh --selftest all
 [[ "$RC" == 0 ]] || fail "selftest all: exited $RC"
 expect_out "selftest demo"
 expect_out "selftest mac"
+new_project selftest-dfonly
+mkdir -p "$PROJ/template/profiles/dfonly"; printf 'FROM --platform=linux/amd64 scratch\n' > "$PROJ/template/profiles/dfonly/Dockerfile.agent"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: add dockerfile-only profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest all
+expect_out "selftest dfonly"
+grep -q 'template/profiles/dfonly/Dockerfile.agent' <<< "$(grep '^docker build' "$FAKE_STATE/docker_calls")" || fail "selftest: a Dockerfile-only profile was not built from its own Dockerfile"
+grep -q -- '--platform linux/amd64' <<< "$(grep '^docker build' "$FAKE_STATE/docker_calls" | tail -1)" || fail "selftest: platform from the Dockerfile FROM line not passed to docker build"
 new_project selftest-none
 run_sh --selftest all
 [[ "$RC" == 0 ]] || fail "selftest all without profiles must pass (got $RC)"

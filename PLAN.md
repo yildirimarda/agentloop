@@ -107,10 +107,10 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
 
 Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because Android build tools such as aapt2 are x86-64 only.
 
-- [ ] Add template/profiles/Dockerfile.android: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
+- [ ] Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
   - linux/amd64; pin versions with build args; no emulator
   - not blocked: the host gate (`HOST_VERIFY_CMD`, M8) builds the image on the Mac and fails the item if it breaks; do not label the PR blocked. Manual equivalent for a human:
-    - run `./run.sh --selftest android` or by hand: `docker build --platform linux/amd64 -f template/profiles/Dockerfile.android -t agent-android .`
+    - run `./run.sh --selftest android` or by hand: `docker build --platform linux/amd64 -f template/profiles/android/Dockerfile.agent -t agent-android .`
     - success: `docker run --rm --platform linux/amd64 agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
     - failure: paste the last 30 lines of the build output into the PR and keep the checkbox unchecked
 - [ ] Add android.env profile defaults: IMAGE, PLATFORM=linux/amd64, DOCKER_MEMORY, Gradle cache volume, VERIFY_CMD
