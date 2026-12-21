@@ -1897,6 +1897,28 @@ Record results (go or no-go, Mac model, timings) below this table when you run t
 
 `./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
 
+## Writing a profile
+
+A profile adapts agentloop to a platform (Android, Apple, ...). It is a directory in the agentloop source, `template/profiles/NAME/`, installed with `install.sh --profile NAME`:
+
+| File in `template/profiles/NAME/` | Installed as | What it does |
+|---|---|---|
+| `profile.env` | `profiles/NAME.env` | `KEY=VALUE` defaults for any setting (`PLATFORM`, `DOCKER_MEMORY`, `CACHE_VOLUMES`, `NEED_CMDS`, `NEED_DISK_GB`, `VERIFY_CMD`, ...). Only fills keys you did not set; `.agentloop.local` and flags win. It may not set `HOST_VERIFY_CMD` (that runs outside Docker). |
+| `Dockerfile.agent` | `Dockerfile.agent` | Replaces the default image (a user file: `--update` keeps your edits). |
+| `AGENTS.section.md` | appended to `AGENTS.md` once | Platform rules for the agent, between `agentloop-profile:NAME` markers. |
+| `skills/*/SKILL.md` | `.agents/skills/` | Managed skills for the platform. |
+
+To verify a profile on a machine, run `./run.sh --selftest NAME`. Set `NEED_CMDS` and `NEED_DISK_GB` in `profile.env` so `--doctor` and the selftest check the host first. Add every new file to `MANAGED_FILES` or `USER_FILES` in `install.sh` and assert it in `tests/install-test.sh`.
+
+### The `windows` profile (not implemented)
+
+There is no `windows` profile yet, on purpose: this section only marks the extension point. A Windows profile would follow the table above. The parts that need design first:
+
+- The agent runs in a Linux container, so a Windows build needs a Windows host step. That fits `HOST_VERIFY_CMD` and `NEED_CMDS` (the way the Apple profile uses Tart), not the container.
+- `run.sh` itself is bash and runs on macOS or Linux; running it on Windows means WSL, which is untested.
+
+Until someone builds it, `install.sh --profile windows` correctly fails with "no profile 'windows'".
+
 ## Quick reference
 
 ### Daily commands
