@@ -639,6 +639,11 @@ for _sk in agentloop-android agentloop-android-ui-tests; do
   [[ -z "$_probs" ]] || fail "android profile: skill $_sk: $_probs"
   (( $(wc -l < ".agents/skills/$_sk/SKILL.md") <= 120 )) || fail "android profile: skill $_sk is longer than 120 lines"
 done
+[[ -f ci-proposals/ci.yml ]] && grep -q 'git mv -f ci-proposals/ci.yml .github/workflows/ci.yml' ci-proposals/ci.yml || fail "android profile: ci-proposals/ci.yml missing or without the apply command"
+[[ "$(awk '/^jobs:/{j=1;next} j&&/^[^ #]/{j=0} j&&/^  [A-Za-z0-9_-]+:/{print $1}' ci-proposals/ci.yml)" == "ci:" ]] || fail "android profile: the CI proposal must define exactly one job named ci"
+python3 -c "import yaml" 2>/dev/null && { python3 -c "import sys,yaml; yaml.safe_load(open(sys.argv[1]))" ci-proposals/ci.yml || fail "android profile: the CI proposal is not valid YAML"; }
+! cmp -s ci-proposals/ci.yml .github/workflows/ci.yml || fail "android profile: the installer must never put the proposal into .github/workflows/"
+grep -q '^hash:ci-proposals/ci.yml=' .agentloop || fail "android profile: the CI proposal is not tracked as a user file"
 [[ -x scripts/gradle-quiet.sh ]] || fail "android profile: scripts/gradle-quiet.sh missing or not executable"
 grep -q '^scripts/gradle-quiet.sh$' <(grep '^profile-file:' .agentloop | cut -d: -f2-) || fail "android profile: gradle-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-android' profiles/android.env && grep -qx 'CACHE_VOLUMES=gradle' profiles/android.env \
@@ -653,6 +658,7 @@ for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terrafo
   grep -q -- "$_tool" "$ROOT/template/Dockerfile.agent" || fail "default Dockerfile no longer has '$_tool'; update this check"
 done
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "android profile: uninstall failed"
+[[ -e ci-proposals/ci.yml ]] || fail "android profile: uninstall removed the user's CI proposal"
 [[ ! -e scripts/gradle-quiet.sh && ! -e profiles/android.env && ! -e .agents/skills/agentloop-android/SKILL.md ]] || fail "android profile: uninstall left managed profile files"
 cd "$TMP"
 

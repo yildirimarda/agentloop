@@ -122,7 +122,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - AGENTS.md reference section explains which command to run and which to avoid
 - [x] Add skills agentloop-android (project layout, Kotlin and Compose conventions, test commands) and agentloop-android-ui-tests (Robolectric and Roborazzi screenshot tests, no emulator)
   - skills are MANAGED_FILES; assert them in tests/install-test.sh
-- [ ] Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests and lint
+- [x] Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests and lint
   - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
 - [ ] Add an Android scenario to tests/loop-test.sh using stubs only
   - PROFILE=android: image, platform flag and cache volume reach docker; verify gate runs the quiet wrapper

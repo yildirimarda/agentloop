@@ -1,0 +1,75 @@
+# PROPOSAL (inert here): Linux-only CI for an Android project.
+#
+# What changes versus the default ci.yml (which is for Python projects): the
+# job still reports a check named "ci", but it builds with Gradle — assemble,
+# unit tests and lint — on a plain ubuntu-latest runner. No macOS runner, no
+# emulator: UI is covered by Robolectric/Roborazzi unit tests on the JVM, and a
+# Gradle cache keeps repeat runs fast and cheap on a private GitHub Free repo.
+#
+# Apply it (a human step: .github/workflows/ is off-limits to the agent):
+#   git mv -f ci-proposals/ci.yml .github/workflows/ci.yml
+#
+# The job name MUST stay "ci": branch protection requires that exact check.
+# Until the project has a Gradle wrapper (gradlew), every step skips and the job
+# stays green, so a brand-new repo can merge its first PRs.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect Gradle project
+        id: gradle
+        run: |
+          if [ -f gradlew ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "no gradlew yet — Gradle steps skipped"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.gradle.outputs.found == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Caches ~/.gradle (dependencies, wrapper distribution) keyed on the build files.
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.gradle.outputs.found == 'true'
+
+      # ubuntu-latest ships the Android SDK; the plugin installs missing
+      # components itself. build = assemble + unit tests + lint.
+      - name: Build, unit tests and lint
+        if: steps.gradle.outputs.found == 'true'
+        run: ./gradlew --console=plain --stacktrace build
+
+      # Screenshot tests compare with committed goldens (Roborazzi). Runs only
+      # when the project applied the plugin.
+      - name: Verify screenshots
+        if: steps.gradle.outputs.found == 'true' && hashFiles('**/src/test/screenshots/**') != ''
+        run: ./gradlew --console=plain verifyRoborazziDebug
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.gradle.outputs.found == 'true'
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 7
