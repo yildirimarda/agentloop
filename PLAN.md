@@ -124,7 +124,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - skills are MANAGED_FILES; assert them in tests/install-test.sh
 - [x] Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests and lint
   - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
-- [ ] Add an Android scenario to tests/loop-test.sh using stubs only
+- [x] Add an Android scenario to tests/loop-test.sh using stubs only
   - PROFILE=android: image, platform flag and cache volume reach docker; verify gate runs the quiet wrapper
 - [ ] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optional experiment, not blocking: `./run.sh --selftest android --emulator` runs it on the host and writes go or no-go to logs/selftest-android.txt; the item is done when the result is recorded)
   - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`

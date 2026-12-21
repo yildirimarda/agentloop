@@ -1706,4 +1706,40 @@ _rc=0; PATH="$PWD/nogradle-bin" "$PWD/nogradle-bin/bash" "$GQ" build > gq.out 2>
 [[ "$_rc" == 127 ]] || fail "gradle-quiet: no gradle must exit 127 (got $_rc)"
 cd "$ROOT"
 
+# ── 49. PROFILE=android (the shipped files): image, no platform flag, memory, gradle volume, quiet verify gate
+new_project android-profile
+mkdir -p "$PROJ/profiles" "$PROJ/scripts"
+cp "$ROOT/template/profiles/android/profile.env" "$PROJ/profiles/android.env"
+cp "$ROOT/template/profiles/android/scripts/gradle-quiet.sh" "$PROJ/scripts/gradle-quiet.sh"
+cat > "$PROJ/gradlew" <<'GW'
+#!/usr/bin/env bash
+# fake Gradle: a noisy log; red until the fix session writes verify-ok.txt
+echo "args: $*" >> .gradlew-args
+for i in $(seq 1 500); do echo "noise line $i from gradle"; done
+if [[ ! -e verify-ok.txt ]]; then
+  echo "> Task :app:compileDebugKotlin FAILED"
+  echo "e: Foo.kt: Unresolved reference: bar"
+  exit 1
+fi
+exit 0
+GW
+chmod +x "$PROJ/gradlew" "$PROJ/scripts/gradle-quiet.sh"
+printf '.gradlew-args\n' >> "$PROJ/.gitignore"
+git -C "$PROJ" add -A && git -C "$PROJ" commit -qm "chore: android profile files" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh -n 1 --profile android
+[[ "$RC" == 0 ]] || fail "android profile: exited $RC"
+_dr="$(grep '^docker run' "$FAKE_STATE/docker_calls" | head -1)"
+grep -q ' agent-android ' <<< "$_dr" || fail "android profile: IMAGE=agent-android did not reach docker run"
+grep -q -- '--platform' <<< "$_dr" && fail "android profile: the native image must not get a --platform flag"
+grep -q -- '--memory 6g' <<< "$_dr" || fail "android profile: DOCKER_MEMORY did not reach docker run"
+grep -q '^agent-gradle-proj-[0-9]*:/home/agent/.gradle$' "$FAKE_STATE/docker_mounts" || fail "android profile: gradle cache volume not mounted"
+grep -q -- '--console=plain -q build' "$PROJ/.gradlew-args" || fail "android profile: the verify gate did not run the quiet Gradle wrapper with build"
+expect_out "verify failed (exit 1)"
+expect_out "verify: passed"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "android profile: expected the item session plus one fix session"
+grep -q "Unresolved reference: bar" "$FAKE_STATE/prompt_2.txt" || fail "android profile: the failure line is missing from the fix prompt"
+grep -q "first failure: > Task :app:compileDebugKotlin FAILED" "$FAKE_STATE/prompt_2.txt" || fail "android profile: the quiet wrapper's first-failure line is missing"
+grep -q "noise line 100 from gradle" "$FAKE_STATE/prompt_2.txt" && fail "android profile: the full Gradle log reached the model prompt"
+[[ "$(grep -c 'noise line' "$FAKE_STATE/prompt_2.txt")" -le 60 ]] || fail "android profile: too many Gradle log lines in the prompt"
+
 echo "loop-test OK"
