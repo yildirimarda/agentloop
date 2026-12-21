@@ -15,6 +15,9 @@ IMAGE="${IMAGE:-agent}"
 PLATFORM="${PLATFORM:-}"
 DOCKER_MEMORY="${DOCKER_MEMORY:-}"
 DOCKER_CPUS="${DOCKER_CPUS:-}"
+# Named cache volumes, per project, mounted only when listed: gradle, swiftpm
+# (comma-separated, e.g. CACHE_VOLUMES=gradle). Empty = none.
+CACHE_VOLUMES="${CACHE_VOLUMES:-}"
 ENGINE="${ENGINE:-opencode}"     # opencode (free, OpenRouter) | claude (paid, Anthropic)
 MODE="plan"
 COUNT=1
@@ -80,7 +83,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 #   3. the dedicated flag (--model, --rpm, --no-learn, ... see --help)
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
-  PLATFORM DOCKER_MEMORY DOCKER_CPUS
+  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
@@ -620,6 +623,17 @@ done
 [[ -z "$PLATFORM" || "$PLATFORM" =~ ^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$ ]] || die "PLATFORM must look like linux/amd64 (got '$PLATFORM')"
 [[ -z "$DOCKER_MEMORY" || "$DOCKER_MEMORY" =~ ^[1-9][0-9]*[bkmgBKMG]?$ ]] || die "DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY')"
 [[ -z "$DOCKER_CPUS" || "$DOCKER_CPUS" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS')"
+GRADLE_MOUNT=""; SWIFTPM_MOUNT=""
+if [[ -n "$CACHE_VOLUMES" ]]; then
+  _slug="$(basename "$REPO_DIR" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.\n-' '-')-$(printf '%s' "$REPO_DIR" | cksum | cut -d' ' -f1)"
+  for _c in $(printf '%s' "$CACHE_VOLUMES" | tr ',' ' '); do
+    case "$_c" in
+      gradle)  GRADLE_MOUNT="agent-gradle-$_slug:/home/agent/.gradle" ;;
+      swiftpm) SWIFTPM_MOUNT="agent-swiftpm-$_slug:/home/agent/.swiftpm" ;;
+      *) die "CACHE_VOLUMES: unknown cache '$_c' (use gradle, swiftpm)" ;;
+    esac
+  done
+fi
 for _v in AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
   case "$(printf '%s' "${!_v}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on)  printf -v "$_v" '%s' 1 ;;
@@ -773,6 +787,8 @@ in_container() {
     -v "$REPO_DIR:/work" \
     -v agent-venv:/work/.venv \
     -v agent-cache:/home/agent/.cache \
+    ${GRADLE_MOUNT:+-v "$GRADLE_MOUNT"} \
+    ${SWIFTPM_MOUNT:+-v "$SWIFTPM_MOUNT"} \
     -v agent-claude-home:/home/agent/.claude \
     ${SKILLS_MOUNT:+-v "$SKILLS_MOUNT"} \
     ${GUARD_MOUNT:+-v "$GUARD_MOUNT"} \

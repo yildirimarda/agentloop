@@ -1505,4 +1505,21 @@ run_sh --next --set DOCKER_MEMORY=lots
 run_sh --next --set DOCKER_CPUS=two
 [[ "$RC" == 1 ]] || fail "a malformed DOCKER_CPUS must be refused"
 
+# ── 43. Cache volumes: per-project named volumes, mounted only when listed
+new_project cache-off
+run_sh -n 1
+grep -q 'agent-gradle\|agent-swiftpm' "$FAKE_STATE/docker_mounts" && fail "cache volumes unset, yet one was mounted"
+new_project cache-on
+run_sh -n 1 --set CACHE_VOLUMES=gradle,swiftpm
+[[ "$RC" == 0 ]] || fail "cache volumes: exited $RC"
+grep -q '^agent-gradle-proj-[0-9]*:/home/agent/.gradle$' "$FAKE_STATE/docker_mounts" || fail "gradle volume not mounted per project"
+grep -q '^agent-swiftpm-proj-[0-9]*:/home/agent/.swiftpm$' "$FAKE_STATE/docker_mounts" || fail "swiftpm volume not mounted per project"
+_vol_on="$(grep '/home/agent/.gradle$' "$FAKE_STATE/docker_mounts" | head -1)"
+new_project cache-gradle-only
+run_sh -n 1 --set CACHE_VOLUMES=gradle
+[[ "$(grep '/home/agent/.gradle$' "$FAKE_STATE/docker_mounts" | head -1)" != "$_vol_on" ]] || fail "two projects share one gradle volume name"
+grep -q 'agent-swiftpm' "$FAKE_STATE/docker_mounts" && fail "swiftpm mounted though only gradle was listed"
+run_sh --next --set CACHE_VOLUMES=npm
+[[ "$RC" == 1 ]] || fail "an unknown cache volume must be refused"
+
 echo "loop-test OK"
