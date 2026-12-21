@@ -72,7 +72,7 @@
 
 Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh` learns the platform from a PROFILE setting. Steps are small on purpose so free models can finish them.
 
-- [ ] Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `docker build`
+- [x] Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `docker build`
   - add the keys to SETTING_KEYS in run.sh and template/run.sh; unset means no flag (current behaviour)
   - PLATFORM maps to `--platform`, DOCKER_MEMORY to `--memory`, DOCKER_CPUS to `--cpus`
   - loop-test: the docker stub records its arguments; assert the flags appear only when set

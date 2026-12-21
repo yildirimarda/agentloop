@@ -67,7 +67,7 @@ case "${1:-}" in
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --rm) shift ;;
-        --label|--name) shift 2 ;;
+        --label|--name|--platform|--memory|--cpus) shift 2 ;;
         --add-host=*) shift ;;
         -v)
           echo "$2" >> "$FAKE_STATE/docker_mounts"
@@ -1487,5 +1487,22 @@ run_sh -n 1
 expect_out "housekeeping: deleted 1 local branch(es)"
 [[ -z "$(git -C "$PROJ" branch --list agent/old-merged)" ]] || fail "prune: the branch of a merged PR was not deleted"
 [[ -n "$(git -C "$PROJ" branch --list agent/old-open)" ]] || fail "prune: a branch whose PR is not merged must be kept"
+
+# ── 42. Container limits: PLATFORM / DOCKER_MEMORY / DOCKER_CPUS reach docker run and build only when set
+new_project limits-off
+run_sh -n 1
+grep -q -- '--platform\|--memory\|--cpus' "$FAKE_STATE/docker_calls" && fail "limits unset, yet docker got a platform/memory/cpus flag"
+new_project limits-on
+run_sh -n 1 --set PLATFORM=linux/amd64 --set DOCKER_MEMORY=6g --set DOCKER_CPUS=2
+[[ "$RC" == 0 ]] || fail "limits: exited $RC"
+grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64 --memory 6g --cpus 2' || fail "limits: docker run lacks --platform/--memory/--cpus"
+run_sh --build --set PLATFORM=linux/amd64 --set DOCKER_MEMORY=6g
+grep '^docker build' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64 --memory 6g' || fail "limits: docker build lacks --platform/--memory"
+run_sh --next --set PLATFORM='linux/amd64;x'
+[[ "$RC" == 1 ]] || fail "a malformed PLATFORM must be refused"
+run_sh --next --set DOCKER_MEMORY=lots
+[[ "$RC" == 1 ]] || fail "a malformed DOCKER_MEMORY must be refused"
+run_sh --next --set DOCKER_CPUS=two
+[[ "$RC" == 1 ]] || fail "a malformed DOCKER_CPUS must be refused"
 
 echo "loop-test OK"
