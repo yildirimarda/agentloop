@@ -10,6 +10,11 @@ cd "$REPO_DIR" || exit 1
 
 PLAN="PLAN.md"
 IMAGE="${IMAGE:-agent}"
+# Optional container limits (empty = no flag, Docker defaults). PLATFORM e.g.
+# linux/amd64 (Android build tools are x86-64 only), DOCKER_MEMORY e.g. 8g.
+PLATFORM="${PLATFORM:-}"
+DOCKER_MEMORY="${DOCKER_MEMORY:-}"
+DOCKER_CPUS="${DOCKER_CPUS:-}"
 ENGINE="${ENGINE:-opencode}"     # opencode (free, OpenRouter) | claude (paid, Anthropic)
 MODE="plan"
 COUNT=1
@@ -75,6 +80,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 #   3. the dedicated flag (--model, --rpm, --no-learn, ... see --help)
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
+  PLATFORM DOCKER_MEMORY DOCKER_CPUS
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
@@ -611,6 +617,9 @@ for _v in COUNT CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_M
   # no leading zeros: bash arithmetic reads 08 as a (broken) octal number
   [[ "${!_v}" =~ ^(0|[1-9][0-9]*)$ ]] || die "$_v must be a whole number (got '${!_v}')"
 done
+[[ -z "$PLATFORM" || "$PLATFORM" =~ ^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$ ]] || die "PLATFORM must look like linux/amd64 (got '$PLATFORM')"
+[[ -z "$DOCKER_MEMORY" || "$DOCKER_MEMORY" =~ ^[1-9][0-9]*[bkmgBKMG]?$ ]] || die "DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY')"
+[[ -z "$DOCKER_CPUS" || "$DOCKER_CPUS" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS')"
 for _v in AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
   case "$(printf '%s' "${!_v}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on)  printf -v "$_v" '%s' 1 ;;
@@ -754,6 +763,9 @@ in_container() {
   # repeated CLT install prompts and a broken (ancient system) interpreter
   # the moment the host runs ruff/pytest/uv in a project managed by agentloop.
   docker run --rm \
+    ${PLATFORM:+--platform "$PLATFORM"} \
+    ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} \
+    ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} \
     --label "agentloop.repo=$REPO_DIR" \
     --label "agentloop.run=$RUN_ID" \
     ${CONTAINER_NAME:+--name "$CONTAINER_NAME"} \
@@ -937,7 +949,7 @@ if [[ "$MODE" == "build" ]]; then
     || die "Docker is not running. Start it with 'colima start' or open Docker Desktop."
   _h="$(dockerfile_hash)"
   echo "> docker build -t $IMAGE -f Dockerfile.agent .   (label agentloop.dockerfile=$_h)"
-  docker build -t "$IMAGE" --label "agentloop.dockerfile=$_h" -f Dockerfile.agent .
+  docker build ${PLATFORM:+--platform "$PLATFORM"} ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} -t "$IMAGE" --label "agentloop.dockerfile=$_h" -f Dockerfile.agent .
   exit $?
 fi
 
