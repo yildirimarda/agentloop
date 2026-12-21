@@ -87,7 +87,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - profiles/ files go into MANAGED_FILES and tests/install-test.sh in the same PR
   - bash 3.2 compatible: no associative arrays, no mapfile
   - old tags must keep working; note the compatibility in the PR description
-- [ ] Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart for apple)
+- [x] Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart for apple)
   - checks are skipped when PROFILE is unset
   - loop-test: doctor output for a profile with a missing tool names that tool
 - [ ] Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after the Docker gate is green, one fix session on red, skipped when unset

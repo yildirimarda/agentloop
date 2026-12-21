@@ -49,7 +49,7 @@ cat > "$STUBS/docker" <<'STUB'
 # docker stub — see tests/loop-test.sh
 echo "docker $*" >> "$FAKE_STATE/docker_calls"
 case "${1:-}" in
-  info) exit 0 ;;
+  info) [[ -n "${FAKE_DOCKER_ARCH:-}" ]] && echo "$FAKE_DOCKER_ARCH"; exit 0 ;;
   image)
     [[ -e "$FAKE_STATE/no_image" ]] && exit 1
     case "$*" in *"Config.Labels"*) cat "$FAKE_STATE/image_label" 2>/dev/null || echo "<no value>" ;; esac
@@ -1547,5 +1547,23 @@ run_sh --next --profile nope
 expect_out "unknown PROFILE 'nope'"
 run_sh --next --profile '../x'
 [[ "$RC" == 1 ]] || fail "a profile name with a path must be refused"
+
+# ── 45. --doctor profile checks: missing tool, disk space, platform; skipped without a profile
+new_project doctor-profile
+mkdir -p "$PROJ/profiles"
+printf 'NEED_CMDS="git no-such-tool-xyz"\nNEED_DISK_GB=999999\nPLATFORM=linux/amd64\n' > "$PROJ/profiles/demo.env"
+git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: add demo profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --doctor --profile demo
+expect_out "profile demo"
+expect_out "✓ git found"
+expect_out "✖ 'no-such-tool-xyz' not found on this host (needed by profile demo)"
+expect_out "GB free, profile demo needs 999999 GB"
+[[ "$RC" == 1 ]] || fail "doctor: a missing profile tool must fail it (got $RC)"
+FAKE_DOCKER_ARCH=aarch64 run_sh --doctor --profile demo
+expect_out "docker engine is aarch64, linux/amd64 runs under emulation"
+FAKE_DOCKER_ARCH=x86_64 run_sh --doctor --profile demo
+expect_out "✓ docker engine matches linux/amd64"
+run_sh --doctor
+reject_out "profile demo"
 
 echo "loop-test OK"
