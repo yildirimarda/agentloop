@@ -68,6 +68,103 @@
 - [x] Accept --resume [BRANCH] [N|all] so a resumed item can be followed by later ones
 - [x] Add --github-setup --list-checks / --add-check / --remove-check to change the required checks without redoing the setup
 
+## Milestone 8: Platform profiles
+
+Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh` learns the platform from a PROFILE setting. Steps are small on purpose so free models can finish them.
+
+- [ ] Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `docker build`
+  - add the keys to SETTING_KEYS in run.sh and template/run.sh; unset means no flag (current behaviour)
+  - PLATFORM maps to `--platform`, DOCKER_MEMORY to `--memory`, DOCKER_CPUS to `--cpus`
+  - loop-test: the docker stub records its arguments; assert the flags appear only when set
+- [ ] Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for them
+  - same pattern as the existing agent-venv volume; names are per project
+  - loop-test: assert the `-v` arguments for a project that enables them and for one that does not
+- [ ] Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doctor tool list
+  - profiles live in template/profiles/<name>.env as plain KEY=VALUE lines; an explicit setting always wins over a profile default
+  - an unknown profile name is a clear error; PROFILE unset keeps today's behaviour exactly
+  - loop-test: PROFILE=android sets IMAGE; `--set IMAGE=x` overrides it
+- [ ] Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md reference section and skills
+  - profiles/ files go into MANAGED_FILES and tests/install-test.sh in the same PR
+  - bash 3.2 compatible: no associative arrays, no mapfile
+  - old tags must keep working; note the compatibility in the PR description
+- [ ] Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart for apple)
+  - checks are skipped when PROFILE is unset
+  - loop-test: doctor output for a profile with a missing tool names that tool
+- [ ] Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after the Docker gate is green, one fix session on red, skipped when unset
+  - output clipped the same way as VERIFY_CMD
+  - loop-test: red then green host gate with a stub command; unset means skipped
+  - this is what makes development unattended: for this repo, put `HOST_VERIFY_CMD=./run.sh --selftest all` in .agentloop.local; items that add images or Tart scripts are then verified on the host by run.sh itself, so they are NOT labelled blocked
+  - it must run on the host, not in the container; document the trust note (it runs repo-controlled code on the Mac, so it only runs for the repo owner's own plan items)
+- [ ] Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart check) on the host and prints PASS/FAIL per step
+  - runs on the host, so it replaces most manual verification: one command instead of several
+  - the result is written to logs/selftest-PROFILE.txt so --doctor can warn when a profile was never verified
+  - loop-test: stubbed docker and tart, one passing and one failing step
+  - `--selftest all` skips profiles that are not installed yet instead of failing, so the host gate is safe to enable before M9 and M10 land
+- [ ] Add a `windows` profile stub that only documents the extension point (no Dockerfile, no tests)
+  - docs/ENGINES.md or docs/SETUP.md gets a "Writing a profile" section
+
+## Milestone 9: Android profile
+
+Everything runs in Docker. Apple Silicon needs an amd64 image (Rosetta) because Android build tools such as aapt2 are x86-64 only.
+
+- [ ] Add template/profiles/Dockerfile.android: JDK 17, Android SDK command-line tools, platform and build-tools, Gradle wrapper support
+  - linux/amd64; pin versions with build args; no emulator
+  - not blocked: the host gate (`HOST_VERIFY_CMD`, M8) builds the image on the Mac and fails the item if it breaks; do not label the PR blocked. Manual equivalent for a human:
+    - run `./run.sh --selftest android` or by hand: `docker build --platform linux/amd64 -f template/profiles/Dockerfile.android -t agent-android .`
+    - success: `docker run --rm --platform linux/amd64 agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
+    - failure: paste the last 30 lines of the build output into the PR and keep the checkbox unchecked
+- [ ] Add android.env profile defaults: IMAGE, PLATFORM=linux/amd64, DOCKER_MEMORY, Gradle cache volume, VERIFY_CMD
+  - VERIFY_CMD runs the quiet Gradle wrapper (next item) for build, unit tests and lint
+- [ ] Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines and the first FAILED task, exit with Gradle's code
+  - token budget: the full Gradle log must never reach the model
+  - loop-test or a small unit test with a fake gradlew that prints 500 lines
+- [ ] Make Gradle builds fit the 2 minute shell timeout: pre-warm the daemon and dependency cache at image build, and document running long tasks through the verify gate
+  - AGENTS.md reference section explains which command to run and which to avoid
+- [ ] Add skills agentloop-android (project layout, Kotlin and Compose conventions, test commands) and agentloop-android-ui-tests (Robolectric and Roborazzi screenshot tests, no emulator)
+  - skills are MANAGED_FILES; assert them in tests/install-test.sh
+- [ ] Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests and lint
+  - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
+- [ ] Add an Android scenario to tests/loop-test.sh using stubs only
+  - PROFILE=android: image, platform flag and cache volume reach docker; verify gate runs the quiet wrapper
+- [ ] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optional experiment, not blocking: `./run.sh --selftest android --emulator` runs it on the host and writes go or no-go to logs/selftest-android.txt; the item is done when the result is recorded)
+  - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`
+  - success: /dev/kvm exists and an arm64 emulator image boots to the home screen (`adb wait-for-device shell getprop sys.boot_completed` returns 1)
+  - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
+
+## Milestone 10: Apple profile (iOS and macOS)
+
+Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a throwaway Tart macOS VM driven by bash, never by the model. No GitHub macOS runners.
+
+- [ ] Add template/profiles/Dockerfile.swift (Swift toolchain on Ubuntu, arm64) and verify `swift build` and `swift test` for a SwiftPM package
+  - not blocked: verified by the host gate (`./run.sh --selftest apple`); do not label the PR blocked. Manual equivalent:
+    - by hand: `docker build -f template/profiles/Dockerfile.swift -t agent-swift .`
+    - success: `docker run --rm agent-swift swift --version` prints the toolchain version
+- [ ] Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for the logic package
+- [ ] Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the first error), keep the exit code
+- [ ] Add scripts/tart-verify.sh: clone a base image, boot headless, copy the repo in, run the build and test command, copy the log out, delete the VM
+  - no host folders mounted into the VM; no signing keys inside it
+  - cleanup on exit, error and Ctrl-C (trap); VM name unique per run
+  - one macOS VM at a time (Apple limits to two)
+  - not blocked once prerequisites exist: the host gate runs it. selftest clones the base image on first use (large download, run.sh prints progress). The only one-time human step is `brew install cirruslabs/cli/tart` and 100 GB free disk, which `--doctor` checks
+    - manual equivalent: `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base`
+    - run `./run.sh --selftest apple` or `scripts/tart-verify.sh` against a tiny sample SwiftPM project
+    - success: the script prints the test summary, exits 0, and `tart list` shows no leftover run VM afterwards
+- [ ] Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the image and free disk space (60 GB minimum)
+- [ ] Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and cleanup after interruption
+- [ ] Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 and iOS 26 notes) and agentloop-macos (macOS target in the same repo, shared SwiftUI code)
+- [ ] Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which run in Tart, and why UI code must stay thin
+- [ ] Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a macOS target (not blocking: run by the host gate)
+  - steps: after the Tart item above works, run `./run.sh --selftest apple --xcode` on a sample app
+  - success: `xcodebuild test` for the iOS simulator and the macOS target both pass inside the VM
+  - record timings and the working image name in docs/SETUP.md under "Manual verification"
+
+## Milestone 11: Cross-platform consistency
+
+- [ ] Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step of M9 and M10 with exact commands, success criteria and where to record the result
+- [ ] Add a product-spec template (features, API contract, design tokens, acceptance criteria) that both platform repos copy from
+- [ ] Add a PLAN.md derivation helper note in docs/SETUP.md: how to split one spec into an Android and an Apple PLAN.md and keep them in sync
+- [ ] Document the private-repo, GitHub Free setup: no required checks, the merge gate lives in run.sh (local gates first), Linux-only CI, and the one-time `git mv` of ci-proposals
+
 ## Discovered
 
 <!-- Work the agent found while building. Promote with ./run.sh --replan. -->

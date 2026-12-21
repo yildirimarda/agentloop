@@ -1877,6 +1877,22 @@ $ ./run.sh --init "<description>"
 
 ---
 
+## Manual verification (one-time, per machine)
+
+Agent sessions run inside Docker and cannot build images, start Tart VMs or boot emulators. The items below are therefore checked once by a human, per machine, not per app. Once they pass, `run.sh` does all of this automatically for every project.
+
+Quickest path (after Milestone 8 lands): `./run.sh --selftest android` and `./run.sh --selftest apple`.
+
+| Check | Command | Success |
+|---|---|---|
+| Android image builds | `docker build --platform linux/amd64 -f template/profiles/Dockerfile.android -t agent-android .` | `docker run --rm --platform linux/amd64 agent-android java -version` works |
+| Swift image builds | `docker build -f template/profiles/Dockerfile.swift -t agent-swift .` | `docker run --rm agent-swift swift --version` works |
+| Tart base image | `brew install cirruslabs/cli/tart` then `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` (about 100 GB free needed) | `tart list` shows agentloop-base |
+| Tart verify run | `scripts/tart-verify.sh` on a sample SwiftPM project | exits 0 and leaves no VM behind |
+| Android emulator (optional) | `colima start --vm-type vz --nested-virtualization` then `docker run --rm --privileged alpine ls -l /dev/kvm` | /dev/kvm exists |
+
+Record results (go or no-go, Mac model, timings) below this table when you run them.
+
 ## Quick reference
 
 ### Daily commands
