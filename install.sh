@@ -31,6 +31,10 @@
 #                        have parts of the setup. Housekeeping (stamp,
 #                        .gitignore) still runs; later full --update fills in
 #                        the rest.
+#   --profile NAME       also install a platform profile from template/profiles/NAME/
+#                        (profiles/NAME.env, its Dockerfile.agent in place of the
+#                        default, an AGENTS.md section, its skills). Remembered
+#                        in the stamp, so --update refreshes it without the flag
 #   --uninstall          remove agentloop's managed files and the .agentloop
 #                        stamp; your files (PLAN.md, AGENTS.md, opencode.json,
 #                        Dockerfile.agent, ci.yml, release.yml) and the merged
@@ -75,6 +79,7 @@ DRY=0
 CHECKMODE=0
 UNINSTALL=0
 ONLY=""
+PROFILE_NAME=""
 MODEL=""
 SMALL_MODEL=""
 CONFLICTS=0
@@ -134,6 +139,7 @@ file_group() {
     PLAN.md|AGENTS.md)                        echo plan ;;
     CLAUDE.md|.mcp.json|.claude/settings.json) echo claude ;;
     .agents/skills/*)                         echo skills ;;
+    profiles/*)                               echo config ;;
     *)                                        echo other ;;
   esac
 }
@@ -151,6 +157,7 @@ while (( $# )); do
     --dry-run)      DRY=1; shift ;;
     --check)        CHECKMODE=1; shift ;;
     --uninstall)    UNINSTALL=1; shift ;;
+    --profile)      PROFILE_NAME="${2:?--profile needs a name}"; shift 2 ;;
     --only)         ONLY="${2:?--only needs a comma-separated group list}"; shift 2 ;;
     --model)        MODEL="${2:?--model needs an id}"; shift 2 ;;
     --small-model)  SMALL_MODEL="${2:?--small-model needs an id}"; shift 2 ;;
@@ -205,6 +212,10 @@ if (( UNINSTALL )); then
       if (( DRY )); then note "[dry] remove  $f"; else rm -f "$TARGET/$f"; note "removed   $f"; fi
     fi
   done
+  while IFS= read -r pf; do
+    [[ -n "$pf" && -e "$TARGET/$pf" ]] || continue
+    if (( DRY )); then note "[dry] remove  $pf"; else rm -f "$TARGET/$pf"; note "removed   $pf"; fi
+  done < <({ grep '^profile-file:' "$STAMP" 2>/dev/null || true; } | cut -d: -f2-)
   while IFS= read -r nf; do
     [[ -n "$nf" ]] || continue
     if (( DRY )); then note "[dry] remove  ${nf#"$TARGET"/}"; else rm -f "$nf"; note "removed   ${nf#"$TARGET"/}"; fi
@@ -213,7 +224,7 @@ if (( UNINSTALL )); then
   # Emptied agentloop-* skill directories go too; .agents/skills and .agents
   # only when nothing of yours is left in them (rmdir refuses non-empty dirs).
   if (( ! DRY )); then
-    for d in "$TARGET"/.agents/skills/agentloop-* "$TARGET/.agents/skills" "$TARGET/.agents"; do
+    for d in "$TARGET"/.agents/skills/agentloop-* "$TARGET/.agents/skills" "$TARGET/.agents" "$TARGET/profiles"; do
       if [[ -d "$d" ]]; then rmdir "$d" 2>/dev/null || true; fi
     done
   fi
@@ -280,7 +291,49 @@ if ! git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
 The loop needs git + GitHub to work. Use --force to install anyway."
 fi
 
-echo "> installing agentloop $VERSION ($REF_USED) into $TARGET"
+# ── Platform profile (optional): template/profiles/NAME/ ─────────────────────
+# profile.env -> profiles/NAME.env, Dockerfile.agent -> replaces the default,
+# AGENTS.section.md -> appended to AGENTS.md, skills/*/SKILL.md -> managed skills.
+PROFILE_DIR=""; PROFILE_MANAGED=""
+if [[ -z "$PROFILE_NAME" ]] && (( STAMPED )); then
+  PROFILE_NAME="$({ grep '^profile=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2)"
+fi
+if [[ -n "$PROFILE_NAME" ]]; then
+  [[ "$PROFILE_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "--profile must be a plain name like android (got '$PROFILE_NAME')"
+  PROFILE_DIR="$SRC/template/profiles/$PROFILE_NAME"
+  if [[ ! -d "$PROFILE_DIR" ]]; then
+    _avail="$({ ls "$SRC/template/profiles" 2>/dev/null || true; } | tr '\n' ' ')"
+    die "agentloop $VERSION has no profile '$PROFILE_NAME' (available: ${_avail:-none})"
+  fi
+  [[ -f "$PROFILE_DIR/profile.env" ]] && PROFILE_MANAGED="profiles/$PROFILE_NAME.env"
+  for _sk in "$PROFILE_DIR"/skills/*/SKILL.md; do
+    [[ -f "$_sk" ]] || continue
+    PROFILE_MANAGED="$PROFILE_MANAGED
+.agents/skills/$(basename "$(dirname "$_sk")")/SKILL.md"
+  done
+fi
+# where a USER file comes from: the profile's own Dockerfile.agent wins
+user_src() {
+  if [[ "$1" == "Dockerfile.agent" && -n "$PROFILE_DIR" && -f "$PROFILE_DIR/Dockerfile.agent" ]]; then
+    echo "$PROFILE_DIR/Dockerfile.agent"
+  else echo "$SRC/template/$1"; fi
+}
+profile_src() {   # target path of a profile-managed file -> its source
+  case "$1" in
+    profiles/*.env) echo "$PROFILE_DIR/profile.env" ;;
+    .agents/skills/*/SKILL.md) _n="${1#.agents/skills/}"; echo "$PROFILE_DIR/skills/${_n%/SKILL.md}/SKILL.md" ;;
+  esac
+}
+copy_profile_agents_section() {
+  local sec="$PROFILE_DIR/AGENTS.section.md" dest="$TARGET/AGENTS.md" mark="<!-- agentloop-profile:$PROFILE_NAME -->"
+  [[ -f "$sec" && -f "$dest" ]] || return 0
+  if grep -qF "$mark" "$dest"; then note "unchanged  AGENTS.md (profile section)"; return; fi
+  (( DRY )) && { note "[dry] append    AGENTS.md (profile $PROFILE_NAME section)"; return; }
+  { printf '\n%s\n' "$mark"; cat "$sec"; printf '\n<!-- /agentloop-profile:%s -->\n' "$PROFILE_NAME"; } >> "$dest"
+  note "appended   AGENTS.md (profile $PROFILE_NAME section)"
+}
+
+echo "> installing agentloop $VERSION ($REF_USED) into $TARGET${PROFILE_NAME:+ [profile: $PROFILE_NAME]}"
 echo
 
 stored_hash() {
@@ -292,15 +345,15 @@ stored_hash() {
 # A file this installer knows about may be missing from the template it is
 # installing — e.g. the installer from main with `--ref` pointing at an older
 # release. Skip it instead of failing the whole install.
-in_template() {
-  [[ -e "$SRC/template/$1" ]] && return 0
+in_template() {   # REL [SRC-PATH]
+  [[ -e "${2:-$SRC/template/$1}" ]] && return 0
   note "skipped    $1 (not part of agentloop $VERSION)"
   return 1
 }
 
-copy_managed() {
-  local rel="$1" src="$SRC/template/$1" dest="$TARGET/$1"
-  in_template "$rel" || return 0
+copy_managed() {   # REL [SRC-PATH override, used for profile files]
+  local rel="$1" src="${2:-$SRC/template/$1}" dest="$TARGET/$1"
+  in_template "$rel" "$src" || return 0
   if [[ ! -e "$dest" ]]; then
     (( DRY )) && { note "[dry] install   $rel"; return; }
     mkdir -p "$(dirname "$dest")"; cp "$src" "$dest"; note "installed  $rel"
@@ -320,9 +373,9 @@ copy_managed() {
 }
 
 # ── User files: installed once, never touched again ─────────────────────────
-copy_user() {
-  local rel="$1" src="$SRC/template/$1" dest="$TARGET/$1"
-  in_template "$rel" || return 0
+copy_user() {   # REL [SRC-PATH override, used for a profile's Dockerfile.agent]
+  local rel="$1" src="${2:-$SRC/template/$1}" dest="$TARGET/$1"
+  in_template "$rel" "$src" || return 0
   if [[ ! -e "$dest" ]]; then
     (( DRY )) && { note "[dry] install   $rel"; return; }
     mkdir -p "$(dirname "$dest")"; cp "$src" "$dest"; note "installed  $rel"
@@ -455,7 +508,14 @@ copy_ci() {
 }
 
 for f in "${MANAGED_FILES[@]}"; do if selected "$f"; then copy_managed "$f"; fi; done
-for f in "${USER_FILES[@]}";    do if selected "$f"; then copy_user "$f";    fi; done
+for f in "${USER_FILES[@]}";    do if selected "$f"; then copy_user "$f" "$(user_src "$f")"; fi; done
+if [[ -n "$PROFILE_MANAGED" ]]; then
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    if selected "$f"; then copy_managed "$f" "$(profile_src "$f")"; fi
+  done <<<"$PROFILE_MANAGED"
+  if selected "AGENTS.md"; then copy_profile_agents_section; fi
+fi
 if selected ".github/workflows/ci.yml"; then copy_ci; fi
 if selected "CLAUDE.md"; then merge_claude_md; fi
 if selected ".mcp.json"; then merge_json ".mcp.json" "$MERGE_MCP"; fi
@@ -476,9 +536,13 @@ if (( ! DRY )); then
     echo "repo=$REPO"
     echo "installed=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     [[ -n "$ONLY" ]] && echo "only=$ONLY"
+    [[ -n "$PROFILE_NAME" ]] && echo "profile=$PROFILE_NAME"
+    while IFS= read -r f; do
+      [[ -n "$f" ]] && echo "profile-file:$f"
+    done <<<"$PROFILE_MANAGED"
     for f in "${USER_FILES[@]}"; do
-      if selected "$f" && [[ -e "$SRC/template/$f" ]]; then
-        echo "hash:$f=$(filehash "$SRC/template/$f")"
+      if selected "$f" && [[ -e "$(user_src "$f")" ]]; then
+        echo "hash:$f=$(filehash "$(user_src "$f")")"
       fi
     done
   } > "$STAMP"
