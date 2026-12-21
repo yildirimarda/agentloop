@@ -87,6 +87,17 @@ esac
 exit 0
 STUB
 
+cat > "$STUBS/df" <<'STUB'
+#!/usr/bin/env bash
+# df stub: FAKE_DF_PCT makes the Docker VM disk look that full; otherwise the real df
+if [[ -n "${FAKE_DF_PCT:-}" && "$*" == "-Pk /" ]]; then
+  echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+  echo "overlay 100000 ${FAKE_DF_PCT}000 1 ${FAKE_DF_PCT}% /"
+  exit 0
+fi
+exec /bin/df "$@"
+STUB
+
 cat > "$STUBS/tart" <<'STUB'
 #!/usr/bin/env bash
 echo "tart $*" >> "$FAKE_STATE/tart_calls"
@@ -1741,5 +1752,23 @@ grep -q "Unresolved reference: bar" "$FAKE_STATE/prompt_2.txt" || fail "android 
 grep -q "first failure: > Task :app:compileDebugKotlin FAILED" "$FAKE_STATE/prompt_2.txt" || fail "android profile: the quiet wrapper's first-failure line is missing"
 grep -q "noise line 100 from gradle" "$FAKE_STATE/prompt_2.txt" && fail "android profile: the full Gradle log reached the model prompt"
 [[ "$(grep -c 'noise line' "$FAKE_STATE/prompt_2.txt")" -le 60 ]] || fail "android profile: too many Gradle log lines in the prompt"
+
+# ── 50. --doctor: Docker VM disk usage (ok below 85%, warning from 85%, failure from 95%)
+new_project doctor-disk
+FAKE_DF_PCT=40 run_sh --doctor
+expect_out "docker disk 40% full"
+FAKE_DF_PCT=88 run_sh --doctor
+expect_out "docker disk is 88% full. Free space before it fills up"
+reject_out "✖ docker disk"
+expect_out "⚠ docker disk is 88% full"
+FAKE_DF_PCT=97 run_sh --doctor
+expect_out "docker disk is 97% full — builds and apt will fail"
+expect_out "docker builder prune"
+expect_out "✖ docker disk is 97% full"
+[[ "$RC" == 1 ]] || fail "doctor: a 97% full disk must fail (rc $RC)"
+touch "$FAKE_STATE/no_image"
+FAKE_DF_PCT=97 run_sh --doctor
+expect_out "docker disk usage not checked"
+rm -f "$FAKE_STATE/no_image"
 
 echo "loop-test OK"
