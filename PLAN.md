@@ -76,7 +76,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - add the keys to SETTING_KEYS in run.sh and template/run.sh; unset means no flag (current behaviour)
   - PLATFORM maps to `--platform`, DOCKER_MEMORY to `--memory`, DOCKER_CPUS to `--cpus`
   - loop-test: the docker stub records its arguments; assert the flags appear only when set
-- [ ] Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for them
+- [x] Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for them
   - same pattern as the existing agent-venv volume; names are per project
   - loop-test: assert the `-v` arguments for a project that enables them and for one that does not
 - [ ] Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doctor tool list
