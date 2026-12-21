@@ -674,6 +674,15 @@ grep -q 'swift test' "$A" || fail "apple profile: no swift build/test smoke test
 for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terraform; do
   grep -q -- "$_tool" "$A" || fail "apple profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
 done
+[[ -f profiles/apple.env ]] || fail "apple profile: profiles/apple.env not installed"
+grep -qx 'IMAGE=agent-swift' profiles/apple.env && grep -qx 'CACHE_VOLUMES=swiftpm' profiles/apple.env \
+  && grep -q '^VERIFY_CMD=scripts/swift-quiet.sh ' profiles/apple.env || fail "apple profile: apple.env lacks IMAGE, CACHE_VOLUMES or VERIFY_CMD"
+grep -qE '^(PLATFORM|HOST_VERIFY_CMD|NEED_CMDS)=' profiles/apple.env && fail "apple profile: apple.env must not set PLATFORM, HOST_VERIFY_CMD or (yet) NEED_CMDS"
+_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run.sh")"
+for _k in $(grep -oE '^[A-Z_]+=' profiles/apple.env | tr -d =); do
+  grep -qw -- "$_k" <<< "$_keys" || fail "apple profile: apple.env sets '$_k', which is not a run.sh setting"
+done
+grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: apple.env not recorded as a profile file"
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
 cd "$TMP"
 
