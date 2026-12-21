@@ -163,7 +163,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - record timings and the working image name in docs/SETUP.md under "Manual verification"
 - [x] Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name the safe cleanup commands
   - found when a full disk made apt report invalid signatures; check `df` inside a throwaway container and `docker system df`
-- [ ] Make an installed profile active without a manual step: when PROFILE is unset, run.sh falls back to the `profile=` line of the `.agentloop` stamp that `install.sh --profile NAME` writes
+- [x] Make an installed profile active without a manual step: when PROFILE is unset, run.sh falls back to the `profile=` line of the `.agentloop` stamp that `install.sh --profile NAME` writes
   - today `install.sh --profile apple` installs profiles/apple.env but run.sh ignores it until PROFILE=apple is set in .agentloop.local (found while testing --doctor); explicit PROFILE and `--profile` keep winning
   - loop-test: stamp with `profile=demo` selects profiles/demo.env; an explicit setting still overrides; no stamp line means no profile
 

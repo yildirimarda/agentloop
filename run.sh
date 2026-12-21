@@ -212,7 +212,9 @@ Options
                             delaying context compaction. Persist with
                             HEADROOM=1 in .agentloop.local
       --profile NAME        platform profile: defaults from profiles/NAME.env
-                            (persist: PROFILE=NAME in .agentloop.local)
+                            (persist: PROFILE=NAME in .agentloop.local; a profile
+                            installed with install.sh --profile is picked up from
+                            the .agentloop stamp, PROFILE= switches it off)
       --selftest NAME       verify a profile on this machine: host tools, image
                             build, image smoke run (and Tart when the profile
                             needs it); PASS/FAIL per step, result in
@@ -648,6 +650,17 @@ case "$ENGINE" in
   *) die "unknown engine: '$ENGINE' (use opencode, claude or codex)" ;;
 esac
 
+# An installed profile is active without a manual step: install.sh --profile NAME
+# records `profile=NAME` in the .agentloop stamp, and PROFILE falls back to it.
+# Anything explicit wins: --profile, PROFILE=NAME, and PROFILE= (empty: no profile).
+PROFILE_FROM_STAMP=0
+if [[ -z "$PROFILE" && "$EXPLICIT_KEYS" != *" PROFILE "* && -f "$REPO_DIR/.agentloop" ]]; then
+  _sp="$({ grep '^profile=' "$REPO_DIR/.agentloop" 2>/dev/null || true; } | head -1 | cut -d= -f2 | tr -d '\r')"
+  if [[ "$_sp" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    if [[ -f "$REPO_DIR/profiles/$_sp.env" ]]; then PROFILE="$_sp"; PROFILE_FROM_STAMP=1
+    else echo "warning: .agentloop says profile '$_sp' but profiles/$_sp.env is missing — running without a profile (re-run install.sh --profile $_sp)" >&2; fi
+  fi
+fi
 # Profile defaults: fill every key the user did not set (neither through
 # .agentloop.local/--set nor through a dedicated flag that changed the value).
 if [[ -n "$PROFILE" ]]; then
@@ -1200,6 +1213,7 @@ if [[ "$MODE" == "doctor" ]]; then
 
   if [[ -n "$PROFILE" ]]; then
     d_head "profile $PROFILE"
+    if (( PROFILE_FROM_STAMP )); then d_info "active because install.sh --profile $PROFILE recorded it in .agentloop (PROFILE= in .agentloop.local turns it off)"; fi
     for _c in $NEED_CMDS; do
       if command -v "$_c" >/dev/null 2>&1; then d_ok "$_c found"
       else d_fail "'$_c' not found on this host (needed by profile $PROFILE) — install it first"; fi
