@@ -118,7 +118,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
 - [x] Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines and the first FAILED task, exit with Gradle's code
   - token budget: the full Gradle log must never reach the model
   - loop-test or a small unit test with a fake gradlew that prints 500 lines
-- [ ] Make Gradle builds fit the 2 minute shell timeout: pre-warm the daemon and dependency cache at image build, and document running long tasks through the verify gate
+- [x] Make Gradle builds fit the 2 minute shell timeout: pre-warm the daemon and dependency cache at image build, and document running long tasks through the verify gate
   - AGENTS.md reference section explains which command to run and which to avoid
 - [ ] Add skills agentloop-android (project layout, Kotlin and Compose conventions, test commands) and agentloop-android-ui-tests (Robolectric and Roborazzi screenshot tests, no emulator)
   - skills are MANAGED_FILES; assert them in tests/install-test.sh

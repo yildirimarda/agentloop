@@ -630,6 +630,8 @@ grep -q 'openjdk-17-jdk-headless' "$A" || fail "android profile: no JDK"
 grep -q 'ANDROID_HOME=/opt/android-sdk' "$A" && grep -q 'sdkmanager --licenses' "$A" || fail "android profile: SDK not set up"
 grep -q '/home/agent/.gradle' "$A" || fail "android profile: .gradle mount point not pre-created"
 [[ -f profiles/android.env ]] || fail "android profile: profiles/android.env not installed"
+grep -q '^<!-- agentloop-profile:android -->$' AGENTS.md && grep -q 'scripts/gradle-quiet.sh' AGENTS.md && grep -q '2 minutes' AGENTS.md || fail "android profile: AGENTS.md lacks the Gradle section"
+grep -q 'ARG GRADLE_VERSION' Dockerfile.agent && grep -q 'ARG WARM_GRADLE' Dockerfile.agent || fail "android profile: Gradle install / warm-up missing from the Dockerfile"
 [[ -x scripts/gradle-quiet.sh ]] || fail "android profile: scripts/gradle-quiet.sh missing or not executable"
 grep -q '^scripts/gradle-quiet.sh$' <(grep '^profile-file:' .agentloop | cut -d: -f2-) || fail "android profile: gradle-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-android' profiles/android.env && grep -qx 'CACHE_VOLUMES=gradle' profiles/android.env \
