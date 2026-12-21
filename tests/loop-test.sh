@@ -1771,4 +1771,27 @@ FAKE_DF_PCT=97 run_sh --doctor
 expect_out "docker disk usage not checked"
 rm -f "$FAKE_STATE/no_image"
 
+# ── 51. --selftest sample project: a profile's selftest/sample is mounted and selftest/cmd decides
+new_project selftest-sample
+_sd="$PROJ/template/profiles/smp/selftest"; mkdir -p "$_sd/sample"
+printf 'FROM scratch\n' > "$PROJ/template/profiles/smp/Dockerfile.agent" 2>/dev/null || { mkdir -p "$PROJ/template/profiles/smp"; printf 'FROM scratch\n' > "$PROJ/template/profiles/smp/Dockerfile.agent"; }
+echo "marker" > "$_sd/sample/marker.txt"
+printf '# comment line\ntest -f marker.txt && test "$(cat marker.txt)" = marker\n' > "$_sd/cmd"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: add sample profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest smp
+[[ "$RC" == 0 ]] || fail "selftest sample: passing sample exited $RC"
+expect_out "PASS image starts"
+expect_out "PASS sample project builds"
+printf 'test -f no-such-file.txt\n' > "$_sd/cmd"
+git -C "$PROJ" commit -qam "chore: failing sample" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest smp
+[[ "$RC" == 1 ]] || fail "selftest sample: a failing selftest/cmd must exit 1 (got $RC)"
+expect_out "FAIL sample project"
+grep -q '^result: FAIL' "$PROJ/logs/selftest-smp.txt" || fail "selftest sample: FAIL not recorded"
+new_project selftest-nosample
+mkdir -p "$PROJ/template/profiles/plain"; printf 'FROM scratch\n' > "$PROJ/template/profiles/plain/Dockerfile.agent"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: plain profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest plain
+reject_out "sample project"
+
 echo "loop-test OK"

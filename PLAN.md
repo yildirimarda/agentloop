@@ -130,7 +130,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`
   - success: /dev/kvm exists and an arm64 emulator image boots to the home screen (`adb wait-for-device shell getprop sys.boot_completed` returns 1)
   - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
-- [ ] Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/profiles/android/ built with `assembleDebug` inside the image, so a broken aapt2 override is caught
+- [x] Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/profiles/android/ built with `assembleDebug` inside the image, so a broken aapt2 override is caught
   - the manual experiment that proved the override: AGP 8.7.3, Gradle 8.9, compileSdk 35, one activity and one string resource; it produced a debug APK on arm64
 - [ ] Verify a Roborazzi screenshot test runs in the arm64 android image (Robolectric `GraphicsMode.NATIVE` on Linux arm64) and record the result in the agentloop-android-ui-tests skill
   - sample: the warm-up app plus one Compose test; if native graphics fails, record the workaround or the limit
