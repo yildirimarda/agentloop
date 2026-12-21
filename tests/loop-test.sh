@@ -102,6 +102,7 @@ cat > "$STUBS/tart" <<'STUB'
 #!/usr/bin/env bash
 echo "tart $*" >> "$FAKE_STATE/tart_calls"
 [[ -n "${FAKE_TART_FAIL:-}" ]] && exit 1
+[[ "${1:-}" == list && -n "${FAKE_TART_LEFTOVER:-}" ]] && echo "agentloop-run-1-1"
 exit 0
 STUB
 
@@ -1851,5 +1852,34 @@ rm bin/swift; _rc=0; PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" build > sq.out 2>&1 |
 _rc=0; PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" > sq.out 2>&1 || _rc=$?
 [[ "$_rc" == 2 ]] || fail "swift-quiet: no arguments must exit 2 (got $_rc)"
 cd "$ROOT"
+
+# ── 54. --selftest tart sample: selftest/tart/{sample,cmd} + scripts/tart-verify.sh run with the sample; leftover VM fails
+new_project selftest-tart
+_tp="$PROJ/template/profiles/tp"; mkdir -p "$_tp/selftest/tart/sample" "$_tp/scripts"
+printf 'FROM scratch\n' > "$_tp/Dockerfile.agent"; printf 'NEED_CMDS="git tart"\n' > "$_tp/profile.env"
+echo marker > "$_tp/selftest/tart/sample/marker.txt"; printf '# note\ntest -f marker.txt\n' > "$_tp/selftest/tart/cmd"
+cat > "$_tp/scripts/tart-verify.sh" <<'FT'
+#!/usr/bin/env bash
+# fake tart-verify: records its environment, runs the command in the sample directory
+echo "TART_PROJECT=$TART_PROJECT args=$*" > "$FAKE_STATE/tart_verify_call"
+[[ "$1" == "--" ]] && shift
+cd "$TART_PROJECT" && "$@"
+FT
+chmod +x "$_tp/scripts/tart-verify.sh"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: tart sample profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest tp
+[[ "$RC" == 0 ]] || fail "selftest tart: passing sample exited $RC"
+expect_out "PASS tart list"
+expect_out "PASS tart sample"
+expect_out "PASS no leftover VM"
+grep -q "TART_PROJECT=.*selftest/tart/sample args=-- bash -c" "$FAKE_STATE/tart_verify_call" || fail "selftest tart: tart-verify.sh did not get the sample project and command"
+printf 'test -f no-such.txt\n' > "$_tp/selftest/tart/cmd"; git -C "$PROJ" commit -qam "chore: failing tart sample" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest tp
+[[ "$RC" == 1 ]] || fail "selftest tart: a failing sample must exit 1 (got $RC)"
+expect_out "FAIL tart sample"
+printf 'test -f marker.txt\n' > "$_tp/selftest/tart/cmd"; git -C "$PROJ" commit -qam "chore: passing again" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+FAKE_TART_LEFTOVER=1 run_sh --selftest tp
+[[ "$RC" == 1 ]] || fail "selftest tart: a leftover VM must fail the selftest (got $RC)"
+expect_out "FAIL a run VM was left behind"
 
 echo "loop-test OK"

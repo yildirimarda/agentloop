@@ -679,14 +679,20 @@ done
 grep -q '^profile-file:scripts/swift-quiet.sh$' .agentloop || fail "apple profile: swift-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-swift' profiles/apple.env && grep -qx 'CACHE_VOLUMES=swiftpm' profiles/apple.env \
   && grep -q '^VERIFY_CMD=scripts/swift-quiet.sh ' profiles/apple.env || fail "apple profile: apple.env lacks IMAGE, CACHE_VOLUMES or VERIFY_CMD"
-grep -qE '^(PLATFORM|HOST_VERIFY_CMD|NEED_CMDS)=' profiles/apple.env && fail "apple profile: apple.env must not set PLATFORM, HOST_VERIFY_CMD or (yet) NEED_CMDS"
+grep -qE '^(PLATFORM|HOST_VERIFY_CMD)=' profiles/apple.env && fail "apple profile: apple.env must not set PLATFORM or HOST_VERIFY_CMD"
+grep -qx 'NEED_CMDS=tart' profiles/apple.env || fail "apple profile: apple.env must require tart on the host"
+[[ -x scripts/tart-verify.sh ]] || fail "apple profile: scripts/tart-verify.sh missing or not executable"
+grep -q '^profile-file:scripts/tart-verify.sh$' .agentloop || fail "apple profile: tart-verify.sh not recorded as a profile file"
+_tv_code="$(grep -v '^ *#' scripts/tart-verify.sh)"
+! grep -q -- 'tart run .*--dir' <<< "$_tv_code" || fail "apple profile: tart-verify.sh must not mount host folders into the VM (--dir)"
+grep -q 'trap' scripts/tart-verify.sh && grep -q 'tart delete' scripts/tart-verify.sh || fail "apple profile: tart-verify.sh must delete its VM from a trap"
 _keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run.sh")"
 for _k in $(grep -oE '^[A-Z_]+=' profiles/apple.env | tr -d =); do
   grep -qw -- "$_k" <<< "$_keys" || fail "apple profile: apple.env sets '$_k', which is not a run.sh setting"
 done
 grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: apple.env not recorded as a profile file"
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
-[[ ! -e scripts/swift-quiet.sh && ! -e profiles/apple.env ]] || fail "apple profile: uninstall left managed profile files"
+[[ ! -e scripts/swift-quiet.sh && ! -e scripts/tart-verify.sh && ! -e profiles/apple.env ]] || fail "apple profile: uninstall left managed profile files"
 cd "$TMP"
 
 # ── 14. The loop itself, end to end ──────────────────────────────────────────

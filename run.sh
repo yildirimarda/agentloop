@@ -1095,6 +1095,26 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
       if command -v tart >/dev/null 2>&1; then
         if tart list >/dev/null 2>&1; then _say "PASS tart list"
         else _say "FAIL tart list"; fails=$((fails+1)); fi
+        # a profile may ship selftest/tart/{sample,cmd} and scripts/tart-verify.sh: run the
+        # sample in a throwaway VM (the first run downloads the base image: many GB)
+        _tdir="$REPO_DIR/template/profiles/$name"
+        if [[ -f "$_tdir/selftest/tart/cmd" && -d "$_tdir/selftest/tart/sample" && -f "$_tdir/scripts/tart-verify.sh" ]]; then
+          _say "... tart sample: $(grep -v '^#' "$_tdir/selftest/tart/cmd" | head -1 | cut -c1-80) (the first run downloads the base image, can take a long time)"
+          _tlog="$(mktemp "$REPO_DIR/logs/.selftest-tart.XXXXXX")"
+          ( cd "$REPO_DIR" && TART_PROJECT="$_tdir/selftest/tart/sample" bash "$_tdir/scripts/tart-verify.sh" -- bash -c "$(cat "$_tdir/selftest/tart/cmd")" ) >"$_tlog" 2>&1 &
+          _tpid=$!; _t0=$SECONDS
+          while kill -0 "$_tpid" 2>/dev/null; do
+            sleep 20
+            kill -0 "$_tpid" 2>/dev/null || break
+            echo "    ... tart, $(( (SECONDS - _t0) / 60 )) min so far: $(tail -n 1 "$_tlog" 2>/dev/null | tr -d '\r' | cut -c1-110)"
+          done
+          if wait "$_tpid"; then _say "PASS tart sample"
+          else _say "FAIL tart sample (scripts/tart-verify.sh)"; tail -n 15 "$_tlog" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1)); fi
+          if grep -q '^agentloop-run-' <<< "$(tart list --source local -q 2>/dev/null || true)"; then
+            _say "FAIL a run VM was left behind (tart list shows agentloop-run-*)"; fails=$((fails+1))
+          else _say "PASS no leftover VM"; fi
+          rm -f "$_tlog"
+        fi
       fi ;;
   esac
   if (( fails )); then _say "result: FAIL ($fails step(s))"; else _say "result: PASS"; fi
