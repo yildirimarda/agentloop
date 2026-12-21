@@ -1699,7 +1699,10 @@ grep -q 'FAILED with exit code 1' gq.out || fail "gradle-quiet: failure summary 
 [[ -s logs/gradle-last.log ]] && [[ "$(wc -l < logs/gradle-last.log | tr -d ' ')" -gt 500 ]] || fail "gradle-quiet: full log not kept in logs/gradle-last.log"
 GRADLE_QUIET_TAIL=5 bash "$GQ" build > gq.out 2>&1
 [[ "$(wc -l < gq.out | tr -d ' ')" -le 8 ]] || fail "gradle-quiet: GRADLE_QUIET_TAIL ignored"
-rm gradlew; _rc=0; PATH="/usr/bin:/bin" bash "$GQ" build > gq.out 2>&1 || _rc=$?
+# a PATH with only the tools the script needs (CI images ship a system gradle)
+rm gradlew; mkdir -p nogradle-bin
+for _t in bash grep cut tail wc tr mkdir; do ln -sf "$(command -v "$_t")" "nogradle-bin/$_t"; done
+_rc=0; PATH="$PWD/nogradle-bin" "$PWD/nogradle-bin/bash" "$GQ" build > gq.out 2>&1 || _rc=$?
 [[ "$_rc" == 127 ]] || fail "gradle-quiet: no gradle must exit 127 (got $_rc)"
 cd "$ROOT"
 
