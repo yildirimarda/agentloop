@@ -1016,7 +1016,8 @@ image_dockerfile_hash() {   # the hash the image was built from (empty: unstampe
 # fails, --selftest all skips it, so HOST_VERIFY_CMD can be enabled early.
 selftest_env_file() {   # path of the profile's env file, empty when not installed
   if [[ -f "$REPO_DIR/profiles/$1.env" ]]; then printf '%s' "$REPO_DIR/profiles/$1.env"
-  elif [[ -f "$REPO_DIR/template/profiles/$1/profile.env" ]]; then printf '%s' "$REPO_DIR/template/profiles/$1/profile.env"; fi
+  elif [[ -f "$REPO_DIR/template/profiles/$1/profile.env" ]]; then printf '%s' "$REPO_DIR/template/profiles/$1/profile.env"
+  elif [[ -f "$REPO_DIR/template/profiles/$1/Dockerfile.agent" ]]; then printf '%s' /dev/null; fi
 }
 selftest_env_get() {    # selftest_env_get FILE KEY -> value (quotes stripped)
   local v
@@ -1030,6 +1031,10 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
   plat="$(selftest_env_get "$envf" PLATFORM)"; need="$(selftest_env_get "$envf" NEED_CMDS)"
   df="$REPO_DIR/Dockerfile.agent"
   [[ -f "$REPO_DIR/template/profiles/$name/Dockerfile.agent" ]] && df="$REPO_DIR/template/profiles/$name/Dockerfile.agent"
+  # no PLATFORM in the profile: take it from the Dockerfile's `FROM --platform=X`
+  # (the classic builder ignores that flag when the base tag exists locally in
+  # another architecture, so the build itself must be told)
+  [[ -n "$plat" ]] || plat="$({ grep -m1 -E '^FROM --platform=' "$df" 2>/dev/null || true; } | sed -E 's/^FROM --platform=([^ ]+).*/\1/')"
   tag="agentloop-selftest-$name"
   mkdir -p "$REPO_DIR/logs"
   {
@@ -1045,7 +1050,13 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
     else
       if out_b="$(docker build ${plat:+--platform "$plat"} ${DOCKER_MEMORY:+--memory "$DOCKER_MEMORY"} -t "$tag" -f "$df" "$REPO_DIR" 2>&1)"; then
         echo "PASS docker build ($(basename "$(dirname "$df")")/$(basename "$df"))"
-        if docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then echo "PASS image starts"
+        # Without the buildx plugin the classic builder ignores --platform and
+        # silently builds for the host architecture: catch that here.
+        _arch="$(docker image inspect -f '{{.Architecture}}' "$tag" 2>/dev/null || true)"
+        if [[ -n "$plat" && -n "$_arch" && "$_arch" != "${plat#*/}" ]]; then
+          echo "FAIL image architecture is $_arch, expected ${plat#*/}: docker ignored --platform (the classic builder does). Install buildx: brew install docker-buildx, then link it into ~/.docker/cli-plugins (docs/SETUP.md, Manual verification)"
+          fails=$((fails+1))
+        elif docker run --rm ${plat:+--platform "$plat"} "$tag" true >/dev/null 2>&1; then echo "PASS image starts"
         else echo "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
       else
         echo "FAIL docker build"; printf '%s\n' "$out_b" | tail -15 | cut -c1-300 | sed 's/^/     /'; fails=$((fails+1))
@@ -1066,8 +1077,8 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
 if [[ "$MODE" == "selftest" ]]; then
   _st_rc=0
   if [[ "$SELFTEST_NAME" == all ]]; then
-    _st_names="$({ cd "$REPO_DIR" 2>/dev/null || exit 0; ls profiles/*.env template/profiles/*/profile.env 2>/dev/null || true; } \
-      | sed -E 's|^profiles/(.*)\.env$|\1|; s|^template/profiles/([^/]*)/profile\.env$|\1|' | sort -u | tr '\n' ' ')"
+    _st_names="$({ cd "$REPO_DIR" 2>/dev/null || exit 0; ls profiles/*.env template/profiles/*/profile.env template/profiles/*/Dockerfile.agent 2>/dev/null || true; } \
+      | sed -E 's|^profiles/(.*)\.env$|\1|; s|^template/profiles/([^/]*)/(profile\.env\|Dockerfile\.agent)$|\1|' | sort -u | tr '\n' ' ')"
     if [[ -z "${_st_names// }" ]]; then echo "selftest: no profiles installed — nothing to check"; exit 0; fi
     for _n in $_st_names; do selftest_one "$_n" || _st_rc=1; echo; done
   else

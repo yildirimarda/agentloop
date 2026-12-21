@@ -608,16 +608,30 @@ grep -q '^v2$' .agents/skills/agentloop-demo/SKILL.md || fail "profile: --update
 [[ "$(grep -c '^<!-- agentloop-profile:demo -->$' AGENTS.md)" == 1 ]] || fail "profile: AGENTS.md section duplicated on update"
 # unknown / path-like names and a release without profiles
 "$FIX/install.sh" . --update --profile nope >"$TMP/prof.out" 2>&1 && fail "profile: an unknown profile was accepted"
-grep -q "has no profile 'nope' (available: demo" "$TMP/prof.out" || fail "profile: unknown-profile message wrong"
+grep -qE "has no profile 'nope' \(available: .*demo" "$TMP/prof.out" || fail "profile: unknown-profile message wrong"
 "$FIX/install.sh" . --update --profile ../x >/dev/null 2>&1 && fail "profile: a path-like name was accepted"
 cd "$TMP"; git init -q proj5 && cd proj5 && git commit --allow-empty -q -m init
-"$ROOT/install.sh" . --profile android >"$TMP/prof.out" 2>&1 && fail "profile: a release without that profile accepted it"
-grep -q "has no profile 'android'" "$TMP/prof.out" || fail "profile: missing-profile message wrong"
+"$ROOT/install.sh" . --profile windows >"$TMP/prof.out" 2>&1 && fail "profile: a release without that profile accepted it"
+grep -q "has no profile 'windows'" "$TMP/prof.out" || fail "profile: missing-profile message wrong"
 [[ ! -e run.sh ]] || fail "profile: nothing may be installed when the profile is unknown"
 cd "$TMP/proj4"
 "$FIX/install.sh" . --uninstall >/dev/null || fail "profile: uninstall failed"
 [[ ! -e profiles/demo.env && ! -e .agents/skills/agentloop-demo/SKILL.md ]] || fail "profile: uninstall left managed profile files"
 [[ -e Dockerfile.agent && -e AGENTS.md ]] || fail "profile: uninstall removed user files"
+cd "$TMP"
+
+# ── 13b2. The shipped android profile: image has JDK + Android SDK + every default tool
+cd "$TMP"; git init -q proj6 && cd proj6 && git commit --allow-empty -q -m init
+"$ROOT/install.sh" . --profile android >/dev/null || fail "android profile: install failed"
+A=Dockerfile.agent
+grep -q '^FROM --platform=linux/amd64 ' "$A" || fail "android profile: image is not pinned to amd64"
+grep -q 'openjdk-17-jdk-headless' "$A" || fail "android profile: no JDK"
+grep -q 'ANDROID_HOME=/opt/android-sdk' "$A" && grep -q 'sdkmanager --licenses' "$A" || fail "android profile: SDK not set up"
+grep -q '/home/agent/.gradle' "$A" || fail "android profile: .gradle mount point not pre-created"
+for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terraform; do
+  grep -q -- "$_tool" "$A" || fail "android profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
+  grep -q -- "$_tool" "$ROOT/template/Dockerfile.agent" || fail "default Dockerfile no longer has '$_tool'; update this check"
+done
 cd "$TMP"
 
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
