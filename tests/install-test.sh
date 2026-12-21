@@ -632,6 +632,13 @@ grep -q '/home/agent/.gradle' "$A" || fail "android profile: .gradle mount point
 [[ -f profiles/android.env ]] || fail "android profile: profiles/android.env not installed"
 grep -q '^<!-- agentloop-profile:android -->$' AGENTS.md && grep -q 'scripts/gradle-quiet.sh' AGENTS.md && grep -q '2 minutes' AGENTS.md || fail "android profile: AGENTS.md lacks the Gradle section"
 grep -q 'ARG GRADLE_VERSION' Dockerfile.agent && grep -q 'ARG WARM_GRADLE' Dockerfile.agent || fail "android profile: Gradle install / warm-up missing from the Dockerfile"
+for _sk in agentloop-android agentloop-android-ui-tests; do
+  [[ -f ".agents/skills/$_sk/SKILL.md" ]] || fail "android profile: skill $_sk not installed"
+  grep -q "^profile-file:.agents/skills/$_sk/SKILL.md$" .agentloop || fail "android profile: skill $_sk not recorded as a profile file"
+  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
+  [[ -z "$_probs" ]] || fail "android profile: skill $_sk: $_probs"
+  (( $(wc -l < ".agents/skills/$_sk/SKILL.md") <= 120 )) || fail "android profile: skill $_sk is longer than 120 lines"
+done
 [[ -x scripts/gradle-quiet.sh ]] || fail "android profile: scripts/gradle-quiet.sh missing or not executable"
 grep -q '^scripts/gradle-quiet.sh$' <(grep '^profile-file:' .agentloop | cut -d: -f2-) || fail "android profile: gradle-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-android' profiles/android.env && grep -qx 'CACHE_VOLUMES=gradle' profiles/android.env \
@@ -646,7 +653,7 @@ for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terrafo
   grep -q -- "$_tool" "$ROOT/template/Dockerfile.agent" || fail "default Dockerfile no longer has '$_tool'; update this check"
 done
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "android profile: uninstall failed"
-[[ ! -e scripts/gradle-quiet.sh && ! -e profiles/android.env ]] || fail "android profile: uninstall left managed profile files"
+[[ ! -e scripts/gradle-quiet.sh && ! -e profiles/android.env && ! -e .agents/skills/agentloop-android/SKILL.md ]] || fail "android profile: uninstall left managed profile files"
 cd "$TMP"
 
 # ── 14. The loop itself, end to end ──────────────────────────────────────────

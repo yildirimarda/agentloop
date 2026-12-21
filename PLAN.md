@@ -120,7 +120,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - loop-test or a small unit test with a fake gradlew that prints 500 lines
 - [x] Make Gradle builds fit the 2 minute shell timeout: pre-warm the daemon and dependency cache at image build, and document running long tasks through the verify gate
   - AGENTS.md reference section explains which command to run and which to avoid
-- [ ] Add skills agentloop-android (project layout, Kotlin and Compose conventions, test commands) and agentloop-android-ui-tests (Robolectric and Roborazzi screenshot tests, no emulator)
+- [x] Add skills agentloop-android (project layout, Kotlin and Compose conventions, test commands) and agentloop-android-ui-tests (Robolectric and Roborazzi screenshot tests, no emulator)
   - skills are MANAGED_FILES; assert them in tests/install-test.sh
 - [ ] Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests and lint
   - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
@@ -132,6 +132,8 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
 - [ ] Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/profiles/android/ built with `assembleDebug` inside the image, so a broken aapt2 override is caught
   - the manual experiment that proved the override: AGP 8.7.3, Gradle 8.9, compileSdk 35, one activity and one string resource; it produced a debug APK on arm64
+- [ ] Verify a Roborazzi screenshot test runs in the arm64 android image (Robolectric `GraphicsMode.NATIVE` on Linux arm64) and record the result in the agentloop-android-ui-tests skill
+  - sample: the warm-up app plus one Compose test; if native graphics fails, record the workaround or the limit
 
 ## Milestone 10: Apple profile (iOS and macOS)
 
