@@ -1812,4 +1812,44 @@ grep -q 'swift-quiet test' "$PROJ/.swift-args" || fail "apple profile: the verif
 expect_out "verify failed (exit 1)"
 expect_out "verify: passed"
 
+# ── 53. scripts/swift-quiet.sh: noisy SwiftPM/xcodebuild log -> first error + last 60 lines, the tool's exit code
+SQ="$ROOT/template/profiles/apple/scripts/swift-quiet.sh"
+SQD="$TMP/sq"; mkdir -p "$SQD/bin"; cd "$SQD"
+for _t in swift xcodebuild; do
+  cat > "bin/$_t" <<'FS'
+#!/usr/bin/env bash
+echo "$(basename "$0") args: $*" > .tool-args
+for i in $(seq 1 500); do echo "[$i/500] Compiling Module$i File$i.swift"; done
+if [[ -n "${FAKE_SWIFT_FAIL:-}" ]]; then
+  echo "/work/Sources/App/Login.swift:12:9: error: cannot find 'foo' in scope"
+  echo "Test Case '-[AppTests.LoginTests testFoo]' failed (0.001 seconds)."
+  for i in $(seq 1 30); do echo "note line $i"; done
+  exit 1
+fi
+exit 0
+FS
+  chmod +x "bin/$_t"
+done
+for _t in bash grep cut tail wc tr mkdir seq basename; do ln -sf "$(command -v "$_t")" "bin/$_t"; done
+_rc=0; PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" test > sq.out 2>&1 || _rc=$?
+[[ "$_rc" == 0 ]] || fail "swift-quiet: success exited $_rc"
+[[ "$(wc -l < sq.out | tr -d ' ')" -le 63 ]] || fail "swift-quiet: success output not clipped ($(wc -l < sq.out) lines)"
+grep -q 'earlier lines omitted' sq.out && grep -q 'Module500' sq.out && ! grep -q 'Module100 ' sq.out || fail "swift-quiet: tail wrong"
+grep -q '^swift args: test$' .tool-args || fail "swift-quiet: a plain argument list must run swift"
+_rc=0; FAKE_SWIFT_FAIL=1 PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" test --filter LoginTests > sq.out 2>&1 || _rc=$?
+[[ "$_rc" == 1 ]] || fail "swift-quiet: failure must keep the tool's exit code (got $_rc)"
+grep -q "first error: /work/Sources/App/Login.swift:12:9: error: cannot find 'foo'" sq.out || fail "swift-quiet: first error line missing"
+grep -q 'FAILED with exit code 1' sq.out || fail "swift-quiet: failure summary missing"
+[[ "$(wc -l < sq.out | tr -d ' ')" -le 66 ]] || fail "swift-quiet: failure output not clipped"
+[[ "$(wc -l < logs/swift-last.log | tr -d ' ')" -gt 500 ]] || fail "swift-quiet: full log not kept in logs/swift-last.log"
+PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" xcodebuild -scheme App test > sq.out 2>&1
+grep -q '^xcodebuild args: -scheme App test$' .tool-args || fail "swift-quiet: 'xcodebuild' as first argument must run xcodebuild"
+SWIFT_QUIET_TAIL=5 PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" build > sq.out 2>&1
+[[ "$(wc -l < sq.out | tr -d ' ')" -le 8 ]] || fail "swift-quiet: SWIFT_QUIET_TAIL ignored"
+rm bin/swift; _rc=0; PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" build > sq.out 2>&1 || _rc=$?
+[[ "$_rc" == 127 ]] || fail "swift-quiet: no swift must exit 127 (got $_rc)"
+_rc=0; PATH="$PWD/bin" "$PWD/bin/bash" "$SQ" > sq.out 2>&1 || _rc=$?
+[[ "$_rc" == 2 ]] || fail "swift-quiet: no arguments must exit 2 (got $_rc)"
+cd "$ROOT"
+
 echo "loop-test OK"

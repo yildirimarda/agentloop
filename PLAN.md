@@ -144,7 +144,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
     - by hand: `docker build -f template/profiles/apple/Dockerfile.agent -t agent-swift .`
     - success: `docker run --rm agent-swift swift --version` prints the toolchain version
 - [x] Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for the logic package
-- [ ] Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the first error), keep the exit code
+- [x] Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the first error), keep the exit code
 - [ ] Add scripts/tart-verify.sh: clone a base image, boot headless, copy the repo in, run the build and test command, copy the log out, delete the VM
   - no host folders mounted into the VM; no signing keys inside it
   - cleanup on exit, error and Ctrl-C (trap); VM name unique per run

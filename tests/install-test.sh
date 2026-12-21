@@ -675,6 +675,8 @@ for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terrafo
   grep -q -- "$_tool" "$A" || fail "apple profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
 done
 [[ -f profiles/apple.env ]] || fail "apple profile: profiles/apple.env not installed"
+[[ -x scripts/swift-quiet.sh ]] || fail "apple profile: scripts/swift-quiet.sh missing or not executable"
+grep -q '^profile-file:scripts/swift-quiet.sh$' .agentloop || fail "apple profile: swift-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-swift' profiles/apple.env && grep -qx 'CACHE_VOLUMES=swiftpm' profiles/apple.env \
   && grep -q '^VERIFY_CMD=scripts/swift-quiet.sh ' profiles/apple.env || fail "apple profile: apple.env lacks IMAGE, CACHE_VOLUMES or VERIFY_CMD"
 grep -qE '^(PLATFORM|HOST_VERIFY_CMD|NEED_CMDS)=' profiles/apple.env && fail "apple profile: apple.env must not set PLATFORM, HOST_VERIFY_CMD or (yet) NEED_CMDS"
@@ -684,6 +686,7 @@ for _k in $(grep -oE '^[A-Z_]+=' profiles/apple.env | tr -d =); do
 done
 grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: apple.env not recorded as a profile file"
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
+[[ ! -e scripts/swift-quiet.sh && ! -e profiles/apple.env ]] || fail "apple profile: uninstall left managed profile files"
 cd "$TMP"
 
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
