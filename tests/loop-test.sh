@@ -1794,4 +1794,22 @@ git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: plain profile" 
 run_sh --selftest plain
 reject_out "sample project"
 
+# ── 52. PROFILE=apple (the shipped file): image, no platform flag, swiftpm volume, quiet verify gate
+new_project apple-profile
+mkdir -p "$PROJ/profiles" "$PROJ/scripts"
+cp "$ROOT/template/profiles/apple/profile.env" "$PROJ/profiles/apple.env"
+printf '#!/usr/bin/env bash\necho "swift-quiet $*" >> .swift-args\ntest -e verify-ok.txt\n' > "$PROJ/scripts/swift-quiet.sh"
+chmod +x "$PROJ/scripts/swift-quiet.sh"; printf '.swift-args\n' >> "$PROJ/.gitignore"
+git -C "$PROJ" add -A && git -C "$PROJ" commit -qm "chore: apple profile files" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh -n 1 --profile apple
+[[ "$RC" == 0 ]] || fail "apple profile: exited $RC"
+_dr="$(grep '^docker run' "$FAKE_STATE/docker_calls" | head -1)"
+grep -q ' agent-swift ' <<< "$_dr" || fail "apple profile: IMAGE=agent-swift did not reach docker run"
+grep -q -- '--platform' <<< "$_dr" && fail "apple profile: the native image must not get a --platform flag"
+grep -q '^agent-swiftpm-proj-[0-9]*:/home/agent/.swiftpm$' "$FAKE_STATE/docker_mounts" || fail "apple profile: swiftpm cache volume not mounted"
+grep -q 'agent-gradle' "$FAKE_STATE/docker_mounts" && fail "apple profile: a gradle volume was mounted"
+grep -q 'swift-quiet test' "$PROJ/.swift-args" || fail "apple profile: the verify gate did not run scripts/swift-quiet.sh test"
+expect_out "verify failed (exit 1)"
+expect_out "verify: passed"
+
 echo "loop-test OK"
