@@ -1670,4 +1670,37 @@ run_sh --selftest all
 [[ "$RC" == 0 ]] || fail "selftest all without profiles must pass (got $RC)"
 expect_out "no profiles installed"
 
+# ── 48. scripts/gradle-quiet.sh: 500-line Gradle log -> first failure + last 60 lines, Gradle's exit code
+GQ="$ROOT/template/profiles/android/scripts/gradle-quiet.sh"
+GQD="$TMP/gq"; mkdir -p "$GQD"; cd "$GQD"
+cat > gradlew <<'GW'
+#!/usr/bin/env bash
+echo "args: $*" > .gradlew-args
+for i in $(seq 1 500); do echo "line $i of a very noisy gradle log"; done
+if [[ -n "${FAKE_GRADLE_FAIL:-}" ]]; then
+  echo "> Task :app:compileDebugKotlin FAILED"
+  echo "FAILURE: Build failed with an exception."
+  for i in $(seq 1 30); do echo "stack frame $i"; done
+  exit 1
+fi
+exit 0
+GW
+chmod +x gradlew
+_rc=0; bash "$GQ" build > gq.out 2>&1 || _rc=$?
+[[ "$_rc" == 0 ]] || fail "gradle-quiet: success exited $_rc"
+[[ "$(wc -l < gq.out | tr -d ' ')" -le 63 ]] || fail "gradle-quiet: success output not clipped ($(wc -l < gq.out) lines)"
+grep -q 'earlier lines omitted' gq.out && grep -q 'line 500 of' gq.out && ! grep -q 'line 100 of' gq.out || fail "gradle-quiet: tail wrong"
+grep -q -- '--console=plain -q build' .gradlew-args || fail "gradle-quiet: gradle was not run with --console=plain -q"
+_rc=0; FAKE_GRADLE_FAIL=1 bash "$GQ" :app:test --tests X > gq.out 2>&1 || _rc=$?
+[[ "$_rc" == 1 ]] || fail "gradle-quiet: failure must keep Gradle's exit code (got $_rc)"
+grep -q 'first failure: > Task :app:compileDebugKotlin FAILED' gq.out || fail "gradle-quiet: first failure line missing"
+grep -q 'FAILED with exit code 1' gq.out || fail "gradle-quiet: failure summary missing"
+[[ "$(wc -l < gq.out | tr -d ' ')" -le 66 ]] || fail "gradle-quiet: failure output not clipped"
+[[ -s logs/gradle-last.log ]] && [[ "$(wc -l < logs/gradle-last.log | tr -d ' ')" -gt 500 ]] || fail "gradle-quiet: full log not kept in logs/gradle-last.log"
+GRADLE_QUIET_TAIL=5 bash "$GQ" build > gq.out 2>&1
+[[ "$(wc -l < gq.out | tr -d ' ')" -le 8 ]] || fail "gradle-quiet: GRADLE_QUIET_TAIL ignored"
+rm gradlew; _rc=0; PATH="/usr/bin:/bin" bash "$GQ" build > gq.out 2>&1 || _rc=$?
+[[ "$_rc" == 127 ]] || fail "gradle-quiet: no gradle must exit 127 (got $_rc)"
+cd "$ROOT"
+
 echo "loop-test OK"

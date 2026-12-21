@@ -33,7 +33,7 @@
 #                        the rest.
 #   --profile NAME       also install a platform profile from template/profiles/NAME/
 #                        (profiles/NAME.env, its Dockerfile.agent in place of the
-#                        default, an AGENTS.md section, its skills). Remembered
+#                        default, an AGENTS.md section, its skills and scripts). Remembered
 #                        in the stamp, so --update refreshes it without the flag
 #   --uninstall          remove agentloop's managed files and the .agentloop
 #                        stamp; your files (PLAN.md, AGENTS.md, opencode.json,
@@ -133,7 +133,7 @@ filehash() {
 # everything is selected.
 file_group() {
   case "$1" in
-    run.sh|setup-github.sh)                   echo scripts ;;
+    run.sh|setup-github.sh|scripts/*)         echo scripts ;;
     .github/workflows/*)                      echo workflows ;;
     opencode.json|Dockerfile.agent)           echo config ;;
     PLAN.md|AGENTS.md)                        echo plan ;;
@@ -293,7 +293,8 @@ fi
 
 # ── Platform profile (optional): template/profiles/NAME/ ─────────────────────
 # profile.env -> profiles/NAME.env, Dockerfile.agent -> replaces the default,
-# AGENTS.section.md -> appended to AGENTS.md, skills/*/SKILL.md -> managed skills.
+# AGENTS.section.md -> appended to AGENTS.md, skills/*/SKILL.md -> managed skills,
+# scripts/* -> managed scripts/ (executable bit kept).
 PROFILE_DIR=""; PROFILE_MANAGED=""
 if [[ -z "$PROFILE_NAME" ]] && (( STAMPED )); then
   PROFILE_NAME="$({ grep '^profile=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2)"
@@ -311,6 +312,11 @@ if [[ -n "$PROFILE_NAME" ]]; then
     PROFILE_MANAGED="$PROFILE_MANAGED
 .agents/skills/$(basename "$(dirname "$_sk")")/SKILL.md"
   done
+  for _sc in "$PROFILE_DIR"/scripts/*; do
+    [[ -f "$_sc" ]] || continue
+    PROFILE_MANAGED="$PROFILE_MANAGED
+scripts/$(basename "$_sc")"
+  done
 fi
 # where a USER file comes from: the profile's own Dockerfile.agent wins
 user_src() {
@@ -322,6 +328,7 @@ profile_src() {   # target path of a profile-managed file -> its source
   case "$1" in
     profiles/*.env) echo "$PROFILE_DIR/profile.env" ;;
     .agents/skills/*/SKILL.md) _n="${1#.agents/skills/}"; echo "$PROFILE_DIR/skills/${_n%/SKILL.md}/SKILL.md" ;;
+    scripts/*) echo "$PROFILE_DIR/scripts/${1#scripts/}" ;;
   esac
 }
 copy_profile_agents_section() {
