@@ -100,7 +100,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - the result is written to logs/selftest-PROFILE.txt so --doctor can warn when a profile was never verified
   - loop-test: stubbed docker and tart, one passing and one failing step
   - `--selftest all` skips profiles that are not installed yet instead of failing, so the host gate is safe to enable before M9 and M10 land
-- [ ] Add a `windows` profile stub that only documents the extension point (no Dockerfile, no tests)
+- [x] Add a `windows` profile stub that only documents the extension point (no Dockerfile, no tests)
   - docs/ENGINES.md or docs/SETUP.md gets a "Writing a profile" section
 
 ## Milestone 9: Android profile
