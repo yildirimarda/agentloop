@@ -33,7 +33,7 @@
 #                        the rest.
 #   --profile NAME       also install a platform profile from template/profiles/NAME/
 #                        (profiles/NAME.env, its Dockerfile.agent in place of the
-#                        default, an AGENTS.md section, its skills and scripts). Remembered
+#                        default, an AGENTS.md section, its skills and scripts, CI proposals). Remembered
 #                        in the stamp, so --update refreshes it without the flag
 #   --uninstall          remove agentloop's managed files and the .agentloop
 #                        stamp; your files (PLAN.md, AGENTS.md, opencode.json,
@@ -134,7 +134,7 @@ filehash() {
 file_group() {
   case "$1" in
     run.sh|setup-github.sh|scripts/*)         echo scripts ;;
-    .github/workflows/*)                      echo workflows ;;
+    .github/workflows/*|ci-proposals/*)       echo workflows ;;
     opencode.json|Dockerfile.agent)           echo config ;;
     PLAN.md|AGENTS.md)                        echo plan ;;
     CLAUDE.md|.mcp.json|.claude/settings.json) echo claude ;;
@@ -295,7 +295,7 @@ fi
 # profile.env -> profiles/NAME.env, Dockerfile.agent -> replaces the default,
 # AGENTS.section.md -> appended to AGENTS.md, skills/*/SKILL.md -> managed skills,
 # scripts/* -> managed scripts/ (executable bit kept).
-PROFILE_DIR=""; PROFILE_MANAGED=""
+PROFILE_DIR=""; PROFILE_MANAGED=""; PROFILE_USER=""
 if [[ -z "$PROFILE_NAME" ]] && (( STAMPED )); then
   PROFILE_NAME="$({ grep '^profile=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2)"
 fi
@@ -317,11 +317,19 @@ if [[ -n "$PROFILE_NAME" ]]; then
     PROFILE_MANAGED="$PROFILE_MANAGED
 scripts/$(basename "$_sc")"
   done
+  # ci-proposals/* are proposals for a human to apply: installed once, never overwritten
+  for _cp in "$PROFILE_DIR"/ci-proposals/*; do
+    [[ -f "$_cp" ]] || continue
+    PROFILE_USER="$PROFILE_USER
+ci-proposals/$(basename "$_cp")"
+  done
 fi
 # where a USER file comes from: the profile's own Dockerfile.agent wins
 user_src() {
   if [[ "$1" == "Dockerfile.agent" && -n "$PROFILE_DIR" && -f "$PROFILE_DIR/Dockerfile.agent" ]]; then
     echo "$PROFILE_DIR/Dockerfile.agent"
+  elif [[ "$1" == ci-proposals/* && -n "$PROFILE_DIR" ]]; then
+    echo "$PROFILE_DIR/$1"
   else echo "$SRC/template/$1"; fi
 }
 profile_src() {   # target path of a profile-managed file -> its source
@@ -523,6 +531,12 @@ if [[ -n "$PROFILE_MANAGED" ]]; then
   done <<<"$PROFILE_MANAGED"
   if selected "AGENTS.md"; then copy_profile_agents_section; fi
 fi
+if [[ -n "$PROFILE_USER" ]]; then
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    if selected "$f"; then copy_user "$f" "$(user_src "$f")"; fi
+  done <<<"$PROFILE_USER"
+fi
 if selected ".github/workflows/ci.yml"; then copy_ci; fi
 if selected "CLAUDE.md"; then merge_claude_md; fi
 if selected ".mcp.json"; then merge_json ".mcp.json" "$MERGE_MCP"; fi
@@ -552,6 +566,9 @@ if (( ! DRY )); then
         echo "hash:$f=$(filehash "$(user_src "$f")")"
       fi
     done
+    while IFS= read -r f; do
+      [[ -n "$f" ]] && selected "$f" && echo "hash:$f=$(filehash "$(user_src "$f")")"
+    done <<<"$PROFILE_USER"
   } > "$STAMP"
 
   if [[ -n "$MODEL" || -n "$SMALL_MODEL" ]]; then
