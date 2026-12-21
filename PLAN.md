@@ -139,9 +139,9 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
 
 Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a throwaway Tart macOS VM driven by bash, never by the model. No GitHub macOS runners.
 
-- [ ] Add template/profiles/Dockerfile.swift (Swift toolchain on Ubuntu, arm64) and verify `swift build` and `swift test` for a SwiftPM package
+- [x] Add template/profiles/apple/Dockerfile.agent (Swift toolchain on Ubuntu, arm64) and verify `swift build` and `swift test` for a SwiftPM package
   - not blocked: verified by the host gate (`./run.sh --selftest apple`); do not label the PR blocked. Manual equivalent:
-    - by hand: `docker build -f template/profiles/Dockerfile.swift -t agent-swift .`
+    - by hand: `docker build -f template/profiles/apple/Dockerfile.agent -t agent-swift .`
     - success: `docker run --rm agent-swift swift --version` prints the toolchain version
 - [ ] Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for the logic package
 - [ ] Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the first error), keep the exit code
@@ -161,6 +161,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - steps: after the Tart item above works, run `./run.sh --selftest apple --xcode` on a sample app
   - success: `xcodebuild test` for the iOS simulator and the macOS target both pass inside the VM
   - record timings and the working image name in docs/SETUP.md under "Manual verification"
+- [ ] Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name the safe cleanup commands
+  - found when a full disk made apt report invalid signatures; check `df` inside a throwaway container and `docker system df`
 
 ## Milestone 11: Cross-platform consistency
 
