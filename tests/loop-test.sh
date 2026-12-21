@@ -55,6 +55,7 @@ case "${1:-}" in
     case "$*" in *"Config.Labels"*) cat "$FAKE_STATE/image_label" 2>/dev/null || echo "<no value>" ;; esac
     exit 0 ;;
   build)
+    [[ -n "${FAKE_DOCKER_BUILD_FAIL:-}" ]] && { echo "step 3/9 failed: no such package"; exit 1; }
     for a in "$@"; do
       case "$a" in agentloop.dockerfile=*) echo "${a#agentloop.dockerfile=}" > "$FAKE_STATE/image_label" ;; esac
     done
@@ -82,6 +83,13 @@ case "${1:-}" in
     cd "${workdir:-.}" || exit 1
     exec "$@" ;;
 esac
+exit 0
+STUB
+
+cat > "$STUBS/tart" <<'STUB'
+#!/usr/bin/env bash
+echo "tart $*" >> "$FAKE_STATE/tart_calls"
+[[ -n "${FAKE_TART_FAIL:-}" ]] && exit 1
 exit 0
 STUB
 
@@ -1601,5 +1609,50 @@ git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: add profile" &&
 run_sh -n 1 --profile evil
 expect_out "may not set HOST_VERIFY_CMD"
 [[ ! -e "$PROJ/host-ran.txt" ]] || fail "host verify: a committed profile set the host command"
+
+# ── 47. --selftest: PASS/FAIL per step, logs/selftest-NAME.txt, `all` skips what is not installed
+new_project selftest
+mkdir -p "$PROJ/profiles"
+printf 'PLATFORM=linux/amd64\nNEED_CMDS="git"\n' > "$PROJ/profiles/demo.env"
+printf 'NEED_CMDS="git tart"\n' > "$PROJ/profiles/mac.env"
+git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: add profiles" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --doctor --profile demo
+expect_out "profile demo was never verified"
+run_sh --selftest demo
+[[ "$RC" == 0 ]] || fail "selftest: passing profile exited $RC"
+expect_out "PASS host tool: git"
+expect_out "PASS docker build"
+expect_out "PASS image starts"
+expect_out "result: PASS"
+grep -q '^result: PASS' "$PROJ/logs/selftest-demo.txt" || fail "selftest: result not written to logs/selftest-demo.txt"
+grep -q -- '--platform linux/amd64 .*agentloop-selftest-demo' <<< "$(grep '^docker build' "$FAKE_STATE/docker_calls")" || fail "selftest: build did not use the profile platform and a throwaway tag"
+run_sh --doctor --profile demo
+expect_out "selftest: verified"
+FAKE_DOCKER_BUILD_FAIL=1 run_sh --selftest demo
+[[ "$RC" == 1 ]] || fail "selftest: failing build must exit 1 (got $RC)"
+expect_out "FAIL docker build"
+expect_out "no such package"
+grep -q '^result: FAIL' "$PROJ/logs/selftest-demo.txt" || fail "selftest: FAIL not recorded"
+run_sh --doctor --profile demo
+expect_out "selftest: last run failed"
+run_sh --selftest mac
+[[ "$RC" == 0 ]] || fail "selftest: tart step failed unexpectedly (rc $RC)"
+expect_out "PASS tart list"
+FAKE_TART_FAIL=1 run_sh --selftest mac
+[[ "$RC" == 1 ]] || fail "selftest: failing tart must exit 1 (got $RC)"
+expect_out "FAIL tart list"
+run_sh --selftest nope
+[[ "$RC" != 0 ]] || fail "selftest: unknown profile must fail"
+expect_out "is not installed"
+run_sh --selftest ../x
+[[ "$RC" != 0 ]] || fail "selftest: path-like name accepted"
+run_sh --selftest all
+[[ "$RC" == 0 ]] || fail "selftest all: exited $RC"
+expect_out "selftest demo"
+expect_out "selftest mac"
+new_project selftest-none
+run_sh --selftest all
+[[ "$RC" == 0 ]] || fail "selftest all without profiles must pass (got $RC)"
+expect_out "no profiles installed"
 
 echo "loop-test OK"

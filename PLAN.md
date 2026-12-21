@@ -95,7 +95,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - loop-test: red then green host gate with a stub command; unset means skipped
   - this is what makes development unattended: for this repo, put `HOST_VERIFY_CMD=./run.sh --selftest all` in .agentloop.local; items that add images or Tart scripts are then verified on the host by run.sh itself, so they are NOT labelled blocked
   - it must run on the host, not in the container; document the trust note (it runs repo-controlled code on the Mac, so it only runs for the repo owner's own plan items)
-- [ ] Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart check) on the host and prints PASS/FAIL per step
+- [x] Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart check) on the host and prints PASS/FAIL per step
   - runs on the host, so it replaces most manual verification: one command instead of several
   - the result is written to logs/selftest-PROFILE.txt so --doctor can warn when a profile was never verified
   - loop-test: stubbed docker and tart, one passing and one failing step
