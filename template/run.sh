@@ -25,6 +25,12 @@ PROFILE="${PROFILE:-}"
 # separated) and free disk space in GB (0 = not checked). Set by profiles/NAME.env.
 NEED_CMDS="${NEED_CMDS:-}"
 NEED_DISK_GB="${NEED_DISK_GB:-0}"
+# Tart (macOS VMs for Xcode builds, apple profile): scripts/tart-verify.sh reads these
+# from its environment; run.sh exports them. TART_MEMORY is in MB; empty CPUS/MEMORY
+# keep the image's own sizes.
+TART_IMAGE="${TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-xcode:latest}"
+TART_CPUS="${TART_CPUS:-}"
+TART_MEMORY="${TART_MEMORY:-}"
 ENGINE="${ENGINE:-opencode}"     # opencode (free, OpenRouter) | claude (paid, Anthropic)
 MODE="plan"
 COUNT=1
@@ -92,7 +98,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 #   3. the dedicated flag (--model, --rpm, --no-learn, ... see --help)
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
-  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB
+  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
@@ -674,6 +680,12 @@ done
 [[ -z "$PLATFORM" || "$PLATFORM" =~ ^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$ ]] || die "PLATFORM must look like linux/amd64 (got '$PLATFORM')"
 [[ -z "$DOCKER_MEMORY" || "$DOCKER_MEMORY" =~ ^[1-9][0-9]*[bkmgBKMG]?$ ]] || die "DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY')"
 [[ -z "$DOCKER_CPUS" || "$DOCKER_CPUS" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS')"
+[[ "$TART_IMAGE" =~ ^[A-Za-z0-9._/:@-]+$ ]] || die "TART_IMAGE must be an image reference like ghcr.io/cirruslabs/macos-tahoe-xcode:latest (got '$TART_IMAGE')"
+[[ -z "$TART_CPUS" || "$TART_CPUS" =~ ^[1-9][0-9]*$ ]] || die "TART_CPUS must be a whole number (got '$TART_CPUS')"
+[[ -z "$TART_MEMORY" || "$TART_MEMORY" =~ ^[1-9][0-9]*$ ]] || die "TART_MEMORY must be a whole number of megabytes like 8192 (got '$TART_MEMORY')"
+export TART_IMAGE
+[[ -z "$TART_CPUS" ]] || export TART_CPUS
+[[ -z "$TART_MEMORY" ]] || export TART_MEMORY
 GRADLE_MOUNT=""; SWIFTPM_MOUNT=""
 if [[ -n "$CACHE_VOLUMES" ]]; then
   _slug="$(basename "$REPO_DIR" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.\n-' '-')-$(printf '%s' "$REPO_DIR" | cksum | cut -d' ' -f1)"
@@ -1207,6 +1219,25 @@ if [[ "$MODE" == "doctor" ]]; then
     else
       d_warn "profile $PROFILE was never verified on this machine — run ./run.sh --selftest $PROFILE"
     fi
+    case " $NEED_CMDS " in
+      *" tart "*)
+        if command -v tart >/dev/null 2>&1; then
+          d_ok "tart $(tart --version 2>/dev/null | head -1)"
+          d_info "tart image: $TART_IMAGE${TART_CPUS:+, $TART_CPUS cpus}${TART_MEMORY:+, $TART_MEMORY MB}"
+          _tvms="$(tart list --source local -q 2>/dev/null || true)"
+          _tfree="$(df -Pk "$( [[ -d "${TART_HOME:-$HOME/.tart}" ]] && echo "${TART_HOME:-$HOME/.tart}" || echo "$HOME" )" 2>/dev/null | awk 'NR==2 { printf "%d", $4 / 1048576 }')"
+          if grep -qx 'agentloop-base' <<< "$_tvms"; then
+            d_ok "tart base image 'agentloop-base' is downloaded"
+            if [[ -n "$_tfree" ]] && (( _tfree < 20 )); then d_warn "only ${_tfree} GB free for Tart VMs (each run clones the base; keep 20 GB or more)"; fi
+          else
+            d_info "tart base image not downloaded yet: the first --selftest or tart-verify run clones $TART_IMAGE (large: about 83 GB on disk)"
+            if [[ -n "$_tfree" ]] && (( _tfree < 100 )); then d_fail "only ${_tfree} GB free for the Tart base image (needs about 100 GB; ~/.tart is on the same disk as your home)"
+            elif [[ -n "$_tfree" ]]; then d_ok "${_tfree} GB free for the Tart base image"; fi
+          fi
+          _trun="$(tart list --format json 2>/dev/null | grep -c '"Running" *: *true' || true)"
+          if [[ "$_trun" =~ ^[0-9]+$ ]] && (( _trun >= 2 )); then d_warn "$_trun macOS VMs are running (Apple's limit is 2): a Tart run cannot start until one stops"; fi
+        fi ;;
+    esac
     if [[ -n "$PLATFORM" ]] && (( _docker_ok )); then
       _arch="$(docker info --format '{{.Architecture}}' 2>/dev/null || true)"
       case "$_arch:${PLATFORM#*/}" in

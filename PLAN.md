@@ -153,7 +153,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
     - manual equivalent: `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base`
     - run `./run.sh --selftest apple` or `scripts/tart-verify.sh` against a tiny sample SwiftPM project
     - success: the script prints the test summary, exits 0, and `tart list` shows no leftover run VM afterwards
-- [ ] Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the image and free disk space (60 GB minimum)
+- [x] Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the image and free disk space (60 GB minimum)
 - [ ] Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and cleanup after interruption
 - [ ] Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 and iOS 26 notes) and agentloop-macos (macOS target in the same repo, shared SwiftUI code)
 - [ ] Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which run in Tart, and why UI code must stay thin
@@ -163,6 +163,9 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - record timings and the working image name in docs/SETUP.md under "Manual verification"
 - [x] Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name the safe cleanup commands
   - found when a full disk made apt report invalid signatures; check `df` inside a throwaway container and `docker system df`
+- [ ] Make an installed profile active without a manual step: when PROFILE is unset, run.sh falls back to the `profile=` line of the `.agentloop` stamp that `install.sh --profile NAME` writes
+  - today `install.sh --profile apple` installs profiles/apple.env but run.sh ignores it until PROFILE=apple is set in .agentloop.local (found while testing --doctor); explicit PROFILE and `--profile` keep winning
+  - loop-test: stamp with `profile=demo` selects profiles/demo.env; an explicit setting still overrides; no stamp line means no profile
 
 ## Milestone 11: Cross-platform consistency
 
