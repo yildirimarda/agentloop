@@ -95,6 +95,11 @@ if [[ -n "${FAKE_DF_PCT:-}" && "$*" == "-Pk /" ]]; then
   echo "overlay 100000 ${FAKE_DF_PCT}000 1 ${FAKE_DF_PCT}% /"
   exit 0
 fi
+if [[ -n "${FAKE_HOME_FREE_GB:-}" && "$1" == "-Pk" && "$2" != "/" ]]; then
+  echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+  echo "disk 999999999 1 $(( FAKE_HOME_FREE_GB * 1048576 )) 1% /"
+  exit 0
+fi
 exec /bin/df "$@"
 STUB
 
@@ -102,7 +107,13 @@ cat > "$STUBS/tart" <<'STUB'
 #!/usr/bin/env bash
 echo "tart $*" >> "$FAKE_STATE/tart_calls"
 [[ -n "${FAKE_TART_FAIL:-}" ]] && exit 1
-[[ "${1:-}" == list && -n "${FAKE_TART_LEFTOVER:-}" ]] && echo "agentloop-run-1-1"
+[[ "${1:-}" == "--version" ]] && { echo "2.43.0"; exit 0; }
+if [[ "${1:-}" == list ]]; then
+  case "$*" in
+    *"--format json"*) for _i in $(seq 1 "${FAKE_TART_RUNNING:-0}"); do echo '  "Running" : true,'; done ;;
+    *) [[ -n "${FAKE_TART_BASE:-}" ]] && echo "agentloop-base"; [[ -n "${FAKE_TART_LEFTOVER:-}" ]] && echo "agentloop-run-1-1" ;;
+  esac
+fi
 exit 0
 STUB
 
@@ -1881,5 +1892,40 @@ printf 'test -f marker.txt\n' > "$_tp/selftest/tart/cmd"; git -C "$PROJ" commit 
 FAKE_TART_LEFTOVER=1 run_sh --selftest tp
 [[ "$RC" == 1 ]] || fail "selftest tart: a leftover VM must fail the selftest (got $RC)"
 expect_out "FAIL a run VM was left behind"
+
+# ── 55. TART_* settings and --doctor's Tart checks: base image, free space, running VMs, exported settings
+new_project tart-doctor
+mkdir -p "$PROJ/profiles"; printf 'NEED_CMDS="tart"\nNEED_DISK_GB=1\n' > "$PROJ/profiles/tartp.env"
+git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: tart profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+FAKE_HOME_FREE_GB=50 run_sh --doctor --profile tartp
+expect_out "✓ tart 2.43.0"
+expect_out "tart image: ghcr.io/cirruslabs/macos-tahoe-xcode:latest"
+expect_out "tart base image not downloaded yet"
+expect_out "✖ only 50 GB free for the Tart base image"
+FAKE_HOME_FREE_GB=300 run_sh --doctor --profile tartp
+expect_out "✓ 300 GB free for the Tart base image"
+reject_out "✖ only"
+FAKE_TART_BASE=1 FAKE_HOME_FREE_GB=10 run_sh --doctor --profile tartp
+expect_out "✓ tart base image 'agentloop-base' is downloaded"
+expect_out "⚠ only 10 GB free for Tart VMs"
+FAKE_TART_BASE=1 FAKE_HOME_FREE_GB=300 run_sh --doctor --profile tartp
+reject_out "free for Tart VMs"
+FAKE_TART_BASE=1 FAKE_HOME_FREE_GB=300 FAKE_TART_RUNNING=2 run_sh --doctor --profile tartp
+expect_out "⚠ 2 macOS VMs are running (Apple's limit is 2)"
+FAKE_TART_BASE=1 FAKE_HOME_FREE_GB=300 run_sh --doctor --profile tartp --set TART_CPUS=4 --set TART_MEMORY=8192 --set TART_IMAGE=ghcr.io/x/y:1
+expect_out "tart image: ghcr.io/x/y:1, 4 cpus, 8192 MB"
+run_sh --doctor
+reject_out "tart image"
+run_sh --next --set TART_MEMORY=8g
+[[ "$RC" == 1 ]] || fail "TART_MEMORY=8g must be refused (megabytes only)"
+expect_out "TART_MEMORY must be a whole number of megabytes"
+run_sh --next --set TART_CPUS=0
+[[ "$RC" == 1 ]] || fail "TART_CPUS=0 must be refused"
+run_sh --next --set "TART_IMAGE=bad image"
+[[ "$RC" == 1 ]] || fail "a TART_IMAGE with a space must be refused"
+# the settings reach scripts/tart-verify.sh (and any host gate command) as environment variables
+new_project tart-env
+run_sh -n 1 --set TART_CPUS=4 --set TART_MEMORY=8192 --set "HOST_VERIFY_CMD=env > $TMP/tart-env.txt"
+grep -qx 'TART_CPUS=4' "$TMP/tart-env.txt" && grep -qx 'TART_MEMORY=8192' "$TMP/tart-env.txt" && grep -qx 'TART_IMAGE=ghcr.io/cirruslabs/macos-tahoe-xcode:latest' "$TMP/tart-env.txt" || fail "TART_* settings were not exported to the host gate"
 
 echo "loop-test OK"
