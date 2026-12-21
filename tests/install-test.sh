@@ -629,6 +629,14 @@ grep -q 'aapt2FromMavenOverride' "$A" && grep -q 'AAPT2_ARM64_SHA256' "$A" || fa
 grep -q 'openjdk-17-jdk-headless' "$A" || fail "android profile: no JDK"
 grep -q 'ANDROID_HOME=/opt/android-sdk' "$A" && grep -q 'sdkmanager --licenses' "$A" || fail "android profile: SDK not set up"
 grep -q '/home/agent/.gradle' "$A" || fail "android profile: .gradle mount point not pre-created"
+[[ -f profiles/android.env ]] || fail "android profile: profiles/android.env not installed"
+grep -qx 'IMAGE=agent-android' profiles/android.env && grep -qx 'CACHE_VOLUMES=gradle' profiles/android.env \
+  && grep -q '^VERIFY_CMD=scripts/gradle-quiet.sh ' profiles/android.env || fail "android profile: android.env lacks IMAGE, CACHE_VOLUMES or VERIFY_CMD"
+grep -qE '^(PLATFORM|HOST_VERIFY_CMD)=' profiles/android.env && fail "android profile: android.env must not set PLATFORM (native image) or HOST_VERIFY_CMD"
+_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run.sh")"
+for _k in $(grep -oE '^[A-Z_]+=' profiles/android.env | tr -d =); do
+  grep -qw -- "$_k" <<< "$_keys" || fail "android profile: android.env sets '$_k', which is not a run.sh setting"
+done
 for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terraform; do
   grep -q -- "$_tool" "$A" || fail "android profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
   grep -q -- "$_tool" "$ROOT/template/Dockerfile.agent" || fail "default Dockerfile no longer has '$_tool'; update this check"
