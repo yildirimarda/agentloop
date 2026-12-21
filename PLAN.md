@@ -83,7 +83,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
   - profiles live in template/profiles/<name>.env as plain KEY=VALUE lines; an explicit setting always wins over a profile default
   - an unknown profile name is a clear error; PROFILE unset keeps today's behaviour exactly
   - loop-test: PROFILE=android sets IMAGE; `--set IMAGE=x` overrides it
-- [ ] Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md reference section and skills
+- [x] Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md reference section and skills
   - profiles/ files go into MANAGED_FILES and tests/install-test.sh in the same PR
   - bash 3.2 compatible: no associative arrays, no mapfile
   - old tags must keep working; note the compatibility in the PR description

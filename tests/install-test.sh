@@ -584,6 +584,42 @@ if command -v jq >/dev/null 2>&1; then
 fi
 cd "$TMP"
 
+# ── 13b. Platform profiles: install --profile, remembered on --update, uninstall ──
+# A fixture source (copy of this repo's installer + template) with a demo profile.
+FIX="$TMP/fixsrc"; mkdir -p "$FIX"
+cp "$ROOT/install.sh" "$FIX/"; cp -R "$ROOT/template" "$FIX/template"; cp "$ROOT/version.txt" "$FIX/" 2>/dev/null || echo 0.0.0 > "$FIX/version.txt"
+P="$FIX/template/profiles/demo"; mkdir -p "$P/skills/agentloop-demo"
+printf 'IMAGE=agent-demo\nPLATFORM=linux/amd64\n' > "$P/profile.env"
+printf 'FROM ubuntu:24.04\n# demo profile image\n' > "$P/Dockerfile.agent"
+printf '## Demo profile\n\nRun demo-test.\n' > "$P/AGENTS.section.md"
+printf -- '---\nname: agentloop-demo\ndescription: demo\n---\nv1\n' > "$P/skills/agentloop-demo/SKILL.md"
+cd "$TMP"; git init -q proj4 && cd proj4 && git commit --allow-empty -q -m init
+"$FIX/install.sh" . --profile demo >/dev/null || fail "profile: install failed"
+[[ -f profiles/demo.env ]] || fail "profile: profiles/demo.env missing"
+[[ -f .agents/skills/agentloop-demo/SKILL.md ]] || fail "profile: skill missing"
+cmp -s Dockerfile.agent "$P/Dockerfile.agent" || fail "profile: Dockerfile.agent is not the profile's"
+[[ "$(grep -c '^<!-- agentloop-profile:demo -->$' AGENTS.md)" == 1 ]] || fail "profile: AGENTS.md section not appended exactly once"
+grep -q '^profile=demo$' .agentloop || fail "profile: stamp lacks profile=demo"
+grep -q '^profile-file:profiles/demo.env$' .agentloop || fail "profile: stamp lacks the managed file list"
+# --update without the flag keeps the profile and refreshes its managed files
+printf -- '---\nname: agentloop-demo\ndescription: demo\n---\nv2\n' > "$P/skills/agentloop-demo/SKILL.md"
+"$FIX/install.sh" . --update >/dev/null || fail "profile: update failed"
+grep -q '^v2$' .agents/skills/agentloop-demo/SKILL.md || fail "profile: --update did not refresh the profile skill"
+[[ "$(grep -c '^<!-- agentloop-profile:demo -->$' AGENTS.md)" == 1 ]] || fail "profile: AGENTS.md section duplicated on update"
+# unknown / path-like names and a release without profiles
+"$FIX/install.sh" . --update --profile nope >"$TMP/prof.out" 2>&1 && fail "profile: an unknown profile was accepted"
+grep -q "has no profile 'nope' (available: demo" "$TMP/prof.out" || fail "profile: unknown-profile message wrong"
+"$FIX/install.sh" . --update --profile ../x >/dev/null 2>&1 && fail "profile: a path-like name was accepted"
+cd "$TMP"; git init -q proj5 && cd proj5 && git commit --allow-empty -q -m init
+"$ROOT/install.sh" . --profile android >"$TMP/prof.out" 2>&1 && fail "profile: a release without that profile accepted it"
+grep -q "has no profile 'android'" "$TMP/prof.out" || fail "profile: missing-profile message wrong"
+[[ ! -e run.sh ]] || fail "profile: nothing may be installed when the profile is unknown"
+cd "$TMP/proj4"
+"$FIX/install.sh" . --uninstall >/dev/null || fail "profile: uninstall failed"
+[[ ! -e profiles/demo.env && ! -e .agents/skills/agentloop-demo/SKILL.md ]] || fail "profile: uninstall left managed profile files"
+[[ -e Dockerfile.agent && -e AGENTS.md ]] || fail "profile: uninstall removed user files"
+cd "$TMP"
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.
