@@ -16,7 +16,7 @@ images. This is the only visual feedback you get — use it for every UI change.
 
 - Plugin `io.github.takahirom.roborazzi`; test dependencies: `robolectric`,
   `roborazzi`, `roborazzi-compose`, `androidx.compose.ui:ui-test-junit4`
-  (versions in the version catalog).
+  (versions in the version catalog; see the verified versions under Notes).
 - `android { testOptions { unitTests { isIncludeAndroidResources = true } } }`
 
 ## A screenshot test
@@ -63,6 +63,11 @@ need no screenshot.
 - Keep goldens small: one component or screen per image, a single device size.
 - Robolectric downloads its Android SDK jars on first use; the Gradle cache
   volume keeps them afterwards.
-- Not yet verified in this image on arm64 Linux: if `GraphicsMode.Mode.NATIVE`
-  fails to start, say so in the PR description instead of switching to an
-  emulator or deleting the test.
+- Verified in this image (arm64 Linux): Robolectric **4.18.1**, Roborazzi 1.32.0,
+  Compose BOM 2024.10.01, Kotlin 2.0.21, AGP 8.7.3. `GraphicsMode.Mode.NATIVE`
+  renders real pixels; `verifyRoborazziDebug` passes on an unchanged UI and
+  fails when the UI changes.
+- Use Robolectric 4.18 or newer. Older versions (4.14.x) fail on arm64 Linux with
+  "The Robolectric native runtime is not supported on Linux (aarch64)" — upgrade
+  the version, do not switch to `GraphicsMode.LEGACY` (it does not draw Compose
+  faithfully) or to an emulator.
