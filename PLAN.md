@@ -113,7 +113,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
     - run `./run.sh --selftest android` or by hand: `docker build -f template/profiles/android/Dockerfile.agent -t agent-android .`
     - success: `docker run --rm agent-android sh -c 'java -version && sdkmanager --version'` prints both versions without errors
     - failure: paste the last 30 lines of the build output into the PR and keep the checkbox unchecked
-- [ ] Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), Gradle cache volume, VERIFY_CMD
+- [x] Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), Gradle cache volume, VERIFY_CMD
   - VERIFY_CMD runs the quiet Gradle wrapper (next item) for build, unit tests and lint
 - [ ] Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines and the first FAILED task, exit with Gradle's code
   - token budget: the full Gradle log must never reach the model
