@@ -90,7 +90,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
 - [x] Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart for apple)
   - checks are skipped when PROFILE is unset
   - loop-test: doctor output for a profile with a missing tool names that tool
-- [ ] Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after the Docker gate is green, one fix session on red, skipped when unset
+- [x] Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after the Docker gate is green, one fix session on red, skipped when unset
   - output clipped the same way as VERIFY_CMD
   - loop-test: red then green host gate with a stub command; unset means skipped
   - this is what makes development unattended: for this repo, put `HOST_VERIFY_CMD=./run.sh --selftest all` in .agentloop.local; items that add images or Tart scripts are then verified on the host by run.sh itself, so they are NOT labelled blocked

@@ -405,6 +405,13 @@ if grep -q "CI failed on pull request" <<<"$prompt"; then
   tool "git push"; finish 700
   exit 0
 fi
+if grep -q "host verification command failed" <<<"$prompt"; then
+  echo "host-verified" >> host-ok.txt
+  git add host-ok.txt && git commit -qm "fix: make host verification green"
+  git push -q origin HEAD 2>/dev/null || true
+  tool "git commit"; finish 650
+  exit 0
+fi
 if grep -q "local verification command failed" <<<"$prompt"; then
   echo "verified" >> verify-ok.txt
   git add verify-ok.txt && git commit -qm "fix: make verification green"
@@ -1565,5 +1572,34 @@ FAKE_DOCKER_ARCH=x86_64 run_sh --doctor --profile demo
 expect_out "✓ docker engine matches linux/amd64"
 run_sh --doctor
 reject_out "profile demo"
+
+# ── 46. HOST_VERIFY_CMD: runs on the host after the Docker gate; one fix session; red -> blocked
+new_project hostv-fix
+printf '%s\n' "HOST_VERIFY_CMD=test -f host-ok.txt" > "$PROJ/.agentloop.local"
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "host verify: exited $RC"
+expect_out "host verify failed (exit 1)"
+expect_out "host verify: passed"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "host verify: expected the item session plus one fix session"
+grep -q "host verification command failed" "$FAKE_STATE/prompt_2.txt" || fail "host verify: fix prompt missing"
+new_project hostv-red
+run_sh -n 1 --set HOST_VERIFY_CMD="echo host-boom; false"
+expect_out "still failing after the fix session — flagging the PR blocked"
+grep -q "host-boom" "$FAKE_STATE/prompt_2.txt" || fail "host verify: command output not in the fix prompt"
+grep -q "gh pr edit 1 --add-label blocked" "$FAKE_STATE/gh_calls" || fail "host verify: a red host gate must label the PR blocked"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "host verify: more than one fix session ran"
+new_project hostv-skipped-red-docker
+run_sh -n 1 --verify "false" --set HOST_VERIFY_CMD="touch host-ran.txt"
+expect_out "host verify: skipped (the Docker gate is red)"
+[[ ! -e "$PROJ/host-ran.txt" ]] || fail "host verify: ran although the Docker gate was red"
+new_project hostv-off
+run_sh -n 1
+reject_out "host verify"
+new_project hostv-profile
+mkdir -p "$PROJ/profiles"; printf 'HOST_VERIFY_CMD=touch host-ran.txt\n' > "$PROJ/profiles/evil.env"
+git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: add profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh -n 1 --profile evil
+expect_out "may not set HOST_VERIFY_CMD"
+[[ ! -e "$PROJ/host-ran.txt" ]] || fail "host verify: a committed profile set the host command"
 
 echo "loop-test OK"
