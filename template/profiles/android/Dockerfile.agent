@@ -19,6 +19,7 @@ ARG ANDROID_PLATFORM=35
 ARG ANDROID_BUILD_TOOLS=35.0.0
 # Community arm64 build of aapt2/aapt/zipalign (github.com/lzhiyong/android-sdk-tools).
 # Used only on arm64 hosts; on x86-64 the official ones from sdkmanager stay.
+ARG GRADLE_VERSION=8.9
 ARG AAPT2_ARM64_VERSION=35.0.2
 ARG AAPT2_ARM64_SHA256=db1cea2c4454d5f9c5a802646b2d1cf560b4ee7badbe23e51ab8e1881bb50fc2
 
@@ -118,6 +119,10 @@ RUN if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
    && rm -rf /tmp/aapt2 /tmp/aapt2.zip \
    && "/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS}/aapt2" version; \
     fi
+# Gradle itself, for the warm-up below and as a fallback when a project has no wrapper.
+RUN curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip \
+ && unzip -q /tmp/gradle.zip -d /opt && mv "/opt/gradle-${GRADLE_VERSION}" /opt/gradle && rm /tmp/gradle.zip
+ENV PATH="${PATH}:/opt/gradle/bin"
 ENV GRADLE_OPTS="-Dorg.gradle.project.android.aapt2FromMavenOverride=/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS}/aapt2"
 
 # ── ADD YOUR OWN TOOLS HERE ──────────────────────────────────────────────────
@@ -152,6 +157,27 @@ WORKDIR /work
 # with "Permission denied" the moment it tries to create the venv there.
 # .gradle: the CACHE_VOLUMES=gradle volume mounts here and must start agent-owned.
 RUN mkdir -p /home/agent/.cache /home/agent/.claude /home/agent/.gradle /work/.venv
+
+# ── Gradle warm-up (the agent's shell tool times out after about 2 minutes) ──
+# A cold Gradle build downloads the wrapper distribution, the Android Gradle
+# Plugin and its dependencies, which alone can exceed that. Building a tiny
+# sample app here fills ~/.gradle (the CACHE_VOLUMES=gradle volume starts from
+# this content on its first mount), so a project on the same Gradle and plugin
+# versions starts warm. Other versions still download once, then are cached.
+# Skipped with --build-arg WARM_GRADLE=0; a failed warm-up never fails the build.
+ARG WARM_GRADLE=1
+RUN if [ "$WARM_GRADLE" = "1" ]; then ( \
+      set -e; mkdir -p /tmp/warm/app/src/main/java/ex /tmp/warm/app/src/main/res/values; cd /tmp/warm; \
+      printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\nrootProject.name = "warm"\ninclude(":app")\n' > settings.gradle.kts; \
+      printf 'plugins { id("com.android.application") version "8.7.3" apply false }\n' > build.gradle.kts; \
+      printf 'plugins { id("com.android.application") }\nandroid { namespace = "ex.warm"; compileSdk = %s\n  defaultConfig { minSdk = 24 }\n  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 } }\n' "$ANDROID_PLATFORM" > app/build.gradle.kts; \
+      echo 'android.useAndroidX=true' > gradle.properties; \
+      printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="@string/app_name"/></manifest>\n' > app/src/main/AndroidManifest.xml; \
+      echo '<resources><string name="app_name">warm</string></resources>' > app/src/main/res/values/strings.xml; \
+      printf 'package ex;\npublic class A {}\n' > app/src/main/java/ex/A.java; \
+      gradle --console=plain -q wrapper --gradle-version "$GRADLE_VERSION"; \
+      ./gradlew --console=plain -q assembleDebug; ./gradlew --stop \
+    ) || echo "gradle warm-up failed; continuing without a warm cache"; rm -rf /tmp/warm; fi
 
 # A git identity is REQUIRED — without it the agent cannot create commits.
 # The credential helper line makes `git push`/`git pull` over HTTPS work with
