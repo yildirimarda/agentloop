@@ -57,6 +57,7 @@ LEARN=1                 # sessions may record project skills in .agents/skills/
 GIT_GUARD=1             # in-container `git push` guard (see write_git_guard)
 BASE_BRANCH=""           # default branch; empty = detect from origin/HEAD
 MAX_COST=""             # USD budget for one run (engines that report cost)
+HOST_VERIFY_CMD=""       # gate run ON THE HOST (outside Docker) after VERIFY_CMD is green; see host_verify_gate
 VERIFY_CMD=""            # local gate run in the container after a session (one fix session if red)
 REVIEW_MODEL=""          # a second model reviews every PR before it can auto-merge
 WATCH_MIN=0              # with an empty plan: poll the default branch every N minutes
@@ -92,7 +93,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
-  MAX_COST VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
+  MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 # built-in defaults, so a profile can tell "left alone" from "set explicitly"
 EXPLICIT_KEYS=" "
@@ -217,6 +218,14 @@ Options
                             container; red gets ONE fix session (output
                             clipped like CI logs) before the PR goes to CI
                             (persist: VERIFY_CMD=... in .agentloop.local)
+      --set HOST_VERIFY_CMD=CMD
+                            second gate, run ON THIS MACHINE (outside Docker)
+                            after VERIFY_CMD is green: for what a Linux
+                            container cannot check (image builds, Tart, Xcode).
+                            One fix session on red; still red = PR blocked.
+                            Trust: it runs repo code on your Mac, so only
+                            .agentloop.local / --set can set it (never a
+                            profile) and only plan items reach it
       --review MODEL        a second model reviews each PR's diff, may push
                             fixes or flag it "blocked", before the PR is
                             labelled for auto-merge (persist: REVIEW_MODEL)
@@ -637,6 +646,8 @@ if [[ -n "$PROFILE" ]]; then
   while IFS='=' read -r _k _v || [[ -n "$_k" ]]; do
     _k="${_k%$'\r'}"
     [[ "$_k" =~ ^[A-Z_]+$ && "$_k" != PROFILE ]] || continue
+    # committed files must never choose what runs on the host: only .agentloop.local / --set may
+    if [[ "$_k" == HOST_VERIFY_CMD ]]; then echo "warning: profiles/$PROFILE.env may not set HOST_VERIFY_CMD (it runs outside Docker) — ignored" >&2; continue; fi
     case "$SETTING_KEYS" in *" $_k "*) ;; *) echo "warning: ignoring unknown key '$_k' in profiles/$PROFILE.env" >&2; continue ;; esac
     _d="_dflt_$_k"
     if [[ "$EXPLICIT_KEYS" != *" $_k "* && "${!_k-}" == "${!_d-}" ]]; then
@@ -1028,6 +1039,7 @@ if [[ "$MODE" == "doctor" ]]; then
   fi
   if command -v jq >/dev/null 2>&1; then d_ok "jq (live view, session summaries, history metrics)"
   else d_warn "jq not found — the live view, session summaries and history metrics need it (brew install jq)"; fi
+  if [[ -n "$HOST_VERIFY_CMD" ]]; then d_info "host verify: $HOST_VERIFY_CMD (runs on this machine, outside Docker, after VERIFY_CMD)"; fi
   if command -v security >/dev/null 2>&1; then d_ok "secrets: macOS keychain (environment variables as fallback)"
   else d_info "secrets: environment variables (no macOS keychain on this host)"; fi
 
@@ -2712,6 +2724,7 @@ EOF
 
 # The local gate: cheaper than a CI round trip. One fix session, then CI decides.
 verify_gate() {
+  VERIFY_FAILED=0
   [[ -n "$VERIFY_CMD" ]] || return 0
   local out rc fixes=0
   while :; do
@@ -2721,6 +2734,7 @@ verify_gate() {
     out="$(printf '%s\n' "$out" | tail -n 120 | cut -c1-400)"
     if (( fixes >= 1 )); then
       info "verify: still failing after the fix session — CI will decide"
+      VERIFY_FAILED=1
       return 0
     fi
     fixes=1
@@ -2729,6 +2743,57 @@ verify_gate() {
     echo "verify failed (exit $rc) — one local fix session"
     rule
     run_agent "$(prompt_verify_fix "$1" "$VERIFY_CMD" "${out:-<no output>}")"
+  done
+}
+
+prompt_host_verify_fix() {
+cat <<EOF
+The project's host verification command failed after your work on this plan
+item. It runs on the maintainer's Mac, OUTSIDE this container, so you cannot
+run it here (tools such as Tart, Xcode or a Docker daemon are not available
+to you). Fix the cause from the output; run whatever part you can inside the
+container.
+
+    $1
+
+You are already on the work branch. Stay on it; do not touch $BASE_BRANCH and do
+not edit PLAN.md. Never weaken, skip or delete tests or checks to get green.
+Commit; if a pull request is already open for this branch, push to it,
+otherwise just commit — the loop pushes and opens the PR. Then stop.
+
+--- OUTPUT (tail) ---
+$2
+--- END OUTPUT ---
+EOF
+}
+
+# Runs on the HOST after the Docker gate is green: for what a Linux container
+# cannot check (building images, Tart VMs, Xcode). One fix session on red; if it
+# is still red the PR is flagged "blocked" — no CI covers this gate. Trust: the
+# command runs repo-controlled code on this machine, so it is set only through
+# .agentloop.local or --set, never by a committed file, and only plan items
+# (not issue or review text) reach it.
+host_verify_gate() {
+  HOST_VERIFY_FAILED=0
+  [[ -n "$HOST_VERIFY_CMD" ]] || return 0
+  (( ! ${VERIFY_FAILED:-0} )) || { info "host verify: skipped (the Docker gate is red)"; return 0; }
+  local out rc fixes=0
+  while :; do
+    info "host verify: $HOST_VERIFY_CMD"
+    if out="$(bash -lc "$HOST_VERIFY_CMD" 2>&1)"; then rc=0; else rc=$?; fi
+    if (( rc == 0 )); then info "host verify: passed"; return 0; fi
+    out="$(printf '%s\n' "$out" | tail -n 120 | cut -c1-400)"
+    if (( fixes >= 1 )); then
+      info "host verify: still failing after the fix session — flagging the PR blocked"
+      HOST_VERIFY_FAILED=1
+      return 0
+    fi
+    fixes=1
+    echo
+    rule
+    echo "host verify failed (exit $rc) — one local fix session"
+    rule
+    run_agent "$(prompt_host_verify_fix "$HOST_VERIFY_CMD" "${out:-<no output>}")"
   done
 }
 
@@ -3643,7 +3708,12 @@ for (( i = 1; i <= COUNT; i++ )); do
     pr="$(current_pr || true)"
     if [[ -n "$pr" ]] || made_commits; then
       verify_gate "$item"
+      host_verify_gate
       pr="$(current_pr || true)"
+      if (( ${HOST_VERIFY_FAILED:-0} )) && [[ -n "$pr" ]]; then
+        gh_c pr edit "$pr" --add-label blocked >/dev/null 2>&1 || true
+        gh_c pr comment "$pr" --body "Host verification (\`$HOST_VERIFY_CMD\`) is still red after one fix session. Labelled blocked: no CI covers this gate." >/dev/null 2>&1 || true
+      fi
       break
     fi
     use_fallback_model || break
