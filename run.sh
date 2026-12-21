@@ -21,6 +21,10 @@ CACHE_VOLUMES="${CACHE_VOLUMES:-}"
 # A platform profile (profiles/NAME.env, plain KEY=VALUE lines) supplies
 # defaults for IMAGE, PLATFORM, VERIFY_CMD ...; anything set explicitly wins.
 PROFILE="${PROFILE:-}"
+# What --doctor checks for a profile: host commands that must exist (space
+# separated) and free disk space in GB (0 = not checked). Set by profiles/NAME.env.
+NEED_CMDS="${NEED_CMDS:-}"
+NEED_DISK_GB="${NEED_DISK_GB:-0}"
 ENGINE="${ENGINE:-opencode}"     # opencode (free, OpenRouter) | claude (paid, Anthropic)
 MODE="plan"
 COUNT=1
@@ -86,7 +90,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 #   3. the dedicated flag (--model, --rpm, --no-learn, ... see --help)
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
-  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE
+  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
@@ -645,7 +649,7 @@ fi
 # Settings come from flags and from .agentloop.local; validate them up front,
 # or a typo surfaces as an arithmetic error in the middle of a run — after a
 # PR is already open. Booleans also accept true/false, yes/no, on/off.
-for _v in COUNT CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
+for _v in COUNT NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
   # no leading zeros: bash arithmetic reads 08 as a (broken) octal number
   [[ "${!_v}" =~ ^(0|[1-9][0-9]*)$ ]] || die "$_v must be a whole number (got '${!_v}')"
 done
@@ -1026,6 +1030,29 @@ if [[ "$MODE" == "doctor" ]]; then
   else d_warn "jq not found — the live view, session summaries and history metrics need it (brew install jq)"; fi
   if command -v security >/dev/null 2>&1; then d_ok "secrets: macOS keychain (environment variables as fallback)"
   else d_info "secrets: environment variables (no macOS keychain on this host)"; fi
+
+  if [[ -n "$PROFILE" ]]; then
+    d_head "profile $PROFILE"
+    for _c in $NEED_CMDS; do
+      if command -v "$_c" >/dev/null 2>&1; then d_ok "$_c found"
+      else d_fail "'$_c' not found on this host (needed by profile $PROFILE) — install it first"; fi
+    done
+    if (( NEED_DISK_GB > 0 )); then
+      _free_gb="$(df -Pk "$REPO_DIR" 2>/dev/null | awk 'NR==2 { printf "%d", $4 / 1048576 }')"
+      if [[ -z "$_free_gb" ]]; then d_info "free disk space could not be read"
+      elif (( _free_gb < NEED_DISK_GB )); then d_fail "only ${_free_gb} GB free, profile $PROFILE needs ${NEED_DISK_GB} GB"
+      else d_ok "${_free_gb} GB free (profile needs ${NEED_DISK_GB} GB)"; fi
+    fi
+    if [[ -n "$PLATFORM" ]] && (( _docker_ok )); then
+      _arch="$(docker info --format '{{.Architecture}}' 2>/dev/null || true)"
+      case "$_arch:${PLATFORM#*/}" in
+        x86_64:amd64|aarch64:arm64|arm64:arm64) d_ok "docker engine matches $PLATFORM" ;;
+        :*) d_info "docker engine architecture unknown — $PLATFORM not checked" ;;
+        *)  d_info "docker engine is $_arch, $PLATFORM runs under emulation (Rosetta/QEMU) — slower, the first build especially" ;;
+      esac
+    fi
+    echo
+  fi
 
   d_head "repository"
   if git rev-parse --git-dir >/dev/null 2>&1; then
