@@ -1522,4 +1522,30 @@ grep -q 'agent-swiftpm' "$FAKE_STATE/docker_mounts" && fail "swiftpm mounted tho
 run_sh --next --set CACHE_VOLUMES=npm
 [[ "$RC" == 1 ]] || fail "an unknown cache volume must be refused"
 
+# ── 44. PROFILE: defaults from profiles/NAME.env; explicit settings win; unknown refused
+new_project profile-off
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "profile unset: exited $RC"
+new_project profile-on
+mkdir -p "$PROJ/profiles"
+printf 'IMAGE=agent-prof\nPLATFORM=linux/amd64\nVERIFY_CMD="true"\nBOGUS_KEY=1\n' > "$PROJ/profiles/demo.env"
+git -C "$PROJ" add profiles && git -C "$PROJ" commit -qm "chore: add demo profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --next --profile demo
+[[ "$RC" == 0 ]] || fail "profile: --next exited $RC"
+reject_out "unknown PROFILE"
+run_sh -n 1 --profile demo
+grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64' || fail "profile: PLATFORM default not applied"
+grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q ' agent-prof ' || fail "profile: IMAGE default not applied"
+run_sh -n 1 --profile demo --set IMAGE=mine
+grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1 | grep -q ' mine ' || fail "profile: --set IMAGE did not win over the profile"
+echo 'PLATFORM=linux/arm64' > "$PROJ/.agentloop.local"
+run_sh -n 1 --profile demo
+grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1 | grep -q -- '--platform linux/arm64' || fail "profile: .agentloop.local did not win over the profile"
+rm -f "$PROJ/.agentloop.local"
+run_sh --next --profile nope
+[[ "$RC" == 1 ]] || fail "an unknown profile must be refused"
+expect_out "unknown PROFILE 'nope'"
+run_sh --next --profile '../x'
+[[ "$RC" == 1 ]] || fail "a profile name with a path must be refused"
+
 echo "loop-test OK"

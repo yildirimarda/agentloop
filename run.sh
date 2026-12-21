@@ -18,6 +18,9 @@ DOCKER_CPUS="${DOCKER_CPUS:-}"
 # Named cache volumes, per project, mounted only when listed: gradle, swiftpm
 # (comma-separated, e.g. CACHE_VOLUMES=gradle). Empty = none.
 CACHE_VOLUMES="${CACHE_VOLUMES:-}"
+# A platform profile (profiles/NAME.env, plain KEY=VALUE lines) supplies
+# defaults for IMAGE, PLATFORM, VERIFY_CMD ...; anything set explicitly wins.
+PROFILE="${PROFILE:-}"
 ENGINE="${ENGINE:-opencode}"     # opencode (free, OpenRouter) | claude (paid, Anthropic)
 MODE="plan"
 COUNT=1
@@ -83,10 +86,13 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 #   3. the dedicated flag (--model, --rpm, --no-learn, ... see --help)
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
-  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES
+  PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
+# built-in defaults, so a profile can tell "left alone" from "set explicitly"
+EXPLICIT_KEYS=" "
+for _k in $SETTING_KEYS; do printf -v "_dflt_$_k" '%s' "${!_k-}"; done
 apply_setting() {   # KEY VALUE [origin] — assign a validated key
   local k="$1" v="$2" origin="${3:-}"
   v="${v%$'\r'}"; v="${v%"${v##*[![:space:]]}"}"; v="${v#"${v%%[![:space:]]*}"}"
@@ -96,7 +102,7 @@ apply_setting() {   # KEY VALUE [origin] — assign a validated key
     \'*\') v="${v#\'}"; v="${v%\'}" ;;
   esac
   case "$SETTING_KEYS" in
-    *" $k "*) printf -v "$k" '%s' "$v" ;;
+    *" $k "*) printf -v "$k" '%s' "$v"; EXPLICIT_KEYS="$EXPLICIT_KEYS$k " ;;
     *) if [[ -n "$origin" ]]; then echo "warning: ignoring unknown setting '$k' in $origin" >&2
        else echo "error: unknown setting '$k' (known:${SETTING_KEYS% })" >&2; exit 1; fi ;;
   esac
@@ -193,6 +199,8 @@ Options
                             old tool outputs before they reach the model,
                             delaying context compaction. Persist with
                             HEADROOM=1 in .agentloop.local
+      --profile NAME        platform profile: defaults from profiles/NAME.env
+                            (persist: PROFILE=NAME in .agentloop.local)
   -m, --model ID            override the model from opencode.json
                             (OpenRouter: openrouter/vendor/model; NVIDIA NIM:
                             nvidia-nim/vendor/model, keychain entry "nvidia")
@@ -327,6 +335,7 @@ while (( $# )); do
     --no-learn)     LEARN=0; shift ;;
     --max-growth)   MAX_GROWTH="${2:?--max-growth needs a number}"; shift 2 ;;
     --wait)         WAIT=1; shift ;;
+    --profile)      PROFILE="${2:?--profile needs a name}"; shift 2 ;;
     --no-wait)      WAIT=0; shift ;;
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
@@ -612,6 +621,26 @@ case "$ENGINE" in
   opencode|claude|codex) : ;;
   *) die "unknown engine: '$ENGINE' (use opencode, claude or codex)" ;;
 esac
+
+# Profile defaults: fill every key the user did not set (neither through
+# .agentloop.local/--set nor through a dedicated flag that changed the value).
+if [[ -n "$PROFILE" ]]; then
+  [[ "$PROFILE" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "PROFILE must be a plain name like android (got '$PROFILE')"
+  if [[ ! -f "$REPO_DIR/profiles/$PROFILE.env" ]]; then
+    _avail="$(cd "$REPO_DIR/profiles" 2>/dev/null && ls ./*.env 2>/dev/null | sed 's|^\./||; s|\.env$||' | tr '\n' ' ')"
+    die "unknown PROFILE '$PROFILE' (no profiles/$PROFILE.env; available: ${_avail:-none})"
+  fi
+  while IFS='=' read -r _k _v || [[ -n "$_k" ]]; do
+    _k="${_k%$'\r'}"
+    [[ "$_k" =~ ^[A-Z_]+$ && "$_k" != PROFILE ]] || continue
+    case "$SETTING_KEYS" in *" $_k "*) ;; *) echo "warning: ignoring unknown key '$_k' in profiles/$PROFILE.env" >&2; continue ;; esac
+    _d="_dflt_$_k"
+    if [[ "$EXPLICIT_KEYS" != *" $_k "* && "${!_k-}" == "${!_d-}" ]]; then
+      _v="${_v%$'\r'}"; case "$_v" in \"*\") _v="${_v#\"}"; _v="${_v%\"}" ;; \'*\') _v="${_v#\'}"; _v="${_v%\'}" ;; esac
+      printf -v "$_k" '%s' "$_v"
+    fi
+  done < "$REPO_DIR/profiles/$PROFILE.env"
+fi
 
 # Settings come from flags and from .agentloop.local; validate them up front,
 # or a typo surfaces as an arithmetic error in the middle of a run — after a

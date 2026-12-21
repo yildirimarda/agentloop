@@ -79,7 +79,7 @@ Goal: one repo per platform (Android, Apple), each with its own PLAN.md; `run.sh
 - [x] Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for them
   - same pattern as the existing agent-venv volume; names are per project
   - loop-test: assert the `-v` arguments for a project that enables them and for one that does not
-- [ ] Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doctor tool list
+- [x] Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doctor tool list
   - profiles live in template/profiles/<name>.env as plain KEY=VALUE lines; an explicit setting always wins over a profile default
   - an unknown profile name is a clear error; PROFILE unset keeps today's behaviour exactly
   - loop-test: PROFILE=android sets IMAGE; `--set IMAGE=x` overrides it
