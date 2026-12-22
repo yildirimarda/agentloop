@@ -1934,6 +1934,46 @@ What the Xcode run taught (also in the skills):
 
 `./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
 
+## Deriving a PLAN.md from a product spec (Android and Apple)
+
+An app for two platforms lives in two repositories, each with its own `PLAN.md`. Both come from one product spec (`docs/product-spec-template.md`, copied into each repo as `SPEC.md`): the spec says **what** the app does, each plan says **how and in which order** that platform builds it.
+
+### 1. Write the spec once, copy it twice
+
+Fill in `SPEC.md` (features with IDs `F-01`..., API contract `API-01`..., design tokens, acceptance criteria), then copy it unchanged into the Android repo and the Apple repo. Keep the open questions section honest: an agent that meets an undecided point must stop with a `blocked` PR, not guess.
+
+### 2. Let the agent draft each plan from the spec
+
+In each repo, after `install.sh --profile android` (or `apple`):
+
+```bash
+./run.sh --init "Read SPEC.md. Write PLAN.md for this platform: Milestone 1 project skeleton, design tokens and theme; Milestone 2 API client and models from the API contract; then one milestone per group of features in spec order; last a milestone for accessibility, localization and polish. One pull request per item. Every item names the spec IDs it implements (F-xx, API-xx) and turns the acceptance criteria into tests."
+```
+
+Read the generated plan before you run it. A good item looks like this (the same feature, per platform):
+
+```markdown
+- [ ] Implement F-01 sign in (API-01): login screen, view model and session storage
+  - acceptance: the two Given/When/Then cases of F-01, each as a test
+  - tokens: color.primary, color.error, type.body, space.3
+```
+
+- **Android:** repository and view model with unit tests first, then the Compose screen with a Roborazzi screenshot test.
+- **Apple:** the logic in the Swift package with tests first, then a thin SwiftUI view (its UI test runs on the host in the Tart VM; see Manual verification).
+
+### 3. Keep the two plans in sync
+
+- **One change path:** edit `SPEC.md` in BOTH repos in the same sitting, with the same commit message, then add plan items for the change to both plans (`./run.sh --task` for small changes, or append a `- [ ]` item that names the spec ID).
+- **Check the copies:** `diff android-repo/SPEC.md apple-repo/SPEC.md` must print nothing.
+- **Check coverage:** the IDs each plan mentions, side by side:
+
+  ```bash
+  for r in android-repo apple-repo; do echo "$r:"; grep -o 'F-[0-9][0-9]*\|API-[0-9][0-9]*' "$r/PLAN.md" | sort -u | tr '\n' ' '; echo; done
+  ```
+
+  An ID in one list but not the other is a feature one platform has not planned yet.
+- The platforms do not have to finish a feature at the same time; the spec IDs make the difference visible. Do not let one repo's `PLAN.md` be copied into the other: the build order and the technical items differ.
+
 ## Writing a profile
 
 A profile adapts agentloop to a platform (Android, Apple, ...). It is a directory in the agentloop source, `template/profiles/NAME/`, installed with `install.sh --profile NAME`:
