@@ -169,7 +169,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ## Milestone 11: Cross-platform consistency
 
-- [ ] Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step of M9 and M10 with exact commands, success criteria and where to record the result
+- [x] Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step of M9 and M10 with exact commands, success criteria and where to record the result
 - [ ] Add a product-spec template (features, API contract, design tokens, acceptance criteria) that both platform repos copy from
 - [ ] Add a PLAN.md derivation helper note in docs/SETUP.md: how to split one spec into an Android and an Apple PLAN.md and keep them in sync
 - [ ] Document the private-repo, GitHub Free setup: no required checks, the merge gate lives in run.sh (local gates first), Linux-only CI, and the one-time `git mv` of ci-proposals
