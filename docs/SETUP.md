@@ -1877,6 +1877,33 @@ $ ./run.sh --init "<description>"
 
 ---
 
+## Private repositories on GitHub Free
+
+Mobile apps usually live in private repositories, and GitHub Free gives a private repo **no branch protection, no required status checks and no native auto-merge**. agentloop works there; the merge gate just sits in different places. (Public repos and paid plans keep the server-side gate that `./setup-github.sh` sets up, section 4.1.)
+
+### Where the gate is instead
+
+1. **Local gates in `run.sh`, before a PR is ready (they do not depend on GitHub):**
+   - `VERIFY_CMD` runs in Docker after every session: red gives the agent one fix session. The profiles set it (`scripts/gradle-quiet.sh build`, `scripts/swift-quiet.sh test`).
+   - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops.
+   - The git guard blocks pushes to `main`, force pushes and secret leaks from the agent. It works on Free private repos, where GitHub refuses protection.
+2. **CI, Linux only:** one job named `ci` on `ubuntu-latest`. There are no macOS runners: they cost ten times the minutes of Linux on private repos, so Xcode work is verified locally (above), never in CI. The Android proposal (`ci-proposals/ci.yml`) is Linux-only by design. Check GitHub's current free minutes before you add heavy jobs.
+3. **The automerge workflow's fallback:** where native auto-merge is unavailable it does not merge at once (that would skip CI). It polls the PR's own check runs and squash-merges only when every one has completed and none failed; a failure leaves the PR open for the loop's CI-fix cycle. The merge itself uses the `AUTOMERGE_TOKEN` secret (the agent token, see 4.2 and 4.3), so release-please still sees the merge.
+
+### What to expect
+
+- `./run.sh --github-setup` prints `WARN branch protection failed (private repo on the Free plan?)`. That is the expected answer here; it still creates the labels and repo settings.
+- The fallback needs **at least one check run**: with no CI workflow at all it waits until it times out and leaves the PR open. Keep a `ci` job that always reports (the default `ci.yml` and the Android proposal skip their steps and stay green until the project has code).
+- Nothing stops a human from pushing to `main` directly. The guard covers the agent only.
+- A pending or absent CI is visible, not enforced: `./run.sh --github-setup --list-checks` shows what `main` requires (on Free: nothing).
+
+### One-time steps for a new private repo
+
+1. `gh repo create NAME --private --clone`, then `install.sh . --profile android` (or `apple`).
+2. Create the `AUTOMERGE_TOKEN` repo secret with the agent token (4.2; Contents and Pull requests write; 4.3 shows where); without it merges still happen, but release-please waits for the next human push.
+3. Apply the CI proposal yourself, because the agent may not edit workflows: `git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`, commit and push.
+4. `./run.sh --github-setup` (labels and settings; the protection warning is expected), then `./run.sh --doctor`.
+
 ## Manual verification (one-time, per machine)
 
 Agent sessions run inside Docker and cannot build images, start Tart VMs or boot emulators. The items below are therefore checked once by a human, per machine, not per app. Once they pass, `run.sh` does all of this automatically for every project.
