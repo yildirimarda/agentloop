@@ -62,6 +62,11 @@ same loop — see [the engine contract](docs/ENGINES.md).
 - **It is operable.** `--doctor` checks every precondition (models and free
   quota included), `--stats` shows per-model results, `--notify` pings you,
   `--stop` ends a run cleanly, `--max-cost` caps paid engines.
+- **It builds apps, not just services.** Platform profiles add Android
+  (Kotlin, Compose) and Apple (Swift, SwiftUI for iOS and macOS): a matching
+  image, quiet build wrappers, skills, a verify gate, and a throwaway macOS VM
+  on your Mac for anything that needs Xcode. See
+  [Mobile and desktop apps](#mobile-and-desktop-apps-android-ios-macos).
 
 ## Install into a project
 
@@ -81,6 +86,9 @@ agentloop/install.sh /path/to/your-project
 
 # set models while installing
 ... | bash -s -- --model vendor/model --small-model vendor/cheap-model
+
+# an Android or Apple app: also install a platform profile (see below)
+agentloop/install.sh /path/to/your-app --profile android    # or: --profile apple
 ```
 
 The installer copies the template, marks what's yours vs what's managed,
@@ -125,8 +133,77 @@ Three file classes — **nothing of yours is ever silently overwritten**:
 | `opencode.json` | yours | Same |
 | `Dockerfile.agent` | yours | Same |
 | `.github/workflows/ci.yml` | ci | Installed only when the project has no CI. An existing pipeline is authoritative: kept untouched, no `.agentloop-new`, nothing to reconcile — `./run.sh --github-setup` auto-detects its check name from the runs on `main` |
+| `profiles/NAME.env`, `scripts/*` and `.agents/skills/...` of a profile | managed (with `--profile`) | Refreshed on `--update`, removed by `--uninstall`; recorded in the `.agentloop` stamp, which also makes the profile active |
+| a profile's `Dockerfile.agent` | yours | Replaces the default image on first install, then kept like any `Dockerfile.agent` |
+| a profile's section in `AGENTS.md` | yours | Appended once between `agentloop-profile:NAME` markers, never again |
+| `ci-proposals/ci.yml` (Android) | yours | A proposal, never written into `.github/workflows/`: you apply it with one `git mv` |
 
 All merges are idempotent — running the installer twice adds nothing twice.
+
+## Mobile and desktop apps (Android, iOS, macOS)
+
+One product, two repositories: an Android repo and an Apple repo (iOS and macOS
+share one), each with its own `PLAN.md`, both derived from one product spec
+([template](docs/product-spec-template.md), [how to derive the plans](docs/SETUP.md#deriving-a-planmd-from-a-product-spec-android-and-apple)).
+`run.sh` stays the same; a **profile** adapts it to the platform.
+
+```bash
+# once per Mac
+colima start --vm-type vz --cpu 4 --memory 8 --disk 100      # no Rosetta needed
+brew install cirruslabs/cli/tart                              # Apple profile only; keep 100 GB free
+
+# once per app repository
+gh repo create my-app-android --private --clone && cd my-app-android
+/path/to/agentloop/install.sh . --profile android             # or --profile apple
+./run.sh --selftest android      # image + sample build; apple: --selftest apple [--xcode]
+./run.sh --doctor                # everything a run needs, checked
+./run.sh --init -f brief.md      # brief.md: "read SPEC.md and write PLAN.md" (see the guide)
+./run.sh -n 5
+```
+
+| | `android` | `apple` |
+|---|---|---|
+| Image | JDK 17, Android SDK, warm Gradle cache, native arm64 (a pinned arm64 `aapt2`; no Rosetta) | Swift 6.2.1 on Ubuntu, native arm64 |
+| Verify gate (Docker) | `scripts/gradle-quiet.sh build` | `scripts/swift-quiet.sh test` |
+| UI feedback | Robolectric + Roborazzi screenshot tests, no emulator | `scripts/tart-verify.sh`: a throwaway macOS VM (Tart) runs `xcodebuild` for the iOS simulator and macOS |
+| Skills | `agentloop-android`, `agentloop-android-ui-tests` | `agentloop-ios`, `agentloop-macos` |
+| CI | Linux-only proposal in `ci-proposals/ci.yml` | none: Xcode work is verified on your Mac |
+
+The wrappers keep logs out of the model's context (first error plus the last 60
+lines; the full log stays in `logs/`). The agent never runs Xcode or Tart: UI
+code stays thin over a testable logic module, and is built on the host after
+the session.
+
+**Settings** (`.agentloop.local`, `--set KEY=VALUE`, or a profile's defaults;
+yours always win):
+
+| Setting | Meaning |
+|---|---|
+| `PROFILE` | the profile (`--profile NAME`); an installed profile is picked up from the `.agentloop` stamp, `PROFILE=` switches it off |
+| `IMAGE`, `PLATFORM`, `DOCKER_MEMORY`, `DOCKER_CPUS` | which image, and its platform and limits |
+| `CACHE_VOLUMES` | per-project caches: `gradle`, `swiftpm` |
+| `NEED_CMDS`, `NEED_DISK_GB` | host tools and free space `--doctor` demands |
+| `TART_IMAGE`, `TART_CPUS`, `TART_MEMORY` | the macOS VM image (default `macos-tahoe-xcode`) and its size (MB) |
+| `HOST_VERIFY_CMD` | a gate that runs **on your Mac** after the Docker gate is green |
+
+`HOST_VERIFY_CMD` runs repository-controlled code on your machine, so it is yours
+alone to set: only `.agentloop.local` or `--set` can, a committed profile cannot,
+it is off by default, and only plan items reach it. Example for an Apple repo:
+`HOST_VERIFY_CMD=scripts/tart-verify.sh -- xcodebuild -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' test`.
+
+`./run.sh --selftest NAME` verifies a profile on this machine (host tools, image
+build, a sample project, the Tart VM; `--xcode` adds the Xcode build and UI
+tests) and `--doctor` warns when it was never verified, when the Docker disk is
+nearly full, or when Tart or its base image is missing. The base image is large
+(83 GB on disk) and downloads on the first selftest.
+
+**What a human does, once:** install Tart and give it disk, apply the CI proposal
+(`git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`: the agent may not edit
+workflows), create the `AUTOMERGE_TOKEN` secret, and decide on `HOST_VERIFY_CMD`.
+Everything after that runs unattended. Private repos on GitHub Free have no
+branch protection: [how the gate works there](docs/SETUP.md#private-repositories-on-github-free).
+The checklist of every manual step: [Manual verification](docs/SETUP.md#manual-verification-one-time-per-machine).
+Writing a profile for another platform: [Writing a profile](docs/SETUP.md#writing-a-profile).
 
 ## Host-independent by design
 
@@ -167,8 +244,12 @@ procedures carry forward. `./run.sh --skills` lists and validates them.
 ```
 install.sh          the installer (local and remote mode)
 template/           everything that lands in a target project
-docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference
+template/profiles/  platform profiles (android, apple): image, defaults, scripts,
+                    skills, AGENTS.md section, selftest samples
+docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference,
+                    private repos, manual verification, writing a profile
 docs/ENGINES.md     the engine contract — what a third engine must satisfy
+docs/product-spec-template.md   the spec both platform repos copy
 tests/              installer tests + the end-to-end loop test (stubbed
                     docker/gh/engine, real git) — both run in CI
 PLAN.md             this repo's own roadmap — agentloop develops itself
@@ -181,9 +262,9 @@ Releases are cut by release-please from conventional commits; install with
 ## Roadmap
 
 See [PLAN.md](PLAN.md) — this repo develops itself with its own loop:
-`./install.sh . --update && ./run.sh`. Milestone 6 lists what comes next
-(default-branch detection, a local verify gate, watch mode, per-item engine
-routing, an optional review session).
+`./install.sh . --update && ./run.sh`. Milestones 8 to 11 added the platform
+profiles (Android, Apple), `--selftest`, the host verify gate and the Tart-based
+Xcode builds; open items there include the optional Android emulator experiment.
 
 ## License
 
