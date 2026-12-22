@@ -2020,7 +2020,7 @@ To verify a profile on a machine, run `./run.sh --selftest NAME`. Set `NEED_CMDS
 There is no `windows` profile yet, on purpose: this section only marks the extension point. A Windows profile would follow the table above. The parts that need design first:
 
 - The agent runs in a Linux container, so a Windows build needs a Windows host step. That fits `HOST_VERIFY_CMD` and `NEED_CMDS` (the way the Apple profile uses Tart), not the container.
-- `run.sh` itself is bash and runs on macOS or Linux; running it on Windows means WSL, which is untested.
+- `run.sh` itself is bash and runs on macOS or Linux (the loop test runs on Ubuntu in CI); on a Windows host it means WSL2 with the project inside the WSL filesystem, which is untested. Native PowerShell is not supported.
 
 Until someone builds it, `install.sh --profile windows` correctly fails with "no profile 'windows'".
 
