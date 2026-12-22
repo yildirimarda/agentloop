@@ -84,6 +84,7 @@ TRUST_INPUT=0           # --trust-input: accept GitHub text from non-maintainers
 ARG_TEXT=""
 SELFTEST_NAME=""
 SELFTEST_XCODE=0
+SELFTEST_EMULATOR=0
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
 # would abort modes (like --doctor) that run containers before the preflight.
@@ -223,6 +224,9 @@ Options
                             installed profile and skips the rest
       --xcode               with --selftest: also run the profile's Xcode sample
                             (iOS simulator and macOS tests in a Tart VM; heavier)
+      --emulator            with --selftest android: check whether the Android
+                            emulator can run (/dev/kvm, emulator package) and
+                            record GO or NO-GO; never fails the selftest
   -m, --model ID            override the model from opencode.json
                             (OpenRouter: openrouter/vendor/model; NVIDIA NIM:
                             nvidia-nim/vendor/model, keychain entry "nvidia")
@@ -368,6 +372,7 @@ while (( $# )); do
     --profile)      PROFILE="${2:?--profile needs a name}"; shift 2 ;;
     --selftest)     MODE="selftest"; SELFTEST_NAME="${2:?--selftest needs a profile name (or 'all')}"; shift 2 ;;
     --xcode)        SELFTEST_XCODE=1; shift ;;
+    --emulator)     SELFTEST_EMULATOR=1; shift ;;
     --no-wait)      WAIT=0; shift ;;
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
@@ -1112,6 +1117,23 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
             _say "FAIL sample project (selftest/cmd)"; tail -n 15 "$_sproj/.selftest.log" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1))
           fi
           rm -rf "$_sproj"
+        fi
+        # --emulator: an optional experiment, never a failure. Go needs /dev/kvm in a privileged
+        # container (colima start --vm-type vz --nested-virtualization, M3 or newer) and an
+        # `emulator` package in the image's sdkmanager (Google ships none for Linux arm64).
+        if [[ "$SELFTEST_EMULATOR" == 1 ]]; then
+          if [[ "$name" != android ]]; then _say "SKIP emulator: only the android profile has one"
+          else
+            _kvm="${SELFTEST_KVM:-/dev/kvm}"; _why=""
+            docker run --rm --privileged "$tag" test -c "$_kvm" >/dev/null 2>&1 \
+              || _why="$_kvm is missing in a privileged container (colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64; needs an M3 or newer Mac)"
+            if [[ -z "$_why" ]]; then
+              docker run --rm "$tag" sh -c "sdkmanager --list 2>/dev/null | grep -q '^ *emulator '" >/dev/null 2>&1 \
+                || _why="the image's sdkmanager has no emulator package (Google ships none for Linux arm64)"
+            fi
+            if [[ -n "$_why" ]]; then _say "NO-GO emulator: $_why"
+            else _say "GO emulator: /dev/kvm and an emulator package are present; boot an arm64 system image by hand to confirm (docs/SETUP.md)"; fi
+          fi
         fi
       else _say "FAIL image does not start (docker run --rm $tag true)"; fails=$((fails+1)); fi
     else

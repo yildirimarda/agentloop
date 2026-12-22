@@ -1935,7 +1935,7 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 | Android emulator (optional) | **not run yet**; Robolectric/Roborazzi is the only UI feedback until a go is recorded here |
 | Interruption cleanup | start `scripts/tart-verify.sh -- sleep 300`, press Ctrl-C | exit code 130 and `tart list --source local -q` shows no `agentloop-run-*` VM | none (covered by loop-test) |
 | Docker disk warning | `./run.sh --doctor` | `docker disk N% full`; warning from 85%, failure from 95% (free space: `docker builder prune -f`, `docker image prune -f`) | none |
-| Android emulator (optional, not done) | `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm` | `/dev/kvm` exists and an arm64 emulator image boots (`adb wait-for-device shell getprop sys.boot_completed` returns 1) | Recorded results: go or no-go, Mac model, macOS version |
+| Android emulator (optional) | `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `./run.sh --selftest android --emulator` (or by hand `docker run --rm --privileged agent-android ls -l /dev/kvm`) | `/dev/kvm` exists and an arm64 emulator image boots (`adb wait-for-device shell getprop sys.boot_completed` returns 1) | Recorded results: go or no-go, Mac model, macOS version |
 
 If a check fails, paste the last 30 lines of its output into the pull request and leave the plan item unchecked.
 
@@ -1950,6 +1950,7 @@ Mac mini or MacBook with **Apple M5, 32 GB, macOS 27.3**; Docker 29.10 on colima
 | Tart base image | `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`, cloned as `agentloop-base`: **83 GB on disk** (140 GB virtual), about 155 GB under `~/.tart` with the OCI cache entry; Xcode 27.2, Swift 6.4.2, iOS 27.2 simulator runtime, guest macOS 26.6.2; VM default 4 CPUs / 8 GB |
 | `tart-verify.sh` | sample SwiftPM package `swift test`: **60 s** per run once the base exists (clone, boot, copy, test, delete); no VM left behind; failure keeps the exit code; Ctrl-C/SIGTERM deletes the VM |
 | `./run.sh --selftest apple --xcode` | **160 s**: XcodeGen is installed with brew (about 20 s), then `xcodebuild test` on the iPhone 17 simulator (unit + XCUITest, about 90 s) and on macOS (unit + XCUITest); all pass |
+| Android emulator (`--selftest android --emulator`) | **NO-GO** on a native arm64 image. Nested virtualization works (`/dev/kvm` exists in a privileged container after `colima start --vm-type vz --nested-virtualization`, M5 and macOS 27.3), but Google publishes the `emulator` package for Linux x64, macOS and Windows only: the image's `sdkmanager` cannot install it (`Failed to find package 'emulator'`, confirmed against the repository manifest). The x86-64 emulator would need QEMU emulation, which already hung on this machine. Untried: Cuttlefish. Robolectric + Roborazzi stay the only UI feedback for the Android profile; real-device or emulator checks run on the Mac host (Android Studio's emulator is native arm64 there) as a human step. |
 
 What the Xcode run taught (also in the skills):
 - XCUITest works in the headless VM with no extra permissions, on iOS and on macOS.
@@ -1959,7 +1960,7 @@ What the Xcode run taught (also in the skills):
 
 ### One command: `--selftest`
 
-`./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
+`./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. `--selftest android --emulator` also records GO or NO-GO for the Android emulator (it never fails the selftest). It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
 
 ## Deriving a PLAN.md from a product spec (Android and Apple)
 
