@@ -2063,4 +2063,27 @@ _rc=0; TART_TIMEOUT_MIN=0 tv bash "$TV" -- true > "$TMP/tv.out" 2>&1 || _rc=$?
 [[ "$_rc" == 125 ]] || fail "tart-verify: a bad TART_TIMEOUT_MIN must exit 125 (rc $_rc)"
 ! compgen -G "$TVS/vms/agentloop-run-*" >/dev/null || fail "tart-verify: leftover run VMs after the lock/limit cases"
 
+# ── 58. --selftest android --emulator: GO needs /dev/kvm and an emulator package; NO-GO is recorded, never a failure
+new_project selftest-emulator
+mkdir -p "$PROJ/template/profiles/android"; printf 'FROM scratch\n' > "$PROJ/template/profiles/android/Dockerfile.agent"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: android profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+printf '#!/usr/bin/env bash\n[[ -n "${FAKE_SDK_EMULATOR:-}" ]] && echo "  emulator   | 37.4.4 | Android Emulator"\nexit 0\n' > "$STUBS/sdkmanager"; chmod +x "$STUBS/sdkmanager"
+run_sh --selftest android
+reject_out "emulator"
+SELFTEST_KVM=/dev/null FAKE_SDK_EMULATOR=1 run_sh --selftest android --emulator
+[[ "$RC" == 0 ]] || fail "emulator: GO exited $RC"
+expect_out "GO emulator"
+grep -q '^GO emulator' <<< "$(sed 's/^[^A-Z]*//' "$PROJ/logs/selftest-android.txt")" || fail "emulator: GO not recorded in logs/selftest-android.txt"
+SELFTEST_KVM=/no/such/device FAKE_SDK_EMULATOR=1 run_sh --selftest android --emulator
+[[ "$RC" == 0 ]] || fail "emulator: a missing /dev/kvm must not fail the selftest (rc $RC)"
+expect_out "NO-GO emulator: /no/such/device is missing"
+SELFTEST_KVM=/dev/null run_sh --selftest android --emulator
+[[ "$RC" == 0 ]] || fail "emulator: a missing package must not fail the selftest (rc $RC)"
+expect_out "NO-GO emulator: the image's sdkmanager has no emulator package"
+grep -q 'NO-GO emulator' "$PROJ/logs/selftest-android.txt" || fail "emulator: NO-GO not recorded"
+mkdir -p "$PROJ/template/profiles/other"; printf 'FROM scratch\n' > "$PROJ/template/profiles/other/Dockerfile.agent"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: other profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest other --emulator
+expect_out "SKIP emulator"
+
 echo "loop-test OK"

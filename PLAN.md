@@ -126,7 +126,7 @@ Everything runs in Docker. The image is native arm64 on Apple Silicon (no Rosett
   - lands in ci-proposals/, never in .github/workflows/; a human applies it with git mv
 - [x] Add an Android scenario to tests/loop-test.sh using stubs only
   - PROFILE=android: image, platform flag and cache volume reach docker; verify gate runs the quiet wrapper
-- [ ] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optional experiment, not blocking: `./run.sh --selftest android --emulator` runs it on the host and writes go or no-go to logs/selftest-android.txt; the item is done when the result is recorded)
+- [x] Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optional experiment, not blocking: `./run.sh --selftest android --emulator` runs it on the host and writes go or no-go to logs/selftest-android.txt; the item is done when the result is recorded)
   - steps: `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm`
   - success: /dev/kvm exists and an arm64 emulator image boots to the home screen (`adb wait-for-device shell getprop sys.boot_completed` returns 1)
   - write the result (go or no-go, Mac model, macOS version) into docs/SETUP.md under "Manual verification"; if no-go, Robolectric/Roborazzi stays the only UI feedback
