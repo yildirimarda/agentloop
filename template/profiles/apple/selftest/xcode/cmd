@@ -1,0 +1,9 @@
+# Run in the Tart VM by --selftest apple --xcode. Generates the Xcode project with XcodeGen,
+# then runs the iOS simulator tests (unit + UI) and the macOS tests (unit + UI).
+set -eo pipefail
+command -v xcodegen >/dev/null 2>&1 || brew install xcodegen >/dev/null
+xcodegen generate
+echo "== iOS simulator: unit + UI tests"
+xcodebuild test -project Sample.xcodeproj -scheme Sample-iOS -destination 'platform=iOS Simulator,name=iPhone 17' -quiet CODE_SIGNING_ALLOWED=NO
+echo "== macOS: unit + UI tests"
+xcodebuild test -project Sample.xcodeproj -scheme Sample-macOS -destination 'platform=macOS' -quiet CODE_SIGNING_ALLOWED=NO

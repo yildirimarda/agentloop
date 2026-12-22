@@ -1881,11 +1881,10 @@ $ ./run.sh --init "<description>"
 
 Agent sessions run inside Docker and cannot build images, start Tart VMs or boot emulators. The items below are therefore checked once by a human, per machine, not per app. Once they pass, `run.sh` does all of this automatically for every project.
 
-Quickest path (after Milestone 8 lands): `./run.sh --selftest android` and `./run.sh --selftest apple`.
+Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple`, and `./run.sh --selftest apple --xcode` for the Xcode build and UI tests.
 
 | Check | Command | Success |
 |---|---|---|
-| Docker can build for another architecture | `docker buildx version`, then `./run.sh --selftest android` | prints a version; the selftest reports `PASS` and no "image architecture" failure. Without the buildx plugin the classic builder ignores `--platform` and silently builds an arm64 image. Install: `brew install docker-buildx && mkdir -p ~/.docker/cli-plugins && ln -sfn "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx` |
 | Android image builds | `docker build -f template/profiles/android/Dockerfile.agent -t agent-android .` | `docker run --rm agent-android sh -c "java -version; sdkmanager --version; $ANDROID_HOME/build-tools/35.0.0/aapt2 version"` prints all three |
 | Swift image builds | `docker build -f template/profiles/apple/Dockerfile.agent -t agent-swift .` | `docker run --rm agent-swift swift --version` works |
 | Tart base image | `brew install cirruslabs/cli/tart` then `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` (about 100 GB free needed) | `tart list` shows agentloop-base |
@@ -1893,6 +1892,24 @@ Quickest path (after Milestone 8 lands): `./run.sh --selftest android` and `./ru
 | Android emulator (optional) | `colima start --vm-type vz --nested-virtualization` then `docker run --rm --privileged alpine ls -l /dev/kvm` | /dev/kvm exists |
 
 Record results (go or no-go, Mac model, timings) below this table when you run them.
+
+### Recorded results
+
+Mac mini or MacBook with **Apple M5, 32 GB, macOS 27.3**; Docker 29.10 on colima 0.10.3 (vz, no Rosetta); Tart 2.43.0. 2026-12-22.
+
+| Check | Result |
+|---|---|
+| Android image | native arm64 (no Rosetta, no emulation); `./run.sh --selftest android` PASS with the sample app (needs the pinned community arm64 aapt2); Robolectric 4.18.1 + Roborazzi 1.32.0 screenshot tests pass (4.14.x does not run on arm64 Linux) |
+| Swift image | Swift 6.2.1 on Ubuntu 24.04 arm64; `./run.sh --selftest apple` PASS |
+| Tart base image | `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`, cloned as `agentloop-base`: **83 GB on disk** (140 GB virtual), about 155 GB under `~/.tart` with the OCI cache entry; Xcode 27.2, Swift 6.4.2, iOS 27.2 simulator runtime, guest macOS 26.6.2; VM default 4 CPUs / 8 GB |
+| `tart-verify.sh` | sample SwiftPM package `swift test`: **60 s** per run once the base exists (clone, boot, copy, test, delete); no VM left behind; failure keeps the exit code; Ctrl-C/SIGTERM deletes the VM |
+| `./run.sh --selftest apple --xcode` | **160 s**: XcodeGen is installed with brew (about 20 s), then `xcodebuild test` on the iPhone 17 simulator (unit + XCUITest, about 90 s) and on macOS (unit + XCUITest); all pass |
+
+What the Xcode run taught (also in the skills):
+- XCUITest works in the headless VM with no extra permissions, on iOS and on macOS.
+- On macOS a SwiftUI `Text` exposes its string as the element's `value`; its `label` is empty (the first macOS run failed on that assertion, not on the environment).
+- The VM has network access, so `brew install xcodegen` works; the image already has tuist, swiftlint and xcbeautify but not XcodeGen.
+- Docker disk: after the Android and Swift images the Docker VM was 70% full; `--doctor` warns from 85%.
 
 ### One command: `--selftest`
 

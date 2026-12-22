@@ -1884,6 +1884,22 @@ expect_out "PASS tart list"
 expect_out "PASS tart sample"
 expect_out "PASS no leftover VM"
 grep -q "TART_PROJECT=.*selftest/tart/sample args=-- bash -c" "$FAKE_STATE/tart_verify_call" || fail "selftest tart: tart-verify.sh did not get the sample project and command"
+# the Xcode sample is heavier: it runs only with --xcode
+mkdir -p "$_tp/selftest/xcode/sample"; echo xmarker > "$_tp/selftest/xcode/sample/xmarker.txt"; printf 'test -f xmarker.txt\n' > "$_tp/selftest/xcode/cmd"
+git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: xcode sample" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest tp
+reject_out "xcode sample"
+run_sh --selftest tp --xcode
+[[ "$RC" == 0 ]] || fail "selftest xcode: passing Xcode sample exited $RC"
+expect_out "PASS xcode sample"
+grep -q "TART_PROJECT=.*selftest/xcode/sample args=-- bash -c" "$FAKE_STATE/tart_verify_call" || fail "selftest xcode: tart-verify.sh did not get the Xcode sample"
+printf 'test -f missing-x.txt\n' > "$_tp/selftest/xcode/cmd"; git -C "$PROJ" commit -qam "chore: failing xcode sample" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
+run_sh --selftest tp --xcode
+[[ "$RC" == 1 ]] || fail "selftest xcode: a failing Xcode sample must exit 1 (got $RC)"
+expect_out "FAIL xcode sample"
+run_sh --selftest tp
+[[ "$RC" == 0 ]] || fail "selftest xcode: without --xcode the failing Xcode sample must not run (rc $RC)"
+printf 'test -f xmarker.txt\n' > "$_tp/selftest/xcode/cmd"; git -C "$PROJ" commit -qam "chore: passing xcode again" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
 printf 'test -f no-such.txt\n' > "$_tp/selftest/tart/cmd"; git -C "$PROJ" commit -qam "chore: failing tart sample" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
 run_sh --selftest tp
 [[ "$RC" == 1 ]] || fail "selftest tart: a failing sample must exit 1 (got $RC)"
