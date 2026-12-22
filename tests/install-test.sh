@@ -162,8 +162,8 @@ PY
 cd "$TMP"
 git init -q proj3 && cd proj3 && git commit --allow-empty -q -m init
 dryout="$("$ROOT/install.sh" . --dry-run)"
-echo "$dryout" | grep -q '\[dry\] install   run.sh'   || fail "dry-run: missing install action for run.sh"
-echo "$dryout" | grep -q '\[dry\] install   PLAN.md'  || fail "dry-run: missing install action for PLAN.md"
+grep -q '\[dry\] install   run.sh' <<< "$dryout"   || fail "dry-run: missing install action for run.sh"
+grep -q '\[dry\] install   PLAN.md' <<< "$dryout"  || fail "dry-run: missing install action for PLAN.md"
 [[ -e run.sh || -e PLAN.md || -e .agentloop ]] && fail "dry-run created files on a fresh target"
 
 # ── 10. --check reports installed version; --uninstall removes only ours ─────
@@ -171,7 +171,7 @@ cd "$TMP/proj"
 # capture-then-grep: grep -q on a live pipe would SIGPIPE the installer's
 # later output lines and trip pipefail
 chk_out="$("$ROOT/install.sh" . --check)"
-echo "$chk_out" | grep -q '^installed: ' || fail "--check did not report installed version"
+grep -q '^installed: ' <<< "$chk_out" || fail "--check did not report installed version"
 "$ROOT/install.sh" . --uninstall >/dev/null
 [[ -e run.sh ]] && fail "--uninstall left run.sh behind"
 [[ -e setup-github.sh ]] && fail "--uninstall left setup-github.sh behind"
@@ -195,12 +195,12 @@ sv_out="$(printf '%s\n' \
   '{"type":"error","error":{"message":"rate limited"}}' \
   'not json at all' \
   | stream_view)"
-echo "$sv_out" | grep -q '⋯ Check the branch first.' || fail "stream_view: reasoning not shown"
-echo "$sv_out" | grep -q '→ bash: git status'        || fail "stream_view: tool+input not shown"
-echo "$sv_out" | grep -q 'step done (10k tok)'       || fail "stream_view: step tokens not shown"
-echo "$sv_out" | grep -q 'All done.'                 || fail "stream_view: opencode text not shown"
-echo "$sv_out" | grep -q '→ Bash'                    || fail "stream_view: claude tool_use not shown"
-echo "$sv_out" | grep -q '✖ rate limited'            || fail "stream_view: error not shown"
+grep -q '⋯ Check the branch first.' <<< "$sv_out" || fail "stream_view: reasoning not shown"
+grep -q '→ bash: git status' <<< "$sv_out"        || fail "stream_view: tool+input not shown"
+grep -q 'step done (10k tok)' <<< "$sv_out"       || fail "stream_view: step tokens not shown"
+grep -q 'All done.' <<< "$sv_out"                 || fail "stream_view: opencode text not shown"
+grep -q '→ Bash' <<< "$sv_out"                    || fail "stream_view: claude tool_use not shown"
+grep -q '✖ rate limited' <<< "$sv_out"            || fail "stream_view: error not shown"
 
 # Claude Code: tool inputs, MCP status, thinking, failed results; OpenCode skills
 cl_out="$(printf '%s\n' \
@@ -212,13 +212,13 @@ cl_out="$(printf '%s\n' \
   '{"type":"result","subtype":"error_max_turns","is_error":true,"result":"Reached max turns"}' \
   '{"type":"tool_use","part":{"tool":"skill","state":{"input":{"name":"agentloop-testing"}}}}' \
   | stream_view)"
-echo "$cl_out" | grep -q '· claude-sonnet-x · mcp: graphify connected' || fail "stream_view: claude init/MCP status not shown"
-echo "$cl_out" | grep -q '→ Bash: uv run pytest -q'          || fail "stream_view: claude Bash command not shown"
-echo "$cl_out" | grep -q '→ Read: /work/src/app.py'          || fail "stream_view: claude file path not shown"
-echo "$cl_out" | grep -q '→ Skill: agentloop-ci-fix'         || fail "stream_view: claude skill load not shown"
-echo "$cl_out" | grep -q '⋯ The test fails on Windows.'      || fail "stream_view: claude thinking not shown"
-echo "$cl_out" | grep -q '✖ Reached max turns'               || fail "stream_view: claude failed result not shown"
-echo "$cl_out" | grep -q '→ skill: agentloop-testing'        || fail "stream_view: opencode skill load not shown"
+grep -q '· claude-sonnet-x · mcp: graphify connected' <<< "$cl_out" || fail "stream_view: claude init/MCP status not shown"
+grep -q '→ Bash: uv run pytest -q' <<< "$cl_out"          || fail "stream_view: claude Bash command not shown"
+grep -q '→ Read: /work/src/app.py' <<< "$cl_out"          || fail "stream_view: claude file path not shown"
+grep -q '→ Skill: agentloop-ci-fix' <<< "$cl_out"         || fail "stream_view: claude skill load not shown"
+grep -q '⋯ The test fails on Windows.' <<< "$cl_out"      || fail "stream_view: claude thinking not shown"
+grep -q '✖ Reached max turns' <<< "$cl_out"               || fail "stream_view: claude failed result not shown"
+grep -q '→ skill: agentloop-testing' <<< "$cl_out"        || fail "stream_view: opencode skill load not shown"
 
 # Codex fixtures (shapes verbatim from the official --json docs)
 cx_out="$(printf '%s\n' \
@@ -229,11 +229,11 @@ cx_out="$(printf '%s\n' \
   '{"type":"turn.completed","usage":{"input_tokens":24763,"cached_input_tokens":24448,"output_tokens":122}}' \
   '{"type":"turn.failed","error":{"message":"model overloaded"}}' \
   | stream_view)"
-echo "$cx_out" | grep -q '→ exec: bash -lc ls'              || fail "stream_view: codex command not shown"
-echo "$cx_out" | grep -q '⋯ List the repo first.'           || fail "stream_view: codex reasoning not shown"
-echo "$cx_out" | grep -q 'Repo contains docs and examples.' || fail "stream_view: codex agent_message not shown"
-echo "$cx_out" | grep -q 'turn done (24k tok)'              || fail "stream_view: codex turn tokens not shown"
-echo "$cx_out" | grep -q '✖ turn failed: model overloaded'  || fail "stream_view: codex turn.failed not shown"
+grep -q '→ exec: bash -lc ls' <<< "$cx_out"              || fail "stream_view: codex command not shown"
+grep -q '⋯ List the repo first.' <<< "$cx_out"           || fail "stream_view: codex reasoning not shown"
+grep -q 'Repo contains docs and examples.' <<< "$cx_out" || fail "stream_view: codex agent_message not shown"
+grep -q 'turn done (24k tok)' <<< "$cx_out"              || fail "stream_view: codex turn tokens not shown"
+grep -q '✖ turn failed: model overloaded' <<< "$cx_out"  || fail "stream_view: codex turn.failed not shown"
 
 # ── 12. --only installs the requested subset and nothing else ─────────────────
 mkdir -p "$TMP/only" && cd "$TMP/only"
@@ -261,7 +261,7 @@ grep -q "OPENCODE_CONFIG_CONTENT" run.sh || fail "run.sh lacks headroom config o
 grep -q "NVIDIA_API_KEY" run.sh      || fail "run.sh lacks NVIDIA_API_KEY passthrough"
 grep -q -- "--stall-timeout" run.sh  || fail "run.sh lacks --stall-timeout"
 grep -q "agentloop.run" run.sh       || fail "run.sh does not label its containers"
-./run.sh --help | grep -q -- "--stall-timeout" || fail "--help does not document --stall-timeout"
+grep -q -- "--stall-timeout" <<< "$(./run.sh --help)" || fail "--help does not document --stall-timeout"
 # keep_branch_and_return: back on main, branch kept, dirty leftovers stashed
 mkdir -p "$TMP/kb" && cd "$TMP/kb"
 git init -q -b main . && git commit -q --allow-empty -m init
@@ -274,11 +274,11 @@ kb_out="$(keep_branch_and_return "CI failing" 7)"
 git rev-parse --verify -q agent/demo >/dev/null     || fail "keep_branch_and_return: work branch was deleted"
 [[ -z "$(git status --porcelain)" ]]                || fail "keep_branch_and_return: tree not clean"
 [[ -n "$(git stash list)" ]]                        || fail "keep_branch_and_return: leftovers not stashed"
-echo "$kb_out" | grep -q "git switch agent/demo"    || fail "keep_branch_and_return: missing inspect hint"
-echo "$kb_out" | grep -q "start again from main" || fail "keep_branch_and_return: missing restart hint"
-echo "$kb_out" | grep -q "gh pr close 7"            || fail "keep_branch_and_return: missing PR close hint"
-echo "$kb_out" | grep -q "./run.sh --resume agent/demo all" || fail "keep_branch_and_return: missing resume-all hint"
-echo "$kb_out" | grep -q "re-applies the stashed leftovers"  || fail "keep_branch_and_return: resume hint does not mention the stash"
+grep -q "git switch agent/demo" <<< "$kb_out"    || fail "keep_branch_and_return: missing inspect hint"
+grep -q "start again from main" <<< "$kb_out" || fail "keep_branch_and_return: missing restart hint"
+grep -q "gh pr close 7" <<< "$kb_out"            || fail "keep_branch_and_return: missing PR close hint"
+grep -q "./run.sh --resume agent/demo all" <<< "$kb_out" || fail "keep_branch_and_return: missing resume-all hint"
+grep -q "re-applies the stashed leftovers" <<< "$kb_out"  || fail "keep_branch_and_return: resume hint does not mention the stash"
 # ci_fail_log: per-job log, noise stripped, retried when the first pass is empty
 mkdir -p "$TMP/cf" && cd "$TMP/cf"
 info() { echo "  $*"; }
@@ -297,10 +297,10 @@ gh_c() {
 }
 eval "$(sed -n '/^_clean_job_log()/,/^}$/p;/^_ci_fail_log_once()/,/^}$/p;/^ci_fail_log()/,/^}$/p' "$TMP/proj/run.sh")"
 cf_out="$(ci_fail_log 9 2>/dev/null)"
-echo "$cf_out" | grep -q "FAILED JOB: rust / rust (windows-latest)" || fail "ci_fail_log: job header missing (empty first pass not retried?)"
-echo "$cf_out" | grep -q 'error: unused imports: `Arch`'          || fail "ci_fail_log: compiler error missing"
-echo "$cf_out" | grep -q "UNKNOWN STEP"                             && fail "ci_fail_log: column prefix not stripped"
-echo "$cf_out" | grep -q "git version"                              && fail "ci_fail_log: post-job cleanup noise not cut"
+grep -q "FAILED JOB: rust / rust (windows-latest)" <<< "$cf_out" || fail "ci_fail_log: job header missing (empty first pass not retried?)"
+grep -q 'error: unused imports: `Arch`' <<< "$cf_out"          || fail "ci_fail_log: compiler error missing"
+grep -q "UNKNOWN STEP" <<< "$cf_out"                             && fail "ci_fail_log: column prefix not stripped"
+grep -q "git version" <<< "$cf_out"                              && fail "ci_fail_log: post-job cleanup noise not cut"
 ls "$TMP"/cf/logs/*-cifail.txt >/dev/null 2>&1                      || fail "ci_fail_log: no trace file written"
 unset -f gh_c sleep info
 cd "$TMP/proj"
@@ -316,8 +316,8 @@ rs_out="$(
   require_secret NOPE missing-entry 2>/dev/null
   echo "SHOULD-NOT-REACH"
 )" && fail "require_secret: missing secret did not exit non-zero"
-echo "$rs_out" | grep -q "got=s3cret"        || fail "require_secret: present secret not assigned"
-echo "$rs_out" | grep -q "SHOULD-NOT-REACH"  && fail "require_secret: run continued after a missing secret"
+grep -q "got=s3cret" <<< "$rs_out"        || fail "require_secret: present secret not assigned"
+grep -q "SHOULD-NOT-REACH" <<< "$rs_out"  && fail "require_secret: run continued after a missing secret"
 grep -q 'mktemp -t' run.sh && fail "run.sh uses BSD-only 'mktemp -t' (breaks on GNU/Linux)"
 
 # ensure_automerge_label: bash (not the model) guarantees the "automated"
@@ -407,8 +407,8 @@ fi
 export OPENROUTER_API_KEY="sk-or-v1-testsecretvalue0123456789"
 echo "key=$OPENROUTER_API_KEY" > leaked.txt && git add leaked.txt && git commit -qm "oops"
 gg_err="$("$G" push origin HEAD 2>&1)" && fail "git guard: pushed a commit containing a secret"
-echo "$gg_err" | grep -q 'OPENROUTER_API_KEY' || fail "git guard: secret refusal does not name the variable"
-echo "$gg_err" | grep -q 'testsecretvalue'    && fail "git guard: refusal message leaked the secret itself"
+grep -q 'OPENROUTER_API_KEY' <<< "$gg_err" || fail "git guard: secret refusal does not name the variable"
+grep -q 'testsecretvalue' <<< "$gg_err"    && fail "git guard: refusal message leaked the secret itself"
 unset OPENROUTER_API_KEY
 "$G" push -q origin HEAD 2>/dev/null || fail "git guard: push refused once the secret is gone from the env"
 cd "$TMP/proj"
@@ -449,7 +449,7 @@ done
   exit 0
 ) || exit 1
 sk_out="$(./run.sh --skills)" || fail "run.sh --skills failed on a fresh install"
-echo "$sk_out" | grep -q "agentloop-ci-fix" || fail "--skills does not list agentloop-ci-fix"
+grep -q "agentloop-ci-fix" <<< "$sk_out" || fail "--skills does not list agentloop-ci-fix"
 # a malformed project skill is flagged (and makes --skills exit 1)
 mkdir -p .agents/skills/Bad_Skill && printf '%s\n' '---' 'name: other' '---' 'body' > .agents/skills/Bad_Skill/SKILL.md
 if ./run.sh --skills > "$TMP/sk.txt" 2>&1; then fail "--skills accepted a malformed skill"; fi
@@ -474,7 +474,7 @@ cp -R "$ROOT" "$TMP/src3" && printf '%s\n' '' '<!-- a newer skeleton -->' >> "$T
 "$TMP/src3/install.sh" "$TMP/skel" --update >/dev/null || fail "skeleton test: update failed"
 grep -q "a newer skeleton" "$TMP/skel/PLAN.md" || fail "--update did not refresh an untouched skeleton PLAN.md"
 init_out="$(cd "$TMP/skel" && ./run.sh --init "x" 2>&1 || true)"
-echo "$init_out" | grep -q "untouched installer skeleton" || fail "--init no longer recognises the skeleton after --update"
+grep -q "untouched installer skeleton" <<< "$init_out" || fail "--init no longer recognises the skeleton after --update"
 echo "- [ ] my real item" >> "$TMP/skel/PLAN.md"
 printf '%s\n' '<!-- newer still -->' >> "$TMP/src3/template/PLAN.md"
 "$TMP/src3/install.sh" "$TMP/skel" --update >/dev/null || fail "skeleton test: second update failed"
@@ -488,7 +488,7 @@ mkdir -p "$TMP/skel/.agents/skills/agentloop-testing" && echo x > "$TMP/skel/.ag
 cp -R "$ROOT" "$TMP/oldsrc" && rm -rf "$TMP/oldsrc/template/.agents"
 mkdir -p "$TMP/oldref" && (cd "$TMP/oldref" && git init -q . && git commit -q --allow-empty -m init)
 old_out="$("$TMP/oldsrc/install.sh" "$TMP/oldref")" || fail "install from a template without skills failed"
-echo "$old_out" | grep -q "skipped    .agents/skills/agentloop-ci-fix/SKILL.md" || fail "missing template file not reported as skipped"
+grep -q "skipped    .agents/skills/agentloop-ci-fix/SKILL.md" <<< "$old_out" || fail "missing template file not reported as skipped"
 [[ -x "$TMP/oldref/run.sh" ]] || fail "install from an older template did not install run.sh"
 # --uninstall removes agentloop's skills, keeps the project's
 "$ROOT/install.sh" . --uninstall >/dev/null
