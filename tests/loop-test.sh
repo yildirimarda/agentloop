@@ -110,7 +110,7 @@ echo "tart $*" >> "$FAKE_STATE/tart_calls"
 [[ "${1:-}" == "--version" ]] && { echo "2.43.0"; exit 0; }
 if [[ "${1:-}" == list ]]; then
   case "$*" in
-    *"--format json"*) for _i in $(seq 1 "${FAKE_TART_RUNNING:-0}"); do echo '  "Running" : true,'; done ;;
+    *"--format json"*) for (( _i = 0; _i < ${FAKE_TART_RUNNING:-0}; _i++ )); do echo '  "Running" : true,'; done ;;
     *) [[ -n "${FAKE_TART_BASE:-}" ]] && echo "agentloop-base"; [[ -n "${FAKE_TART_LEFTOVER:-}" ]] && echo "agentloop-run-1-1" ;;
   esac
 fi
@@ -1954,5 +1954,97 @@ expect_out "profiles/gone.env is missing"
 new_project stamp-none
 run_sh --doctor
 reject_out "active because install.sh"
+
+# ── 57. scripts/tart-verify.sh against a stateful fake tart: success, failure, Ctrl-C cleanup, locks, copied files
+TV="$ROOT/template/profiles/apple/scripts/tart-verify.sh"
+TVB="$TMP/tvbin"; TVS="$TMP/tvstate"; TVW="$TMP/tvwork"; mkdir -p "$TVB" "$TVS/vms" "$TVW"
+cat > "$TVB/tart" <<'FT'
+#!/usr/bin/env bash
+# stateful fake tart: VMs are files in $TV_STATE/vms; `run` stays alive until killed; `exec` runs
+# commands locally with HOME=$TV_STATE/guest, so the project really is extracted and run there
+S="${TV_STATE:?}"; echo "tart $*" >> "$S/calls"
+case "${1:-}" in
+  list)
+    case "$*" in
+      *"--format json"*) for f in "$S"/vms/*; do [[ -e "$f" && -e "$S/running-$(basename "$f")" ]] && echo '  "Running" : true,'; done; for (( _i = 0; _i < ${FAKE_TART_RUNNING:-0}; _i++ )); do echo '  "Running" : true,'; done ;;
+      *) for f in "$S"/vms/*; do [[ -e "$f" ]] && basename "$f"; done ;;
+    esac; exit 0 ;;
+  clone) touch "$S/vms/$3"; exit 0 ;;
+  set) exit 0 ;;
+  run)
+    name="${@: -1}"; touch "$S/running-$name"; echo $$ > "$S/run-pid-$name"
+    trap 'rm -f "$S/running-$name"; exit 0' TERM INT
+    while :; do sleep 1; done ;;
+  exec)
+    shift; [[ "${1:-}" == "-i" ]] && shift; shift   # drop the VM name
+    mkdir -p "$S/guest"; touch "$S/exec-started"
+    HOME="$S/guest" exec "$@" ;;
+  stop) exit 0 ;;
+  delete) rm -f "$S/vms/$2" "$S/running-$2"; exit 0 ;;
+esac
+exit 0
+FT
+chmod +x "$TVB/tart"
+tv() { ( cd "$TVW" && env PATH="$TVB:/usr/bin:/bin" TV_STATE="$TVS" "$@" ); }
+tv_reset() { rm -rf "${TVS:?}"/* "${TVW:?}"/*; mkdir -p "$TVS/vms"; }
+tv_proj() { rm -rf "$TMP/tvproj"; mkdir -p "$TMP/tvproj/.git" "$TMP/tvproj/logs" "$TMP/tvproj/Sources"
+  echo marker > "$TMP/tvproj/marker.txt"; echo code > "$TMP/tvproj/Sources/a.swift"
+  echo SECRET=1 > "$TMP/tvproj/.env"; echo k > "$TMP/tvproj/dev.pem"; echo c > "$TMP/tvproj/.git/config"; echo l > "$TMP/tvproj/logs/x.log"; }
+
+# success: the base is cloned from the image once, a run VM from the base, sized, then deleted; nothing host-side mounted
+tv_reset; tv_proj
+_rc=0; TART_PROJECT="$TMP/tvproj" TART_CPUS=4 TART_MEMORY=8192 tv bash "$TV" -- bash -c 'test -f marker.txt && echo built-ok' > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 0 ]] || fail "tart-verify: success exited $_rc ($(tail -3 "$TMP/tv.out"))"
+grep -q 'built-ok' "$TMP/tv.out" && grep -q 'tart-verify: OK' "$TMP/tv.out" || fail "tart-verify: success output wrong"
+grep -q '^tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base$' "$TVS/calls" || fail "tart-verify: the base was not cloned from TART_IMAGE"
+grep -q '^tart clone agentloop-base agentloop-run-' "$TVS/calls" || fail "tart-verify: no run VM cloned from the base"
+grep -q '^tart set agentloop-run-.* --cpu 4$' "$TVS/calls" && grep -q '^tart set agentloop-run-.* --memory 8192$' "$TVS/calls" || fail "tart-verify: TART_CPUS/TART_MEMORY not applied to the run VM"
+grep -q -- '--no-graphics' <<< "$(grep '^tart run' "$TVS/calls")" || fail "tart-verify: the VM was not started headless"
+grep -q -- '--dir' "$TVS/calls" && fail "tart-verify: a host folder was mounted (--dir)"
+[[ "$(ls "$TVS/vms")" == "agentloop-base" ]] || fail "tart-verify: leftover VMs after success: $(ls "$TVS/vms")"
+grep -q '^tart delete agentloop-run-' "$TVS/calls" || fail "tart-verify: the run VM was not deleted"
+[[ ! -e "$TVW/logs/.tart-verify.lock" ]] || fail "tart-verify: the lock was left behind"
+# what reached the guest: sources yes; .git, logs, .env and keys no
+[[ -f "$TVS/guest/work/marker.txt" && -f "$TVS/guest/work/Sources/a.swift" ]] || fail "tart-verify: the project was not copied into the VM"
+[[ ! -e "$TVS/guest/work/.env" && ! -e "$TVS/guest/work/dev.pem" && ! -e "$TVS/guest/work/.git" && ! -e "$TVS/guest/work/logs" ]] || fail "tart-verify: secret-looking files, .git or logs/ reached the VM"
+# a second run reuses the base (no second image clone)
+_n="$(grep -c '^tart clone ghcr.io' "$TVS/calls")"; TART_PROJECT="$TMP/tvproj" tv bash "$TV" -- true > /dev/null 2>&1
+[[ "$(grep -c '^tart clone ghcr.io' "$TVS/calls")" == "$_n" ]] || fail "tart-verify: the base image was cloned again"
+
+# failure: the command's exit code and first error line survive, the VM is still deleted
+tv_reset; tv_proj
+_rc=0; TART_PROJECT="$TMP/tvproj" tv bash "$TV" -- bash -c 'echo "/work/A.swift:3:1: error: boom"; exit 3' > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 3 ]] || fail "tart-verify: failure must keep the command's exit code (got $_rc)"
+grep -q 'first error: /work/A.swift:3:1: error: boom' "$TMP/tv.out" && grep -q 'FAILED with exit code 3' "$TMP/tv.out" || fail "tart-verify: failure output wrong"
+[[ "$(ls "$TVS/vms")" == "agentloop-base" ]] || fail "tart-verify: leftover VMs after a failure"
+
+# Ctrl-C / kill while the command runs: exit 130, VM deleted, the fake VM process stopped, lock removed
+tv_reset; tv_proj
+( cd "$TVW" && TART_PROJECT="$TMP/tvproj" exec env PATH="$TVB:/usr/bin:/bin" TV_STATE="$TVS" bash "$TV" -- sleep 60 > "$TMP/tv.out" 2>&1 ) &
+_tvp=$!
+for _i in $(seq 1 50); do [[ -e "$TVS/exec-started" ]] && grep -q '^tart-verify: running' "$TMP/tv.out" && break; /bin/sleep 0.2; done
+compgen -G "$TVS/vms/agentloop-run-*" >/dev/null || fail "tart-verify: no run VM while the command was running"
+kill -TERM "$_tvp"; _rc=0; wait "$_tvp" || _rc=$?
+/bin/sleep 1
+[[ "$_rc" == 130 ]] || fail "tart-verify: interruption must exit 130 (got $_rc)"
+[[ "$(ls "$TVS/vms")" == "agentloop-base" ]] || fail "tart-verify: the run VM survived an interruption: $(ls "$TVS/vms")"
+[[ ! -e "$TVW/logs/.tart-verify.lock" ]] || fail "tart-verify: the lock survived an interruption"
+ls "$TVS"/running-* >/dev/null 2>&1 && fail "tart-verify: the fake VM process was not stopped"
+grep -q 'interrupted, deleting' "$TMP/tv.out" || fail "tart-verify: interruption message missing"
+
+# one run at a time; stale locks are recovered; Apple's 2-VM limit; missing tart
+tv_reset; tv_proj; mkdir -p "$TVW/logs/.tart-verify.lock"; echo "$$" > "$TVW/logs/.tart-verify.lock/pid"
+_rc=0; TART_PROJECT="$TMP/tvproj" tv bash "$TV" -- true > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 125 ]] && grep -q 'another run is active' "$TMP/tv.out" || fail "tart-verify: a live lock must refuse a second run (rc $_rc)"
+echo 999999 > "$TVW/logs/.tart-verify.lock/pid"
+_rc=0; TART_PROJECT="$TMP/tvproj" tv bash "$TV" -- true > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 0 ]] || fail "tart-verify: a stale lock must be recovered (rc $_rc)"
+_rc=0; TART_PROJECT="$TMP/tvproj" FAKE_TART_RUNNING=2 tv bash "$TV" -- true > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 125 ]] && grep -q "limit is 2" "$TMP/tv.out" || fail "tart-verify: two running VMs must refuse a third (rc $_rc)"
+_rc=0; ( cd "$TVW" && env PATH="/usr/bin:/bin" bash "$TV" -- true ) > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 125 ]] && grep -q 'tart not found' "$TMP/tv.out" || fail "tart-verify: missing tart must exit 125 (rc $_rc)"
+_rc=0; TART_TIMEOUT_MIN=0 tv bash "$TV" -- true > "$TMP/tv.out" 2>&1 || _rc=$?
+[[ "$_rc" == 125 ]] || fail "tart-verify: a bad TART_TIMEOUT_MIN must exit 125 (rc $_rc)"
+! compgen -G "$TVS/vms/agentloop-run-*" >/dev/null || fail "tart-verify: leftover run VMs after the lock/limit cases"
 
 echo "loop-test OK"
