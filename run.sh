@@ -1629,7 +1629,7 @@ if [[ "$MODE" != "ghsetup" ]] && (( ! RESUME )) && git -C "$REPO_DIR" rev-parse 
     # (restore_lockfile_drift is defined further down — define-before-use for this one call)
     _lock_only=0
     _st="$(git -C "$REPO_DIR" status --porcelain 2>/dev/null)"
-    if ! grep -q '^??' <<<"$_st" && ! cut -c4- <<<"$_st" | grep -Evq '(^|/)(uv\.lock|poetry\.lock|Pipfile\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|Gemfile\.lock|composer\.lock|go\.sum)$'; then
+    if ! grep -q '^??' <<<"$_st" && ! grep -Evq '(^|/)(uv\.lock|poetry\.lock|Pipfile\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|Gemfile\.lock|composer\.lock|go\.sum)$' <<< "$(cut -c4- <<<"$_st")"; then
       _lock_only=1
     fi
     if (( _lock_only )); then

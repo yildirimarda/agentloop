@@ -183,3 +183,10 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 <!-- Work the agent found while building. Promote with ./run.sh --replan. -->
 
 - [ ] Validate --engine codex with a real end-to-end run (bubblewrap bypass inside the container, JSON stream against the live CLI), and evaluate pointing Codex at OpenRouter via model_providers + wire_api="responses" (unverified whether OpenRouter implements the Responses API)
+- [ ] Add scripts/ssh-verify.sh to the apple profile: run the same verify command on a remote Mac over SSH, so a Linux or Windows (WSL2) host can verify Xcode work
+  - same contract as tart-verify.sh (copy the project excluding .git, logs and secrets, run the command, exit 124 on timeout and 125 on setup errors, always clean the remote directory); the Mac is named by a `VERIFY_SSH_HOST` setting and `HOST_VERIFY_CMD` picks the script
+  - test with a fake `ssh` and `rsync` stub in tests/loop-test.sh; document the one-time human steps (Remote Login, key) in docs/SETUP.md
+- [ ] Make the apple profile's Swift image multi-architecture: add the x86_64 toolchain tarball with its own pinned sha256
+  - today the Dockerfile fails on anything but arm64; pick the tarball by `dpkg --print-architecture`; `--selftest apple` stays the proof on arm64, x86-64 is checked by the build only
+- [ ] Verify the loop on a Linux host and under WSL2 and record the result in docs/SETUP.md (Manual verification)
+  - steps: install Docker, run `./install.sh . && ./run.sh --doctor`, then one trivial PLAN item; record distro, Docker version and whether env-var secrets worked; update the host table in README.md

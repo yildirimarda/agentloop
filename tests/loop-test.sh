@@ -1254,7 +1254,7 @@ grep -q "RESUMING: an earlier session" "$FAKE_STATE/prompt_1.txt" || fail "resum
 grep -q "accept a --name flag" "$FAKE_STATE/prompt_1.txt" || fail "resume: item details missing from the prompt"
 expect_out "✓ TASK 1/1 — merged"
 remote_plan | grep -x -- "- \[x\] Add the first feature" >/dev/null || fail "resume: item not ticked on main after the merge"
-git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main | grep -qx partial.txt || fail "resume: the earlier session's work did not land"
+grep -qx partial.txt <<< "$(git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main)" || fail "resume: the earlier session's work did not land"
 [[ "$(on_branch)" == "main" ]] || fail "resume: not back on main"
 # naming the branch from main; a missing branch or a wrong mode is refused
 new_project resume-named
@@ -1426,7 +1426,7 @@ export FAKE_ERR_N=1 FAKE_ERR_DIRTY=1
 run_sh -n 1 --retry-wait 1
 [[ "$RC" == 0 ]] || fail "retry dirty: exited $RC"
 git --git-dir="$FAKE_REMOTE" log --format=%s main | grep "feat: finish after the provider error" >/dev/null || fail "retry dirty: the continued commit did not land"
-git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main | grep -q '^partial-1.txt$' || fail "retry dirty: the work done before the error was lost"
+grep -q '^partial-1.txt$' <<< "$(git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main)" || fail "retry dirty: the work done before the error was lost"
 # --retry-errors 0 turns it off; auth errors are never retried
 new_project retry-off
 export FAKE_ERR_N=1
@@ -1464,7 +1464,7 @@ run_sh -n 1
 [[ "$RC" == 0 ]] || fail "early merge: exited $RC"
 expect_out "already merged, but the branch has work it did not contain"
 expect_out "opened follow-up #2 from bash"
-git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main | grep -q '^late-agent-' || fail "early merge: the late commit never reached main"
+grep -q '^late-agent-' <<< "$(git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main)" || fail "early merge: the late commit never reached main"
 [[ "$(cat "$FAKE_STATE/gh/pr/2/state")" == MERGED ]] || fail "early merge: the follow-up PR did not merge"
 grep -qx blocked "$FAKE_STATE/gh/pr/2/labels" && fail "early merge: a follow-up PR must not be flagged blocked"
 [[ -z "$(git -C "$PROJ" status --porcelain)" ]] || fail "early merge: tree left dirty"
@@ -1475,7 +1475,7 @@ run_sh -n 1
 [[ "$RC" == 0 ]] || fail "sync clean: exited $RC"
 expect_out "without conflicts and pushed (no agent needed)"
 [[ "$(cat "$FAKE_STATE/engine_seq")" == 1 ]] || fail "sync clean: a model session ran for a conflict-free sync"
-git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main | grep -q '^moved-on.txt$' || fail "sync clean: main lost its own change"
+grep -q '^moved-on.txt$' <<< "$(git --git-dir="$FAKE_REMOTE" ls-tree -r --name-only main)" || fail "sync clean: main lost its own change"
 # a real conflict: a session finishes the merge already in progress
 new_project sync-conflict
 export FAKE_MAIN_MOVES=conflict
@@ -1534,9 +1534,9 @@ grep -q -- '--platform\|--memory\|--cpus' "$FAKE_STATE/docker_calls" && fail "li
 new_project limits-on
 run_sh -n 1 --set PLATFORM=linux/amd64 --set DOCKER_MEMORY=6g --set DOCKER_CPUS=2
 [[ "$RC" == 0 ]] || fail "limits: exited $RC"
-grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64 --memory 6g --cpus 2' || fail "limits: docker run lacks --platform/--memory/--cpus"
+grep -q -- '--platform linux/amd64 --memory 6g --cpus 2' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls")" || fail "limits: docker run lacks --platform/--memory/--cpus"
 run_sh --build --set PLATFORM=linux/amd64 --set DOCKER_MEMORY=6g
-grep '^docker build' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64 --memory 6g' || fail "limits: docker build lacks --platform/--memory"
+grep -q -- '--platform linux/amd64 --memory 6g' <<< "$(grep '^docker build' "$FAKE_STATE/docker_calls")" || fail "limits: docker build lacks --platform/--memory"
 run_sh --next --set PLATFORM='linux/amd64;x'
 [[ "$RC" == 1 ]] || fail "a malformed PLATFORM must be refused"
 run_sh --next --set DOCKER_MEMORY=lots
@@ -1573,13 +1573,13 @@ run_sh --next --profile demo
 [[ "$RC" == 0 ]] || fail "profile: --next exited $RC"
 reject_out "unknown PROFILE"
 run_sh -n 1 --profile demo
-grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q -- '--platform linux/amd64' || fail "profile: PLATFORM default not applied"
-grep '^docker run' "$FAKE_STATE/docker_calls" | grep -q ' agent-prof ' || fail "profile: IMAGE default not applied"
+grep -q -- '--platform linux/amd64' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls")" || fail "profile: PLATFORM default not applied"
+grep -q ' agent-prof ' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls")" || fail "profile: IMAGE default not applied"
 run_sh -n 1 --profile demo --set IMAGE=mine
-grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1 | grep -q ' mine ' || fail "profile: --set IMAGE did not win over the profile"
+grep -q ' mine ' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1)" || fail "profile: --set IMAGE did not win over the profile"
 echo 'PLATFORM=linux/arm64' > "$PROJ/.agentloop.local"
 run_sh -n 1 --profile demo
-grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1 | grep -q -- '--platform linux/arm64' || fail "profile: .agentloop.local did not win over the profile"
+grep -q -- '--platform linux/arm64' <<< "$(grep '^docker run' "$FAKE_STATE/docker_calls" | tail -1)" || fail "profile: .agentloop.local did not win over the profile"
 rm -f "$PROJ/.agentloop.local"
 run_sh --next --profile nope
 [[ "$RC" == 1 ]] || fail "an unknown profile must be refused"
