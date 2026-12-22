@@ -1881,17 +1881,36 @@ $ ./run.sh --init "<description>"
 
 Agent sessions run inside Docker and cannot build images, start Tart VMs or boot emulators. The items below are therefore checked once by a human, per machine, not per app. Once they pass, `run.sh` does all of this automatically for every project.
 
-Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple`, and `./run.sh --selftest apple --xcode` for the Xcode build and UI tests.
+Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `./run.sh --selftest apple --xcode` do most of the checks below in one go and write `logs/selftest-NAME.txt`. The list shows what each one proves, so you can also run a step by hand when a selftest fails.
 
-| Check | Command | Success |
+### A. Setup only a human can do (once per machine)
+
+| Step | Command | Success |
 |---|---|---|
-| Android image builds | `docker build -f template/profiles/android/Dockerfile.agent -t agent-android .` | `docker run --rm agent-android sh -c "java -version; sdkmanager --version; $ANDROID_HOME/build-tools/35.0.0/aapt2 version"` prints all three |
-| Swift image builds | `docker build -f template/profiles/apple/Dockerfile.agent -t agent-swift .` | `docker run --rm agent-swift swift --version` works |
-| Tart base image | `brew install cirruslabs/cli/tart` then `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` (about 100 GB free needed) | `tart list` shows agentloop-base |
-| Tart verify run | `scripts/tart-verify.sh` on a sample SwiftPM project | exits 0 and leaves no VM behind |
-| Android emulator (optional) | `colima start --vm-type vz --nested-virtualization` then `docker run --rm --privileged alpine ls -l /dev/kvm` | /dev/kvm exists |
+| Docker VM with room | `colima start --vm-type vz --cpu 4 --memory 8 --disk 100` (no Rosetta needed: both images are native arm64) | `docker info` works; `./run.sh --doctor` shows `docker disk ... % full` below 85% |
+| Tart (Apple profile only) | `brew install cirruslabs/cli/tart`; keep **100 GB free** (the base image is 83 GB on disk) | `tart --version` prints a version; `./run.sh --doctor` (with the profile active) shows `tart` and the free space as ✓ |
+| Install a profile into a project | `./install.sh /path/to/project --profile android` (or `apple`) | `./run.sh --doctor` in the project has a `profile NAME` section; nothing else to set (the profile is read from the `.agentloop` stamp) |
+| Android: apply the CI proposal | `git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`, commit it yourself (the agent may not edit workflows) | the next PR gets a green check named `ci` |
+| Apple: let the host verify the UI (optional) | in the project's `.agentloop.local`: `HOST_VERIFY_CMD=scripts/tart-verify.sh -- xcodebuild -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' test`. It runs on your Mac after every green Docker gate: your decision, off by default | `./run.sh --doctor` prints the `host verify:` line; a red command gives the agent one fix session, then the PR is labelled `blocked` |
+| This repository's own gate (agentloop developers) | in `.agentloop.local`: `HOST_VERIFY_CMD=./run.sh --selftest all` | items that touch images or Tart scripts are verified by `run.sh` itself instead of being labelled `blocked` |
 
-Record results (go or no-go, Mac model, timings) below this table when you run them.
+### B. Checks (run once, re-run after changing an image or script)
+
+| Check | Command | Success | Record in |
+|---|---|---|---|
+| Android image builds natively | `./run.sh --selftest android` | `PASS docker build`, `PASS image starts` | Recorded results |
+| Arm64 aapt2 works (the reason the Android image carries a pinned community build) | the same selftest: it builds a sample app | `PASS sample project builds`; with `GRADLE_OPTS=` unset the same build fails with `AAPT2 ... Daemon startup failed` | Recorded results |
+| Roborazzi screenshot tests (no emulator) | build a Compose + Robolectric + Roborazzi sample in the image (see the `agentloop-android-ui-tests` skill for the versions) | `recordRoborazziDebug` writes a PNG, `verifyRoborazziDebug` passes unchanged and fails after a UI change | the skill |
+| Swift image builds | `./run.sh --selftest apple` | `PASS docker build` (includes a `swift build` and `swift test` smoke test), `PASS image starts` | Recorded results |
+| Tart base image | the first `./run.sh --selftest apple` clones `ghcr.io/cirruslabs/macos-tahoe-xcode:latest` as `agentloop-base` (large download, progress shown); by hand: `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` | `tart list --source local` shows `agentloop-base` | Recorded results |
+| Tart verify run | `./run.sh --selftest apple`, or by hand `scripts/tart-verify.sh` in a SwiftPM project | `PASS tart sample`, `PASS no leftover VM`; `tart list --source local -q` shows only `agentloop-base` | Recorded results |
+| Xcode build and UI tests | `./run.sh --selftest apple --xcode` | `PASS xcode sample`: iOS simulator and macOS unit + UI tests pass | Recorded results |
+| Android emulator (optional) | **not run yet**; Robolectric/Roborazzi is the only UI feedback until a go is recorded here |
+| Interruption cleanup | start `scripts/tart-verify.sh -- sleep 300`, press Ctrl-C | exit code 130 and `tart list --source local -q` shows no `agentloop-run-*` VM | none (covered by loop-test) |
+| Docker disk warning | `./run.sh --doctor` | `docker disk N% full`; warning from 85%, failure from 95% (free space: `docker builder prune -f`, `docker image prune -f`) | none |
+| Android emulator (optional, not done) | `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `docker run --rm --privileged alpine ls -l /dev/kvm` | `/dev/kvm` exists and an arm64 emulator image boots (`adb wait-for-device shell getprop sys.boot_completed` returns 1) | Recorded results: go or no-go, Mac model, macOS version |
+
+If a check fails, paste the last 30 lines of its output into the pull request and leave the plan item unchecked.
 
 ### Recorded results
 
