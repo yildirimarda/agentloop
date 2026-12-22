@@ -675,6 +675,10 @@ for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terrafo
   grep -q -- "$_tool" "$A" || fail "apple profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
 done
 [[ -f profiles/apple.env ]] || fail "apple profile: profiles/apple.env not installed"
+grep -q '^<!-- agentloop-profile:apple -->$' AGENTS.md && grep -q 'scripts/swift-quiet.sh' AGENTS.md && grep -q 'scripts/tart-verify.sh' AGENTS.md && grep -q 'must stay thin' AGENTS.md || fail "apple profile: AGENTS.md lacks the Apple section"
+[[ "$(grep -c '^<!-- agentloop-profile:apple -->$' AGENTS.md)" == 1 ]] || fail "apple profile: AGENTS.md section duplicated"
+"$ROOT/install.sh" . --update >/dev/null 2>&1 || fail "apple profile: update failed"
+[[ "$(grep -c '^<!-- agentloop-profile:apple -->$' AGENTS.md)" == 1 ]] || fail "apple profile: the AGENTS.md section was added again on update"
 for _sk in agentloop-ios agentloop-macos; do
   [[ -f ".agents/skills/$_sk/SKILL.md" ]] || fail "apple profile: skill $_sk not installed"
   grep -q "^profile-file:.agents/skills/$_sk/SKILL.md$" .agentloop || fail "apple profile: skill $_sk not recorded as a profile file"
