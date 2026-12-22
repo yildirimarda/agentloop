@@ -83,6 +83,7 @@ RESUME_ITEM=""
 TRUST_INPUT=0           # --trust-input: accept GitHub text from non-maintainers
 ARG_TEXT=""
 SELFTEST_NAME=""
+SELFTEST_XCODE=0
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
 # would abort modes (like --doctor) that run containers before the preflight.
@@ -220,6 +221,8 @@ Options
                             needs it); PASS/FAIL per step, result in
                             logs/selftest-NAME.txt. NAME=all checks every
                             installed profile and skips the rest
+      --xcode               with --selftest: also run the profile's Xcode sample
+                            (iOS simulator and macOS tests in a Tart VM; heavier)
   -m, --model ID            override the model from opencode.json
                             (OpenRouter: openrouter/vendor/model; NVIDIA NIM:
                             nvidia-nim/vendor/model, keychain entry "nvidia")
@@ -364,6 +367,7 @@ while (( $# )); do
     --wait)         WAIT=1; shift ;;
     --profile)      PROFILE="${2:?--profile needs a name}"; shift 2 ;;
     --selftest)     MODE="selftest"; SELFTEST_NAME="${2:?--selftest needs a profile name (or 'all')}"; shift 2 ;;
+    --xcode)        SELFTEST_XCODE=1; shift ;;
     --no-wait)      WAIT=0; shift ;;
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
@@ -1120,26 +1124,30 @@ selftest_one() {        # selftest_one NAME -> 0 pass, 1 fail
       if command -v tart >/dev/null 2>&1; then
         if tart list >/dev/null 2>&1; then _say "PASS tart list"
         else _say "FAIL tart list"; fails=$((fails+1)); fi
-        # a profile may ship selftest/tart/{sample,cmd} and scripts/tart-verify.sh: run the
-        # sample in a throwaway VM (the first run downloads the base image: many GB)
+        # a profile may ship selftest/tart/{sample,cmd} (and selftest/xcode/{sample,cmd}, run only
+        # with --xcode: heavier) plus scripts/tart-verify.sh: each sample runs in a throwaway VM
+        # (the first run downloads the base image: many GB)
         _tdir="$REPO_DIR/template/profiles/$name"
-        if [[ -f "$_tdir/selftest/tart/cmd" && -d "$_tdir/selftest/tart/sample" && -f "$_tdir/scripts/tart-verify.sh" ]]; then
-          _say "... tart sample: $(grep -v '^#' "$_tdir/selftest/tart/cmd" | head -1 | cut -c1-80) (the first run downloads the base image, can take a long time)"
+        for _kind in tart xcode; do
+          [[ "$_kind" == xcode && "$SELFTEST_XCODE" != 1 ]] && continue
+          [[ -f "$_tdir/selftest/$_kind/cmd" && -d "$_tdir/selftest/$_kind/sample" && -f "$_tdir/scripts/tart-verify.sh" ]] || continue
+          _say "... $_kind sample: $(grep -v '^#' "$_tdir/selftest/$_kind/cmd" | grep -v '^$' | head -1 | cut -c1-80) (the first run downloads the base image, can take a long time)"
           _tlog="$(mktemp "$REPO_DIR/logs/.selftest-tart.XXXXXX")"
-          ( cd "$REPO_DIR" && TART_PROJECT="$_tdir/selftest/tart/sample" bash "$_tdir/scripts/tart-verify.sh" -- bash -c "$(cat "$_tdir/selftest/tart/cmd")" ) >"$_tlog" 2>&1 &
+          ( cd "$REPO_DIR" && TART_PROJECT="$_tdir/selftest/$_kind/sample" TART_TIMEOUT_MIN="$([[ "$_kind" == xcode ]] && echo 45 || echo 30)" bash "$_tdir/scripts/tart-verify.sh" -- bash -c "$(cat "$_tdir/selftest/$_kind/cmd")" ) >"$_tlog" 2>&1 &
           _tpid=$!; _t0=$SECONDS
           while kill -0 "$_tpid" 2>/dev/null; do
             sleep 20
             kill -0 "$_tpid" 2>/dev/null || break
-            echo "    ... tart, $(( (SECONDS - _t0) / 60 )) min so far: $(tail -n 1 "$_tlog" 2>/dev/null | tr -d '\r' | cut -c1-110)"
+            echo "    ... $_kind, $(( (SECONDS - _t0) / 60 )) min so far: $(tail -n 1 "$_tlog" 2>/dev/null | tr -d '\r' | cut -c1-110)"
           done
-          if wait "$_tpid"; then _say "PASS tart sample"
-          else _say "FAIL tart sample (scripts/tart-verify.sh)"; tail -n 15 "$_tlog" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1)); fi
+          _tt=$(( SECONDS - _t0 ))
+          if wait "$_tpid"; then _say "PASS $_kind sample (${_tt}s)"
+          else _say "FAIL $_kind sample (scripts/tart-verify.sh)"; tail -n 15 "$_tlog" | cut -c1-300 | sed 's/^/     /' | tee -a "$out"; fails=$((fails+1)); fi
           if grep -q '^agentloop-run-' <<< "$(tart list --source local -q 2>/dev/null || true)"; then
             _say "FAIL a run VM was left behind (tart list shows agentloop-run-*)"; fails=$((fails+1))
           else _say "PASS no leftover VM"; fi
           rm -f "$_tlog"
-        fi
+        done
       fi ;;
   esac
   if (( fails )); then _say "result: FAIL ($fails step(s))"; else _say "result: PASS"; fi

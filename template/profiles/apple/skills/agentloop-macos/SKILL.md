@@ -45,3 +45,5 @@ throwaway macOS VM). This skill covers what differs for the Mac.
   certificates, provisioning profiles or notarization credentials.
 - Accessibility identifiers and keyboard navigation matter more than on iOS:
   every control reachable by keyboard, every list row labelled.
+- In XCUITest on macOS, a SwiftUI `Text` exposes its string as the element's
+  `value` (its `label` is empty): assert with `element.value as? String`.

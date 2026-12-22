@@ -1,0 +1,54 @@
+name: Sample
+options:
+  bundleIdPrefix: dev.agentloop
+  deploymentTarget: { iOS: "17.0", macOS: "14.0" }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    GENERATE_INFOPLIST_FILE: "YES"
+targets:
+  SampleiOS:
+    type: application
+    platform: iOS
+    sources: [Shared, iOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentloop.sample
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+  SampleiOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/iOS]
+    dependencies: [{ target: SampleiOS }]
+  SampleiOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests/iOS]
+    dependencies: [{ target: SampleiOS }]
+  SampleMac:
+    type: application
+    platform: macOS
+    sources: [Shared, macOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentloop.sample.mac
+  SampleMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/macOS]
+    dependencies: [{ target: SampleMac }]
+  SampleMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests/macOS]
+    dependencies: [{ target: SampleMac }]
+schemes:
+  Sample-iOS:
+    build: { targets: { SampleiOS: all } }
+    test: { targets: [SampleiOSTests, SampleiOSUITests] }
+  Sample-macOS:
+    build: { targets: { SampleMac: all } }
+    test: { targets: [SampleMacTests, SampleMacUITests] }
