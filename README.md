@@ -214,13 +214,29 @@ Docker and git, but no `gh` login and no GitHub credentials. Handy when you
 juggle work and personal GitHub accounts on one machine: the loop can't pick
 the wrong one, because it never touches either.
 
-Where the tokens are stored is the only platform-specific part: the macOS
-keychain is tried first (it is what the project's author uses), and on a host
-without one (Linux, WSL, a CI runner) every secret comes from an environment
-variable instead — see [Secrets without a
-keychain](docs/SETUP.md#error-secret-x-not-found). Nothing else in the loop
-depends on the host OS, except the optional `--notify` banner (macOS only) and
-the Apple profile's Tart VMs, which need an Apple-silicon Mac by nature.
+### Which hosts and which platforms
+
+The loop is bash plus Docker, so the host only has to provide those two.
+
+| Host | Status |
+|---|---|
+| macOS | Primary. Everything is verified here (the loop, both profiles, Tart). |
+| Linux | The whole loop is tested on Ubuntu in CI (`tests/loop-test.sh` stubs only Docker, gh and the engine; git and `run.sh` are real). Real runs use the same Docker image; the author has not run a long session on a Linux desktop. |
+| Windows | Use **WSL2** with Docker (Docker Desktop's WSL integration, or Docker Engine inside WSL) and keep the project inside the WSL filesystem, not under `/mnt/c`. WSL2 is Linux, so it should behave like the Linux row, but it is **untested**. Native Windows (PowerShell, cmd, Git Bash) is not supported: `run.sh` is bash and the container mounts POSIX paths. |
+
+Secrets: the macOS keychain is tried first; everywhere else every secret comes
+from an environment variable ([how](docs/SETUP.md#error-secret-x-not-found)).
+The only other host-specific parts are the optional `--notify` banner (macOS)
+and the Apple profile's Tart VMs (Apple silicon).
+
+What you can build depends on where the platform's toolchain can run:
+
+| Target | Needs | From Linux / WSL / Windows |
+|---|---|---|
+| Android (Kotlin, Compose) | Linux container only (Gradle, Robolectric, Roborazzi) | Yes, fully. The image is arm64 or x86-64, whichever the host is. x86-64 hosts are untested. |
+| Anything else in a container (web, Python, Spark, Terraform) | Linux container | Yes |
+| iOS and macOS apps | Xcode, which only runs on macOS (Apple's licence: Apple hardware) | The agent still writes code and SwiftPM logic tests in the Linux image (the Swift image is arm64 only today). `xcodebuild` and simulator tests need a Mac: your own, or a remote one. A remote-Mac verify backend is not built yet, see [PLAN.md](PLAN.md) (Discovered). |
+| Windows apps | A Windows host step | Not implemented ([sketch](docs/SETUP.md#the-windows-profile-not-implemented)) |
 
 ## Design in one paragraph
 
@@ -272,7 +288,7 @@ Releases are cut by release-please from conventional commits; install with
 See [PLAN.md](PLAN.md) — this repo develops itself with its own loop:
 `./install.sh . --update && ./run.sh`. Milestones 8 to 11 added the platform
 profiles (Android, Apple), `--selftest`, the host verify gate and the Tart-based
-Xcode builds; open items there include the optional Android emulator experiment.
+Xcode builds, and recorded that the Android emulator cannot run in the arm64 Linux image.
 
 ## License
 
