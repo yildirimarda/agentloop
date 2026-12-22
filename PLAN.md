@@ -155,7 +155,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
     - success: the script prints the test summary, exits 0, and `tart list` shows no leftover run VM afterwards
 - [x] Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the image and free disk space (60 GB minimum)
 - [x] Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and cleanup after interruption
-- [ ] Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 and iOS 26 notes) and agentloop-macos (macOS target in the same repo, shared SwiftUI code)
+- [x] Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 and iOS 26 notes) and agentloop-macos (macOS target in the same repo, shared SwiftUI code)
 - [ ] Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which run in Tart, and why UI code must stay thin
 - [ ] Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a macOS target (not blocking: run by the host gate)
   - steps: after the Tart item above works, run `./run.sh --selftest apple --xcode` on a sample app
