@@ -675,6 +675,14 @@ for _tool in opencode-ai claude-code @openai/codex headroom-ai graphifyy terrafo
   grep -q -- "$_tool" "$A" || fail "apple profile: lost the default tool '$_tool' (keep it in step with template/Dockerfile.agent)"
 done
 [[ -f profiles/apple.env ]] || fail "apple profile: profiles/apple.env not installed"
+for _sk in agentloop-ios agentloop-macos; do
+  [[ -f ".agents/skills/$_sk/SKILL.md" ]] || fail "apple profile: skill $_sk not installed"
+  grep -q "^profile-file:.agents/skills/$_sk/SKILL.md$" .agentloop || fail "apple profile: skill $_sk not recorded as a profile file"
+  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
+  [[ -z "$_probs" ]] || fail "apple profile: skill $_sk: $_probs"
+  (( $(wc -l < ".agents/skills/$_sk/SKILL.md") <= 120 )) || fail "apple profile: skill $_sk is longer than 120 lines"
+done
+grep -q 'swift-tools-version:6.0' .agents/skills/agentloop-ios/SKILL.md && grep -q '27.2' .agents/skills/agentloop-ios/SKILL.md || fail "apple profile: the ios skill lost its toolchain version notes"
 [[ -x scripts/swift-quiet.sh ]] || fail "apple profile: scripts/swift-quiet.sh missing or not executable"
 grep -q '^profile-file:scripts/swift-quiet.sh$' .agentloop || fail "apple profile: swift-quiet.sh not recorded as a profile file"
 grep -qx 'IMAGE=agent-swift' profiles/apple.env && grep -qx 'CACHE_VOLUMES=swiftpm' profiles/apple.env \
@@ -692,7 +700,7 @@ for _k in $(grep -oE '^[A-Z_]+=' profiles/apple.env | tr -d =); do
 done
 grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: apple.env not recorded as a profile file"
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
-[[ ! -e scripts/swift-quiet.sh && ! -e scripts/tart-verify.sh && ! -e profiles/apple.env ]] || fail "apple profile: uninstall left managed profile files"
+[[ ! -e scripts/swift-quiet.sh && ! -e scripts/tart-verify.sh && ! -e profiles/apple.env && ! -e .agents/skills/agentloop-ios/SKILL.md ]] || fail "apple profile: uninstall left managed profile files"
 cd "$TMP"
 
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
