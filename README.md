@@ -209,10 +209,18 @@ Writing a profile for another platform: [Writing a profile](docs/SETUP.md#writin
 
 Every GitHub interaction — the agent's pushes and PRs, the loop's merge
 polling, even one-time repo setup (`./run.sh --github-setup`) — runs **inside
-the container**, authenticated by repo-scoped tokens from the macOS keychain.
-The host machine needs Docker and git, but no `gh` login and no GitHub
-credentials. Handy when you juggle work and personal GitHub accounts on one
-machine: the loop can't pick the wrong one, because it never touches either.
+the container**, authenticated by repo-scoped tokens. The host machine needs
+Docker and git, but no `gh` login and no GitHub credentials. Handy when you
+juggle work and personal GitHub accounts on one machine: the loop can't pick
+the wrong one, because it never touches either.
+
+Where the tokens are stored is the only platform-specific part: the macOS
+keychain is tried first (it is what the project's author uses), and on a host
+without one (Linux, WSL, a CI runner) every secret comes from an environment
+variable instead — see [Secrets without a
+keychain](docs/SETUP.md#error-secret-x-not-found). Nothing else in the loop
+depends on the host OS, except the optional `--notify` banner (macOS only) and
+the Apple profile's Tart VMs, which need an Apple-silicon Mac by nature.
 
 ## Design in one paragraph
 
