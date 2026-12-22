@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.22.0](https://github.com/yildirimarda/agentloop/compare/v0.21.1...v0.22.0) (2026-12-22)
+
+
+### Features
+
+* add --selftest android --emulator and record the Android emulator as no-go on arm64 Linux ([#106](https://github.com/yildirimarda/agentloop/issues/106)) ([8bb31e7](https://github.com/yildirimarda/agentloop/commit/8bb31e73096c1e9669032c5cd5d2d1c61cb05702))
+* add ./run.sh --selftest apple --xcode and record the first real Xcode run ([#99](https://github.com/yildirimarda/agentloop/issues/99)) ([f0e8ba8](https://github.com/yildirimarda/agentloop/commit/f0e8ba8efdca4b313a42216de5dbf64d4b1a9af1))
+* add ./run.sh --selftest PROFILE to verify a profile on the host ([#76](https://github.com/yildirimarda/agentloop/issues/76)) ([e77fd89](https://github.com/yildirimarda/agentloop/commit/e77fd89d61d112dac3aff190fe007b7cea325806))
+* add a Linux-only Android CI proposal and profile ci-proposals support in install.sh ([#85](https://github.com/yildirimarda/agentloop/issues/85)) ([335c4ae](https://github.com/yildirimarda/agentloop/commit/335c4ae6151b0d45402342f990dcbaa9f6c52e35))
+* add android profile defaults (profile.env) ([#81](https://github.com/yildirimarda/agentloop/issues/81)) ([3b5c580](https://github.com/yildirimarda/agentloop/commit/3b5c580a1775ffbf30c172d98dcc0bf33f6d03fa))
+* add apple profile defaults (profile.env) ([#91](https://github.com/yildirimarda/agentloop/issues/91)) ([d833948](https://github.com/yildirimarda/agentloop/commit/d833948279464e5335ec92c6eb1696ed19d52883))
+* add CACHE_VOLUMES for per-project Gradle and SwiftPM cache volumes ([#71](https://github.com/yildirimarda/agentloop/issues/71)) ([efe572f](https://github.com/yildirimarda/agentloop/commit/efe572faf5e9815ed1cd2edb08d04ad028e9d1dd))
+* add HOST_VERIFY_CMD, a verification gate that runs on the host ([#75](https://github.com/yildirimarda/agentloop/issues/75)) ([5302786](https://github.com/yildirimarda/agentloop/commit/53027865a35c6f9b5ad755caaa062d53cf6c1e83))
+* add install.sh --profile to install a platform profile ([#73](https://github.com/yildirimarda/agentloop/issues/73)) ([f1fdcfc](https://github.com/yildirimarda/agentloop/commit/f1fdcfccab7dd186f53e1f5568b128f27d8f60fd))
+* add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS container settings ([#69](https://github.com/yildirimarda/agentloop/issues/69)) ([9466a0e](https://github.com/yildirimarda/agentloop/commit/9466a0e337f94fae1afe110a1a3d49f18cdfb640))
+* add PROFILE setting with profiles/NAME.env defaults ([#72](https://github.com/yildirimarda/agentloop/issues/72)) ([beb917e](https://github.com/yildirimarda/agentloop/commit/beb917ecc9e3189f5ff085a8ea83b319cae1b573))
+* add scripts/gradle-quiet.sh and profile scripts support in install.sh ([#82](https://github.com/yildirimarda/agentloop/issues/82)) ([7288dfa](https://github.com/yildirimarda/agentloop/commit/7288dfa21b1f99723d46f1297db8438d88f767e5))
+* add scripts/swift-quiet.sh for the apple profile ([#92](https://github.com/yildirimarda/agentloop/issues/92)) ([69e5861](https://github.com/yildirimarda/agentloop/commit/69e5861a84b82a37d9b9bc68fb5c5db77478bdf2))
+* add scripts/tart-verify.sh and a Tart sample step in --selftest apple ([#93](https://github.com/yildirimarda/agentloop/issues/93)) ([45f861e](https://github.com/yildirimarda/agentloop/commit/45f861edad1ca2869d972b7c71ee21fced946748))
+* add TART_IMAGE, TART_CPUS and TART_MEMORY settings and Tart checks in --doctor ([#94](https://github.com/yildirimarda/agentloop/issues/94)) ([a1e2949](https://github.com/yildirimarda/agentloop/commit/a1e29494bf9d8e0ed45d5f3b6d1e7696b6f4ae8d))
+* add the agentloop-android and agentloop-android-ui-tests skills ([#84](https://github.com/yildirimarda/agentloop/issues/84)) ([a57c8ce](https://github.com/yildirimarda/agentloop/commit/a57c8ce85c655962555477b6bf6470c2432ff96e))
+* add the agentloop-ios and agentloop-macos skills ([#97](https://github.com/yildirimarda/agentloop/issues/97)) ([29828d2](https://github.com/yildirimarda/agentloop/commit/29828d2788dcb8b13a08cc9b51e76a6cef96fd3d))
+* add the AGENTS.md reference section for the apple profile ([#98](https://github.com/yildirimarda/agentloop/issues/98)) ([2749740](https://github.com/yildirimarda/agentloop/commit/2749740b8631c8273f76a89b16e94a2aec35e722))
+* add the android profile image (JDK 17 + Android SDK, linux/amd64) and an architecture check in --selftest ([#78](https://github.com/yildirimarda/agentloop/issues/78)) ([c31632b](https://github.com/yildirimarda/agentloop/commit/c31632b0590205e88c700ac60bd631a1f4812474))
+* add the apple profile image (Swift 6.2.1 on Ubuntu arm64, checksum-pinned) ([#87](https://github.com/yildirimarda/agentloop/issues/87)) ([030b1b4](https://github.com/yildirimarda/agentloop/commit/030b1b49460db9fc105912ff60a7d0a506272f9a))
+* build a sample project in --selftest android to catch a broken arm64 aapt2 ([#89](https://github.com/yildirimarda/agentloop/issues/89)) ([a17abea](https://github.com/yildirimarda/agentloop/commit/a17abeaf9ff71bfd5005d35a218039c23119b671))
+* check a profile's host tools, disk space and platform in --doctor ([#74](https://github.com/yildirimarda/agentloop/issues/74)) ([1abad26](https://github.com/yildirimarda/agentloop/commit/1abad267137f8dbce1de522e4a4a9de3f7e2ed0a))
+* make the android image native arm64 with a pinned arm64 aapt2 (no Rosetta) ([#80](https://github.com/yildirimarda/agentloop/issues/80)) ([e5b3ff4](https://github.com/yildirimarda/agentloop/commit/e5b3ff4f96b0b32c372b2a315ba55d15e37364d7))
+* pick the installed profile up from the .agentloop stamp when PROFILE is unset ([#95](https://github.com/yildirimarda/agentloop/issues/95)) ([de44b36](https://github.com/yildirimarda/agentloop/commit/de44b360ad985cc49896b234058054c1b2cb189f))
+* warm Gradle at image build and document Gradle under the 2 minute shell timeout ([#83](https://github.com/yildirimarda/agentloop/issues/83)) ([45f6377](https://github.com/yildirimarda/agentloop/commit/45f63770ce00317f8e30e585253e54cdbdd79894))
+* warn in --doctor when the Docker VM disk is nearly full ([#88](https://github.com/yildirimarda/agentloop/issues/88)) ([29d05cd](https://github.com/yildirimarda/agentloop/commit/29d05cd5bb101da5cf663bc0a6ff6d8c71b8c92d))
+
+
+### Bug Fixes
+
+* stream --selftest progress live, with a heartbeat during the docker build ([#79](https://github.com/yildirimarda/agentloop/issues/79)) ([6744382](https://github.com/yildirimarda/agentloop/commit/67443823b515bbb1ec728460f2a32b588c76a500))
+
 ## [0.21.1](https://github.com/yildirimarda/agentloop/compare/v0.21.0...v0.21.1) (2026-11-23)
 
 
