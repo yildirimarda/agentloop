@@ -444,6 +444,13 @@ if grep -q "host verification command failed" <<<"$prompt"; then
   tool "git commit"; finish 650
   exit 0
 fi
+if grep -q "carries its own check" <<<"$prompt"; then
+  echo "item-ok" >> item-ok.txt
+  git add item-ok.txt && git commit -qm "fix: make the item check green"
+  git push -q origin HEAD 2>/dev/null || true
+  tool "git commit"; finish 650
+  exit 0
+fi
 if grep -q "local verification command failed" <<<"$prompt"; then
   echo "verified" >> verify-ok.txt
   git add verify-ok.txt && git commit -qm "fix: make verification green"
@@ -2085,5 +2092,52 @@ mkdir -p "$PROJ/template/profiles/other"; printf 'FROM scratch\n' > "$PROJ/templ
 git -C "$PROJ" add template && git -C "$PROJ" commit -qm "chore: other profile" && git -C "$PROJ" push -q origin HEAD 2>/dev/null
 run_sh --selftest other --emulator
 expect_out "SKIP emulator"
+
+# ── 59. Per-item verify: line: runs in the container after the project gate; one fix session; red -> blocked
+new_project itemv-fix
+cat > "$PROJ/PLAN.md" <<'PLAN'
+# Plan
+
+- [ ] Item with its own check
+  - verify: test -f item-ok.txt
+  - keep it small
+PLAN
+git -C "$PROJ" commit -qam "plan" && git -C "$PROJ" push -q origin main
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "item verify: exited $RC"
+expect_out "item verify failed (exit 1)"
+expect_out "item verify: passed"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "item verify: expected the item session plus one fix session"
+grep -q "carries its own check" "$FAKE_STATE/prompt_2.txt" || fail "item verify: fix prompt missing"
+grep -q "verify: test -f item-ok.txt" "$FAKE_STATE/prompt_1.txt" || fail "item verify: the line must stay visible to the session"
+grep -q "keep it small" "$FAKE_STATE/prompt_1.txt" || fail "item verify: ordinary details must reach the session"
+new_project itemv-red
+cat > "$PROJ/PLAN.md" <<'PLAN'
+# Plan
+
+- [ ] Item that cannot pass
+  - verify: echo item-boom; false
+PLAN
+git -C "$PROJ" commit -qam "plan" && git -C "$PROJ" push -q origin main
+run_sh -n 1
+expect_out "item verify: still failing after the fix session"
+grep -q "item-boom" "$FAKE_STATE/prompt_2.txt" || fail "item verify: command output not in the fix prompt"
+grep -q "gh pr edit 1 --add-label blocked" "$FAKE_STATE/gh_calls" || fail "item verify: a red item check must label the PR blocked"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "item verify: more than one fix session ran"
+new_project itemv-skipped
+cat > "$PROJ/PLAN.md" <<'PLAN'
+# Plan
+
+- [ ] Item with a check
+  - verify: touch item-ran.txt
+PLAN
+git -C "$PROJ" commit -qam "plan" && git -C "$PROJ" push -q origin main
+run_sh -n 1 --verify "false"
+expect_out "item verify: skipped (the project gate is red)"
+[[ ! -e "$PROJ/item-ran.txt" ]] || fail "item verify: ran although the project gate was red"
+new_project itemv-off
+run_sh -n 1
+reject_out "item verify"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 1 ]] || fail "item verify: an item without the line must not start extra sessions"
 
 echo "loop-test OK"
