@@ -2179,4 +2179,39 @@ run_sh -n 1
 reject_out "role:"
 grep -q "Your role for this item" "$FAKE_STATE/prompt_1.txt" && fail "roles: an item without a role line got a role section"
 
+# ── 61. --report: read-only summary of logs/history.tsv; terminal and html; empty history
+new_project report-empty
+rm -f "$PROJ/logs/history.tsv"
+run_sh --report
+[[ "$RC" == 0 ]] || fail "report: empty history exited $RC"
+expect_out "no history yet"
+new_project report-fixture
+mkdir -p "$PROJ/logs"
+printf 'ts\tmode\tengine\tmodel\toutcome\tpr\tfixes\tsessions\ttokens\tcost\tsecs\tgraph\titem\n' > "$PROJ/logs/history.tsv"
+printf '%s\n' \
+  "2026-12-20T10:00:00Z	plan	opencode	vendor/a	merged	11	0	1	120000	0.020	180	1	Add <b>the</b> thing & more" \
+  "2026-12-21T10:00:00Z	plan	opencode	vendor/a	ci-failed	12	2	3	900000	0.310	1500	1	Hard item" \
+  "2026-12-22T10:00:00Z	plan	claude	claude-x	blocked	13	1	2	400000	1.500	900	1	Blocked item" \
+  "2026-12-23T10:00:00Z	plan	opencode	vendor/a	merged	14	0	1	50000	0.010	100	1	Hard item" \
+  "2026-12-24T10:00:00Z	plan	opencode	vendor/a	no-pr	-	0	1	0	0	60	1	Empty one" >> "$PROJ/logs/history.tsv"
+_before="$(cksum < "$PROJ/logs/history.tsv")"
+run_sh --report
+[[ "$RC" == 0 ]] || fail "report: exited $RC"
+expect_out "5 rows, 2026-12-20 to 2026-12-24"
+expect_out "2 merged · 2 need a human · 1 empty · 0 other"
+expect_out "1470000 tokens · cost \$1.840 · 0h45m · 3 fix sessions"
+grep -q '\$1.500' <<< "$(grep -A1 'most expensive' "$OUT")" || fail "report: the most expensive item is not first"
+grep -q '2 fixes  ci-failed' <<< "$(grep -A3 'most retried' "$OUT")" || fail "report: the most retried item is not first"
+_wait="$(sed -n '/waiting for a human/,$p' "$OUT")"
+grep -q 'Blocked item' <<< "$_wait" || fail "report: the blocked item is not listed as waiting"
+grep -q 'Hard item' <<< "$_wait" && fail "report: an item that merged later must not be listed as waiting"
+[[ ! -e "$PROJ/logs/report.html" ]] || fail "report: wrote html without being asked"
+run_sh --report html
+[[ -f "$PROJ/logs/report.html" ]] || fail "report html: file missing"
+grep -q 'Add &lt;b&gt;the&lt;/b&gt; thing &amp; more' "$PROJ/logs/report.html" || fail "report html: item text not escaped"
+[[ "$(cksum < "$PROJ/logs/history.tsv")" == "$_before" ]] || fail "report: changed the history"
+[[ ! -s "$FAKE_STATE/docker_calls" ]] || fail "report: touched docker ($(head -1 "$FAKE_STATE/docker_calls"))"
+[[ ! -s "$FAKE_STATE/gh_calls" ]] || fail "report: made a GitHub call"
+[[ ! -s "$FAKE_STATE/engine_calls" ]] || fail "report: started an engine session"
+
 echo "loop-test OK"

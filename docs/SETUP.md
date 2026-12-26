@@ -1293,6 +1293,7 @@ keeps going empty is easy to spot and drop.
 | `./run.sh --next` | Dry run: print the next item. No API calls |
 | `./run.sh --skills` | List the skills sessions can load, flag malformed ones. No API calls |
 | `./run.sh --stats` | Per engine/model results from `logs/history.tsv`: merged, merged on first CI, empty sessions, tokens, cost. No API calls |
+| `./run.sh --report [html]` | The same history read as a story: result counts, tokens, cost and time, the last 20 items, the most expensive and most retried ones, and what still waits for a human (latest state per item). Read-only: no API, Docker or GitHub call; `html` also writes `logs/report.html` (item text escaped). For live PR state use `gh pr list` |
 | `./run.sh --stop` | From another terminal: the running loop ends cleanly after its current item |
 | `./run.sh --doctor` | Check everything a run needs (docker, stale image, tools, secrets, token access, labels, models, free quota, plan/skill format). Changes nothing |
 | `./run.sh --build` | Build the agent image, stamped with the `Dockerfile.agent` hash so runs warn when it is stale |

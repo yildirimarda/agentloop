@@ -84,6 +84,7 @@ TRUST_INPUT=0           # --trust-input: accept GitHub text from non-maintainers
 ARG_TEXT=""
 SELFTEST_NAME=""
 SELFTEST_XCODE=0
+REPORT_HTML=0
 SELFTEST_EMULATOR=0
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
@@ -163,6 +164,10 @@ Modes
                             and flag malformed ones. No API calls
       --stats               per engine/model results from logs/history.tsv:
                             merged, first-try CI, empty sessions, tokens, cost
+      --report [html]       what the loop did, from logs/history.tsv: results,
+                            totals, the last items, the most expensive and
+                            most retried ones, and what waits for a human.
+                            Read-only. "html" also writes logs/report.html
       --stop                ask the run in progress (another terminal) to stop
                             cleanly after its current item
       --doctor              check everything a run needs — docker, image (and
@@ -348,6 +353,7 @@ while (( $# )); do
     --next)         MODE="next"; shift ;;
     --skills)       MODE="skills"; shift ;;
     --stats)        MODE="stats"; shift ;;
+    --report)       MODE="report"; if [[ "${2:-}" == html ]]; then REPORT_HTML=1; shift; fi; shift ;;
     --stop)         MODE="stop"; shift ;;
     --doctor)       MODE="doctor"; shift ;;
     --build)        MODE="build"; shift ;;
@@ -848,6 +854,86 @@ if [[ "$MODE" == "stats" ]]; then
   echo
   echo "last 5:"
   tail -n +2 "$HISTORY" | tail -5 | awk -F'\t' '{ printf "  %s  %-7s %-13s %-6s %s\n", substr($1, 1, 16), $2, $5, ($6 == "-" ? "" : "#" $6), substr($13, 1, 60) }'
+  exit 0
+fi
+
+# ── Report: a read-only summary of logs/history.tsv ─────────────────────────
+# Same data as --stats, read as a story: what landed, what it cost, what waits
+# for a human. No API call, no state change; the one write is logs/report.html.
+if [[ "$MODE" == "report" ]]; then
+  _rows=0
+  [[ -s "$HISTORY" ]] && _rows=$(( $(wc -l < "$HISTORY") - 1 ))
+  if (( _rows < 1 )); then
+    echo "no history yet — $HISTORY fills in as the loop works (one row per item)"
+    exit 0
+  fi
+  _tab="$(printf '\t')"
+  echo "report — $HISTORY"
+  awk -F'\t' 'NR > 1 {
+      n++; if (first == "" || $1 < first) first = $1; if ($1 > last) last = $1
+      t += $9; c += $10; s += $11; f += $7
+      if ($5 == "merged") m++
+      else if ($5 == "blocked" || $5 == "ci-failed" || $5 == "not-merged") h++
+      else if ($5 == "no-pr" || $5 == "no-pr-commits") e++
+      else x++
+    }
+    END {
+      printf "  %d rows, %s to %s\n", n, substr(first, 1, 10), substr(last, 1, 10)
+      printf "  result : %d merged · %d need a human · %d empty · %d other (per attempt)\n", m, h, e, x
+      printf "  effort : %d tokens · cost $%.3f · %dh%02dm · %d fix sessions\n", t, c, int(s / 3600), int((s % 3600) / 60), f
+    }' "$HISTORY"
+  echo
+  echo "last 20 (newest first):"
+  tail -n +2 "$HISTORY" | tail -n 20 | awk -F'\t' '{ a[NR] = $0 } END { for (i = NR; i >= 1; i--) print a[i] }' \
+    | awk -F'\t' '{ printf "  %s  %-13s %-6s %-28s %4.0fm  $%-7.3f fixes %d  %s\n", substr($1, 1, 16), $5, ($6 == "-" ? "" : "#" $6), substr($3 " · " $4, 1, 28), $11 / 60, $10, $7, substr($13, 1, 50) }'
+  echo
+  echo "most expensive:"
+  tail -n +2 "$HISTORY" | awk -F'\t' '($10 + 0) > 0 || ($9 + 0) > 0 { printf "%s\t%s\t%s\n", $10 + 0, $9 + 0, $0 }' \
+    | sort -t"$_tab" -k1,1gr -k2,2nr | head -n 5 \
+    | awk -F'\t' '{ printf "  $%-8.3f %9d tok  %-13s %s\n", $1, $2, $7, substr($15, 1, 60) }'
+  tail -n +2 "$HISTORY" | awk -F'\t' '($10 + 0) > 0 || ($9 + 0) > 0 { found = 1 } END { if (!found) print "  (no cost or token figures recorded)" }'
+  echo
+  echo "most retried (CI or verify fix sessions):"
+  tail -n +2 "$HISTORY" | awk -F'\t' '($7 + 0) > 0 { printf "%d\t%s\n", $7, $0 }' | sort -t"$_tab" -k1,1nr | head -n 5 \
+    | awk -F'\t' '{ printf "  %d fixes  %-13s %s\n", $1, $6, substr($14, 1, 60) }'
+  tail -n +2 "$HISTORY" | awk -F'\t' '($7 + 0) > 0 { found = 1 } END { if (!found) print "  (none)" }'
+  echo
+  echo "waiting for a human (latest state of each item):"
+  tail -n +2 "$HISTORY" | awk -F'\t' '
+    { n++; o[n] = $5; pr[n] = $6; it[n] = $13; li[$13] = n }
+    END {
+      for (i = n; i >= 1; i--) {
+        if (li[it[i]] != i) continue
+        what = ""
+        if (o[i] == "blocked") what = "labelled blocked: read the PR, fix or answer it"
+        else if (o[i] == "ci-failed") what = "CI still red: fix on the PR branch or ./run.sh --resume"
+        else if (o[i] == "not-merged") what = "not merged within --timeout: check the PR"
+        if (what != "") { found = 1; printf "  %-6s %s\n         -> %s\n", (pr[i] == "-" ? "" : "#" pr[i]), substr(it[i], 1, 70), what }
+      }
+      if (!found) print "  (nothing)"
+    }'
+  if (( REPORT_HTML )); then
+    mkdir -p logs 2>/dev/null || true
+    {
+      echo '<!doctype html><meta charset="utf-8"><title>agentloop report</title>'
+      echo '<style>body{font:14px system-ui;margin:2rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.25rem .6rem;text-align:left}th{background:#f3f3f3}.merged{color:#1a7f37}.human{color:#b42318}</style>'
+      echo "<h1>agentloop report</h1><p>$_rows rows from <code>$HISTORY</code></p>"
+      echo '<table><tr><th>time (UTC)</th><th>mode</th><th>result</th><th>PR</th><th>engine · model</th><th>fixes</th><th>minutes</th><th>tokens</th><th>cost $</th><th>item</th></tr>'
+      tail -n +2 "$HISTORY" | awk -F'\t' '
+        function esc(x) { gsub(/&/, "\\&amp;", x); gsub(/</, "\\&lt;", x); gsub(/>/, "\\&gt;", x); return x }
+        { a[NR] = $0 }
+        END {
+          for (i = NR; i >= 1; i--) {
+            split(a[i], f, "\t")
+            cls = (f[5] == "merged") ? "merged" : ((f[5] == "blocked" || f[5] == "ci-failed" || f[5] == "not-merged") ? "human" : "")
+            printf "<tr><td>%s</td><td>%s</td><td class=\"%s\">%s</td><td>%s</td><td>%s</td><td>%s</td><td>%.1f</td><td>%s</td><td>%.3f</td><td>%s</td></tr>\n", esc(substr(f[1], 1, 16)), esc(f[2]), cls, esc(f[5]), (f[6] == "-" ? "" : "#" esc(f[6])), esc(f[3] " · " f[4]), esc(f[7]), f[11] / 60, esc(f[9]), f[10], esc(f[13])
+          }
+        }'
+      echo '</table>'
+    } > logs/report.html
+    echo
+    echo "wrote logs/report.html"
+  fi
   exit 0
 fi
 
