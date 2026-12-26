@@ -201,4 +201,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Add `./run.sh --report`: a read-only summary of what the loop did, from logs/history.tsv and the open PRs
   - per item: result, engine and model, duration, cost and fix sessions where the history has them; totals; the most expensive and most retried items; open PRs and `blocked` items with what they wait for. Terminal table by default, `--report html` also writes logs/report.html
   - makes no API call and changes nothing; works with an empty or missing history; test with a fixed history.tsv fixture in tests/loop-test.sh; list it in --help, README.md and docs/SETUP.md
+- [x] Ship the full set of starter roles in `.agents/roles/` (log of the work, done in one pull request)
+  - added to the existing `tester` and `analyst`: `developer`, `reviewer`, `security`, `debugger`, `refactorer`, `docs`, `architect`, `devops`; all are user files in USER_FILES, asserted in tests/install-test.sh together with a guard that every role file in template/.agents/roles is listed there
+  - the earlier features this builds on: per-item `verify:` (#110), `role:` (#112) and `--report` (#113)
 

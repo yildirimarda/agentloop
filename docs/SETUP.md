@@ -978,11 +978,23 @@ opt-in: an item without them runs exactly as before.
 | `verify: COMMAND` | A check that proves **this** item. After the session, once the project gate (`VERIFY_CMD`) is green, the loop runs it **inside the container** (never on your machine). Red gets one fix session; still red labels the PR `blocked` with the output. If the project gate is red, the check is skipped and CI decides. |
 | `role: NAME` | Load `.agents/roles/NAME.md` and append it to this item's prompt. A first line `model: ID` in the role file also routes the item to that model (an item's own `model:` line wins). An unknown role is reported and ignored. |
 
-Two starter roles are installed as user files, so edit them freely: `tester`
-(writes tests from the item text only, never changes production code, stops
-`blocked` when a test exposes a bug) and `analyst` (read-only investigation:
-findings in the PR description, follow-up work as new plan items). Add your own
-by creating `.agents/roles/NAME.md`. Roles cost nothing unless an item names one.
+Ten starter roles are installed as user files, so edit them freely (they are
+never overwritten):
+
+| Role | What the session does |
+|---|---|
+| `developer` | The default way of working, written down: only the item, project conventions, tests next to the code |
+| `tester` | Tests from the item text only; never changes production code; stops `blocked` when a test exposes a bug |
+| `reviewer` | Read-only review: correctness first, every finding with file, line and a triggering input; defects become plan items |
+| `security` | Read-only audit: injection, authorisation, secrets, crypto, unsafe input; unconfirmed findings are marked |
+| `debugger` | Reproduce with a failing test first, fix the root cause, keep the regression test; `blocked` when it cannot reproduce |
+| `refactorer` | No behaviour change; characterisation tests first; existing tests must pass unchanged |
+| `docs` | Documentation only; every command and example verified |
+| `architect` | Design, not code: options with trade-offs, one recommendation, concrete plan items |
+| `analyst` | Read-only investigation; findings in the PR description, follow-up work as plan items |
+| `devops` | Build, image and CI work; workflow changes only as `ci-proposals/`; Terraform `plan` only |
+
+Add your own by creating `.agents/roles/NAME.md`. Roles cost nothing unless an item names one.
 
 ```markdown
 - [ ] Add rate limiting to the login endpoint

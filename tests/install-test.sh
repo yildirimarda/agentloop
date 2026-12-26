@@ -26,7 +26,8 @@ EXPECTED=(
   .github/workflows/automerge.yml .github/workflows/release.yml
   PLAN.md AGENTS.md opencode.json Dockerfile.agent .github/workflows/ci.yml
   .agentloop .gitignore
-  .agents/roles/tester.md .agents/roles/analyst.md
+  .agents/roles/developer.md .agents/roles/tester.md .agents/roles/analyst.md .agents/roles/reviewer.md .agents/roles/security.md
+  .agents/roles/debugger.md .agents/roles/refactorer.md .agents/roles/docs.md .agents/roles/architect.md .agents/roles/devops.md
   .agents/skills/agentloop-ci-fix/SKILL.md
   .agents/skills/agentloop-ci-proposals/SKILL.md
   .agents/skills/agentloop-dependencies/SKILL.md
@@ -52,6 +53,12 @@ grep -q "^version=" .agentloop         || fail ".agentloop stamp malformed"
 
 # run.sh --next works pre-docker (exits before any docker/keychain check)
 ./run.sh --next >/dev/null || fail "run.sh --next failed on fresh install"
+
+# ── Every role shipped in template/.agents/roles is installed (listed in USER_FILES)
+for _r in "$ROOT"/template/.agents/roles/*.md; do
+  grep -q "^  .agents/roles/$(basename "$_r")\$" "$ROOT/install.sh" || fail "role $(basename "$_r") is in template/.agents/roles but not in USER_FILES"
+  [[ -s "$_r" ]] || fail "role $(basename "$_r") is empty"
+done
 
 # ── 2. Re-install without --update must refuse ───────────────────────────────
 if "$ROOT/install.sh" . >/dev/null 2>&1; then
