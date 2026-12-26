@@ -103,8 +103,16 @@ USER_FILES=(
   AGENTS.md
   opencode.json
   Dockerfile.agent
+  .agents/roles/developer.md
   .agents/roles/tester.md
   .agents/roles/analyst.md
+  .agents/roles/reviewer.md
+  .agents/roles/security.md
+  .agents/roles/debugger.md
+  .agents/roles/refactorer.md
+  .agents/roles/docs.md
+  .agents/roles/architect.md
+  .agents/roles/devops.md
   .github/workflows/release.yml
 )
 GITIGNORE_LINES=(
