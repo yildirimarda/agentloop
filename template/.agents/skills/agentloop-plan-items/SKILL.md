@@ -31,6 +31,12 @@ decides whether that session takes 8 turns or 40 and breaks halfway.
   loop passes them to the session as acceptance criteria — constraints, edge
   cases, interfaces, files to touch. A blank line ends them. Never indent a
   checkbox under an item: a nested checkbox is a separate item.
+- Two optional detail lines are worth using on items where "done" is easy to
+  fake: `- verify: COMMAND` (a check for this one item, run in the container
+  after the session; write one that fails before the work and passes after)
+  and `- role: tester` (loads `.agents/roles/tester.md`). `engine:` and
+  `model:` route the item to another engine or model. Do not add them to
+  ordinary items.
 - Never write a checkbox-shaped line inside an HTML comment in PLAN.md: the
   loop greps for that shape and would hand it out as work.
 - `## Discovered` is the last section.

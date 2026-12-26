@@ -26,6 +26,7 @@ EXPECTED=(
   .github/workflows/automerge.yml .github/workflows/release.yml
   PLAN.md AGENTS.md opencode.json Dockerfile.agent .github/workflows/ci.yml
   .agentloop .gitignore
+  .agents/roles/tester.md .agents/roles/analyst.md
   .agents/skills/agentloop-ci-fix/SKILL.md
   .agents/skills/agentloop-ci-proposals/SKILL.md
   .agents/skills/agentloop-dependencies/SKILL.md

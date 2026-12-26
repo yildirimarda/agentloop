@@ -238,6 +238,15 @@ What you can build depends on where the platform's toolchain can run:
 | iOS and macOS apps | Xcode, which only runs on macOS (Apple's licence: Apple hardware) | The agent still writes code and SwiftPM logic tests in the Linux image (the Swift image is arm64 only today). `xcodebuild` and simulator tests need a Mac: your own, or a remote one. A remote-Mac verify backend is not built yet, see [PLAN.md](PLAN.md) (Discovered). |
 | Windows apps | A Windows host step | Not implemented ([sketch](docs/SETUP.md#the-windows-profile-not-implemented)) |
 
+## Optional per-item lines
+
+Under any `PLAN.md` item, indented lines can steer that item alone; items
+without them run exactly as before: `engine:` and `model:` (route to another
+engine or model), `verify: COMMAND` (a check that proves this one item, run in
+the container, one fix session, red means the PR is `blocked`) and `role: NAME`
+(load `.agents/roles/NAME.md`; starter roles `tester` and `analyst`). Details in
+[docs/SETUP.md](docs/SETUP.md#optional-lines-under-a-plan-item).
+
 ## Design in one paragraph
 
 Everything deterministic lives in bash or GitHub; the model only writes code

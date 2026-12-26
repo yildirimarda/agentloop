@@ -2140,4 +2140,43 @@ run_sh -n 1
 reject_out "item verify"
 [[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 1 ]] || fail "item verify: an item without the line must not start extra sessions"
 
+# ── 60. Per-item role: line: .agents/roles/NAME.md reaches the prompt; its model: line routes; opt-in only
+new_project roles
+mkdir -p "$PROJ/.agents/roles"
+printf 'ROLE-MARKER-TESTER\nwrite tests only\n' > "$PROJ/.agents/roles/tester.md"
+printf 'model: claude-role-x\nROLE-MARKER-COACH\n' > "$PROJ/.agents/roles/coach.md"
+cat > "$PROJ/PLAN.md" <<'PLAN'
+# Plan
+
+- [ ] First item
+  - role: tester
+- [ ] Second item
+  - engine: claude
+  - role: coach
+- [ ] Third item
+  - role: coach
+  - model: vendor/own
+- [ ] Fourth item
+  - role: nope
+PLAN
+git -C "$PROJ" add -A && git -C "$PROJ" commit -qm "plan and roles" && git -C "$PROJ" push -q origin main
+run_sh -n 4 -m vendor/base
+[[ "$RC" == 0 ]] || fail "roles: exited $RC"
+[[ "$(cat "$FAKE_STATE/engine_calls")" == "$(printf '%s\n' 'opencode vendor/base' 'claude claude-role-x' 'opencode vendor/own' 'opencode vendor/base')" ]] \
+  || fail "roles: unexpected sessions: $(tr '\n' ' ' < "$FAKE_STATE/engine_calls")"
+grep -q "ROLE-MARKER-TESTER" "$FAKE_STATE/prompt_1.txt" || fail "roles: the role text did not reach the prompt"
+grep -q "write tests only" "$FAKE_STATE/prompt_1.txt" || fail "roles: the role body is incomplete"
+grep -q "role: tester" "$FAKE_STATE/prompt_1.txt" && fail "roles: the role line leaked into the prompt"
+grep -q "ROLE-MARKER-COACH" "$FAKE_STATE/prompt_2.txt" || fail "roles: the role text must reach a claude session too"
+grep -q "claude-role-x" "$FAKE_STATE/prompt_2.txt" && fail "roles: the role's model line leaked into the prompt"
+grep -q "ROLE-MARKER-COACH" "$FAKE_STATE/prompt_3.txt" || fail "roles: third item lost its role"
+grep -q "ROLE-MARKER" "$FAKE_STATE/prompt_4.txt" && fail "roles: an unknown role must add nothing"
+expect_out "role: tester"
+expect_out "role: coach (model claude-role-x)"
+expect_out "role: no .agents/roles/nope.md — ignored"
+new_project roles-off
+run_sh -n 1
+reject_out "role:"
+grep -q "Your role for this item" "$FAKE_STATE/prompt_1.txt" && fail "roles: an item without a role line got a role section"
+
 echo "loop-test OK"
