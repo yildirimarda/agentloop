@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.23.0](https://github.com/yildirimarda/agentloop/compare/v0.22.0...v0.23.0) (2026-12-26)
+
+
+### Features
+
+* add ./run.sh --report, a read-only summary of logs/history.tsv ([#113](https://github.com/yildirimarda/agentloop/issues/113)) ([a53153a](https://github.com/yildirimarda/agentloop/commit/a53153ae0de496413a2089233582843344df1d60))
+* add an optional per-item role: line with starter tester and analyst roles ([#112](https://github.com/yildirimarda/agentloop/issues/112)) ([5a71a17](https://github.com/yildirimarda/agentloop/commit/5a71a17237515161d6ac9b66e0cc6f397cdfba28))
+* add an optional per-item verify: line that proves one plan item inside the container ([#110](https://github.com/yildirimarda/agentloop/issues/110)) ([14a8a41](https://github.com/yildirimarda/agentloop/commit/14a8a415fe2d67bfd0273e4be75eb0b05ab3136e))
+* ship ten starter roles (developer, reviewer, security, debugger, refactorer, docs, architect, devops, tester, analyst) ([#114](https://github.com/yildirimarda/agentloop/issues/114)) ([76b6a91](https://github.com/yildirimarda/agentloop/commit/76b6a9120ed79ec4fcc755949f212635dbc8d0d2))
+
 ## [0.22.0](https://github.com/yildirimarda/agentloop/compare/v0.21.1...v0.22.0) (2026-12-22)
 
 
