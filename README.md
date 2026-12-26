@@ -60,7 +60,8 @@ same loop — see [the engine contract](docs/ENGINES.md).
   `--address-review 17` has the agent work through your review comments,
   including on plan PRs.
 - **It is operable.** `--doctor` checks every precondition (models and free
-  quota included), `--stats` shows per-model results, `--notify` pings you,
+  quota included), `--stats` shows per-model results, `--report` tells what
+  the loop did (cost, retries, what waits for you), `--notify` pings you,
   `--stop` ends a run cleanly, `--max-cost` caps paid engines.
 - **It builds apps, not just services.** Platform profiles add Android
   (Kotlin, Compose) and Apple (Swift, SwiftUI for iOS and macOS): a matching
