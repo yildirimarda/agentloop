@@ -2973,6 +2973,59 @@ verify_gate() {
   done
 }
 
+prompt_item_verify_fix() {
+cat <<EOF
+This plan item carries its own check (a "verify:" line in PLAN.md) and the
+check failed after your work:
+
+    $1
+
+You are already on the work branch. Stay on it; do not touch $BASE_BRANCH and do
+not edit PLAN.md. Do this:
+
+1. Read the output below and fix the CODE so the item really does what it
+   says. Never weaken, skip or delete tests or the check to get green.
+2. Re-run the check until it passes:  $2
+3. Commit. If a pull request is already open for this branch, push to it;
+   otherwise just commit — the loop pushes and opens the PR.
+4. Stop. Do not merge, do not start anything else.
+
+--- OUTPUT (tail) ---
+$3
+--- END OUTPUT ---
+EOF
+}
+
+# Optional per-item gate: a "verify: CMD" detail line proves THIS item. Runs in
+# the container (never on the host: a plan item must not run code on the
+# maintainer's machine), only once the project gate is green, with the same
+# budget of one fix session. Still red = the PR is flagged blocked by the
+# caller. No line = nothing happens.
+ITEM_VERIFY=""; ITEM_VERIFY_FAILED=0
+item_verify_gate() {
+  ITEM_VERIFY_FAILED=0
+  [[ -n "$ITEM_VERIFY" ]] || return 0
+  if (( ${VERIFY_FAILED:-0} )); then info "item verify: skipped (the project gate is red)"; return 0; fi
+  local out rc fixes=0
+  while :; do
+    info "item verify: $ITEM_VERIFY"
+    if out="$(in_container bash -lc "$ITEM_VERIFY" 2>&1)"; then rc=0; else rc=$?; fi
+    if (( rc == 0 )); then info "item verify: passed"; return 0; fi
+    out="$(printf '%s\n' "$out" | tail -n 120 | cut -c1-400)"
+    if (( fixes >= 1 )); then
+      info "item verify: still failing after the fix session — flagging the PR blocked"
+      ITEM_VERIFY_FAILED=1
+      return 0
+    fi
+    fixes=1
+    echo
+    rule
+    echo "item verify failed (exit $rc) — one local fix session"
+    rule
+    run_agent "$(prompt_item_verify_fix "$1" "$ITEM_VERIFY" "${out:-<no output>}")"
+  done
+}
+
 prompt_host_verify_fix() {
 cat <<EOF
 The project's host verification command failed after your work on this plan
@@ -3904,6 +3957,7 @@ for (( i = 1; i <= COUNT; i++ )); do
   else item="$(plan_next)"; details="$(plan_details)"; fi
   route_restore
   route_apply "$details"
+  ITEM_VERIFY="$(detail_value verify "$details")"
   details="$(strip_route_lines "$details")"
   echo
   rule
@@ -3935,8 +3989,13 @@ for (( i = 1; i <= COUNT; i++ )); do
     pr="$(current_pr || true)"
     if [[ -n "$pr" ]] || made_commits; then
       verify_gate "$item"
+      item_verify_gate "$item"
       host_verify_gate
       pr="$(current_pr || true)"
+      if (( ${ITEM_VERIFY_FAILED:-0} )) && [[ -n "$pr" ]]; then
+        gh_c pr edit "$pr" --add-label blocked >/dev/null 2>&1 || true
+        gh_c pr comment "$pr" --body "The item's own check (\`$ITEM_VERIFY\`, from its verify: line in PLAN.md) is still red after one fix session. Labelled blocked." >/dev/null 2>&1 || true
+      fi
       if (( ${HOST_VERIFY_FAILED:-0} )) && [[ -n "$pr" ]]; then
         gh_c pr edit "$pr" --add-label blocked >/dev/null 2>&1 || true
         gh_c pr comment "$pr" --body "Host verification (\`$HOST_VERIFY_CMD\`) is still red after one fix session. Labelled blocked: no CI covers this gate." >/dev/null 2>&1 || true

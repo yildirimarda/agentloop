@@ -966,6 +966,27 @@ than unwinding there.
 
 ---
 
+### Optional lines under a plan item
+
+Indented `- key: value` lines under an item steer that item alone. They are all
+opt-in: an item without them runs exactly as before.
+
+| Line | Effect |
+|---|---|
+| `engine: claude` | Run this item on another engine (`opencode`, `claude`, `codex`); undone before the next item. |
+| `model: vendor/model` | Run this item on another model: hard items to a stronger one, easy ones to a free one. |
+| `verify: COMMAND` | A check that proves **this** item. After the session, once the project gate (`VERIFY_CMD`) is green, the loop runs it **inside the container** (never on your machine). Red gets one fix session; still red labels the PR `blocked` with the output. If the project gate is red, the check is skipped and CI decides. |
+
+```markdown
+- [ ] Add rate limiting to the login endpoint
+  - verify: uv run pytest tests/test_rate_limit.py -q
+  - at most 5 attempts per minute per IP
+```
+
+`engine:` and `model:` lines are hidden from the session; the `verify:` line
+stays visible so the session knows what will be checked. Write a `verify:`
+command that fails before the work and passes after it.
+
 ## Phase 6 — One run, watched closely
 
 ### 6.1 Dry run first
