@@ -190,3 +190,15 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - today the Dockerfile fails on anything but arm64; pick the tarball by `dpkg --print-architecture`; `--selftest apple` stays the proof on arm64, x86-64 is checked by the build only
 - [ ] Verify the loop on a Linux host and under WSL2 and record the result in docs/SETUP.md (Manual verification)
   - steps: install Docker, run `./install.sh . && ./run.sh --doctor`, then one trivial PLAN item; record distro, Docker version and whether env-var secrets worked; update the host table in README.md
+- [ ] Add an optional per-item `verify:` detail line: a command that proves this one item, run after the session and before the PR
+  - opt-in: items without the line behave exactly as today; the line is read like `engine:` and `model:` (`detail_value`) but stays visible to the session, so it knows what will be checked
+  - runs inside the container only (never on the host, so a plan item cannot run code on the user's machine), after `VERIFY_CMD` is green, in the same one-fix-session budget; still red = PR labelled `blocked`
+  - test in tests/loop-test.sh: passing, failing-then-fixed, failing-twice (blocked), no verify line (unchanged); document it in docs/SETUP.md next to the routing lines and in the agentloop-plan-items skill's source under template/ only if that file is not agentloop-managed
+- [ ] Add an optional per-item `role:` detail line that selects a role file from `.agents/roles/NAME.md`
+  - opt-in: no line = no change and no extra cost. A role file is a short instruction (and an optional first line `model: ID`) appended to the item's prompt; routing and restore reuse `route_apply`/`route_restore`; an unknown role is reported and ignored
+  - ship two starter roles as user files (never overwritten): `tester` (writes tests from the item text only, does not change production code) and `analyst` (read-only: investigates and appends findings to PLAN.md as items); add them to USER_FILES in install.sh and assert them in tests/install-test.sh (all three in one PR)
+  - test in tests/loop-test.sh for both engines (opencode and claude): the role text reaches the prompt, the role's model wins, the routing is undone before the next item; document in docs/SETUP.md and README.md
+- [ ] Add `./run.sh --report`: a read-only summary of what the loop did, from logs/history.tsv and the open PRs
+  - per item: result, engine and model, duration, cost and fix sessions where the history has them; totals; the most expensive and most retried items; open PRs and `blocked` items with what they wait for. Terminal table by default, `--report html` also writes logs/report.html
+  - makes no API call and changes nothing; works with an empty or missing history; test with a fixed history.tsv fixture in tests/loop-test.sh; list it in --help, README.md and docs/SETUP.md
+
