@@ -976,6 +976,13 @@ opt-in: an item without them runs exactly as before.
 | `engine: claude` | Run this item on another engine (`opencode`, `claude`, `codex`); undone before the next item. |
 | `model: vendor/model` | Run this item on another model: hard items to a stronger one, easy ones to a free one. |
 | `verify: COMMAND` | A check that proves **this** item. After the session, once the project gate (`VERIFY_CMD`) is green, the loop runs it **inside the container** (never on your machine). Red gets one fix session; still red labels the PR `blocked` with the output. If the project gate is red, the check is skipped and CI decides. |
+| `role: NAME` | Load `.agents/roles/NAME.md` and append it to this item's prompt. A first line `model: ID` in the role file also routes the item to that model (an item's own `model:` line wins). An unknown role is reported and ignored. |
+
+Two starter roles are installed as user files, so edit them freely: `tester`
+(writes tests from the item text only, never changes production code, stops
+`blocked` when a test exposes a bug) and `analyst` (read-only investigation:
+findings in the PR description, follow-up work as new plan items). Add your own
+by creating `.agents/roles/NAME.md`. Roles cost nothing unless an item names one.
 
 ```markdown
 - [ ] Add rate limiting to the login endpoint
@@ -983,8 +990,8 @@ opt-in: an item without them runs exactly as before.
   - at most 5 attempts per minute per IP
 ```
 
-`engine:` and `model:` lines are hidden from the session; the `verify:` line
-stays visible so the session knows what will be checked. Write a `verify:`
+`engine:`, `model:` and `role:` lines are hidden from the session (the role's
+text is added instead); the `verify:` line stays visible so the session knows what will be checked. Write a `verify:`
 command that fails before the work and passes after it.
 
 ## Phase 6 — One run, watched closely

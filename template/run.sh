@@ -2247,7 +2247,7 @@ detail_value() {   # $1 key, $2 details text -> value of the first "key: value" 
     if (match(l, "^[ \t]*(-[ \t]+)?" k "[ \t]*:[ \t]*")) { v = substr($0, RLENGTH + 1); gsub(/[ \t\r]+$/, "", v); print v; exit }
   }'
 }
-strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model)[[:space:]]*:' || true; }
+strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model|role)[[:space:]]*:' || true; }
 ROUTED=0; ROUTE_ENGINE=""; ROUTE_MODEL=""
 engine_secrets() {   # make sure the credentials of an engine are loaded
   case "$1" in
@@ -2256,9 +2256,31 @@ engine_secrets() {   # make sure the credentials of an engine are loaded
     *)      [[ -n "$OPENROUTER_KEY" || -n "$NVIDIA_KEY" ]] || require_secret OPENROUTER_KEY openrouter ;;
   esac
 }
+# Optional role: a "role: NAME" detail line loads .agents/roles/NAME.md and
+# appends it to this item's prompt (a first line "model: ID" in the file also
+# routes the item to that model, unless the item has its own model: line).
+# No line, or an unknown role: nothing changes.
+ITEM_ROLE_TEXT=""; ROLE_MODEL=""
+role_load() {   # $1 details text
+  ITEM_ROLE_TEXT=""; ROLE_MODEL=""
+  local r f first
+  r="$(detail_value role "$1")"
+  [[ -n "$r" ]] || return 0
+  if [[ ! "$r" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then info "role: '$r' is not a plain role name — ignored"; return 0; fi
+  f=".agents/roles/$r.md"
+  if [[ ! -f "$f" ]]; then info "role: no $f — ignored"; return 0; fi
+  first="$(head -n 1 "$f" | tr -d '\r')"
+  if [[ "$first" =~ ^[Mm]odel:[[:space:]]*([^[:space:]]+)[[:space:]]*$ ]]; then
+    ROLE_MODEL="${BASH_REMATCH[1]}"; ITEM_ROLE_TEXT="$(tail -n +2 "$f")"
+  else
+    ITEM_ROLE_TEXT="$(cat "$f")"
+  fi
+  info "role: $r${ROLE_MODEL:+ (model $ROLE_MODEL)}"
+}
 route_apply() {
   local e m
   e="$(detail_value engine "$1")"; m="$(detail_value model "$1")"
+  [[ -n "$m" ]] || m="$ROLE_MODEL"
   [[ -n "$e$m" ]] || return 0
   case "$e" in
     ""|opencode|claude|codex) : ;;
@@ -3362,6 +3384,11 @@ EOF
     printf '%s\n' "$2" | sed 's/^/    /'
     echo
   fi
+  if [[ -n "${ITEM_ROLE_TEXT:-}" ]]; then
+    echo "Your role for this item (from .agents/roles/ — follow it):"
+    printf '%s\n' "$ITEM_ROLE_TEXT" | sed 's/^/    /'
+    echo
+  fi
   graph_section "${3:-}"
 cat <<EOF
 Do this:
@@ -3956,6 +3983,7 @@ for (( i = 1; i <= COUNT; i++ )); do
   if (( RESUME_ACTIVE )); then item="$RESUME_ITEM"; details="$resume_details"
   else item="$(plan_next)"; details="$(plan_details)"; fi
   route_restore
+  role_load "$details"
   route_apply "$details"
   ITEM_VERIFY="$(detail_value verify "$details")"
   details="$(strip_route_lines "$details")"

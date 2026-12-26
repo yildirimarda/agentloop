@@ -23,7 +23,7 @@
 #   --only GROUPS        install only a subset (comma-separated groups):
 #                          scripts    run.sh, setup-github.sh
 #                          workflows  automerge.yml, release.yml, ci.yml
-#                          config     opencode.json, Dockerfile.agent
+#                          config     opencode.json, Dockerfile.agent, .agents/roles/*.md
 #                          plan       PLAN.md, AGENTS.md
 #                          claude     CLAUDE.md, .mcp.json, .claude/settings.json
 #                          skills     .agents/skills/agentloop-*/SKILL.md
@@ -103,6 +103,8 @@ USER_FILES=(
   AGENTS.md
   opencode.json
   Dockerfile.agent
+  .agents/roles/tester.md
+  .agents/roles/analyst.md
   .github/workflows/release.yml
 )
 GITIGNORE_LINES=(
@@ -135,7 +137,7 @@ file_group() {
   case "$1" in
     run.sh|setup-github.sh|scripts/*)         echo scripts ;;
     .github/workflows/*|ci-proposals/*)       echo workflows ;;
-    opencode.json|Dockerfile.agent)           echo config ;;
+    opencode.json|Dockerfile.agent|.agents/roles/*) echo config ;;
     PLAN.md|AGENTS.md)                        echo plan ;;
     CLAUDE.md|.mcp.json|.claude/settings.json) echo claude ;;
     .agents/skills/*)                         echo skills ;;
@@ -231,7 +233,7 @@ if (( UNINSTALL )); then
   echo
   echo "Kept (they are yours now): PLAN.md, AGENTS.md, opencode.json,"
   echo "Dockerfile.agent, ci.yml, release.yml, your own skills in .agents/skills/,"
-  echo "and the merged CLAUDE.md / .mcp.json / .claude/settings.json — delete"
+  echo "your roles in .agents/roles/, and the merged CLAUDE.md / .mcp.json / .claude/settings.json — delete"
   echo "manually if unwanted."
   exit 0
 fi
