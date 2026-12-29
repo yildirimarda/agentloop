@@ -248,9 +248,11 @@ case "${1:-}" in
           case "$1" in
             --label) echo "$2" >> "$S/pr/$n/labels"; shift 2 ;;
             --body)  printf '%s\n' "$2" > "$S/pr/$n/body"; shift 2 ;;
+            --title) printf '%s\n' "$2" > "$S/pr/$n/title"; shift 2 ;;
             *) shift ;;
           esac
         done
+        if [[ -n "${FAKE_PR_TITLE:-}" && ! -f "$S/pr/$n/title" ]]; then printf '%s\n' "$FAKE_PR_TITLE" > "$S/pr/$n/title"; fi
         echo "https://github.com/test/repo/pull/$n" ;;
       view)
         shift 2
@@ -280,7 +282,8 @@ case "${1:-}" in
           *"json labels"*) cat "$S/pr/$n/labels" ;;
           *"json state"*) cat "$S/pr/$n/state" ;;
           *"json body"*) cat "$S/pr/$n/body" 2>/dev/null ;;
-          *"json title"*) echo "Title of PR $n" ;;
+          *"json title"*) cat "$S/pr/$n/title" 2>/dev/null || echo "Title of PR $n" ;;
+          *"json commits"*) git --git-dir="$FAKE_REMOTE" log --reverse --format=%s "refs/heads/${FAKE_BASE:-main}..refs/heads/$b" ;;
         esac ;;
       edit)
         n="$3"; shift 3
@@ -288,6 +291,7 @@ case "${1:-}" in
           case "$1" in
             --add-label) labelled "$n" "$2" || echo "$2" >> "$S/pr/$n/labels"; shift 2 ;;
             --body) printf '%s\n' "$2" > "$S/pr/$n/body"; shift 2 ;;
+            --title) printf '%s\n' "$2" > "$S/pr/$n/title"; shift 2 ;;
             --remove-label) grep -vx "$2" "$S/pr/$n/labels" > "$S/tmp" || true; mv "$S/tmp" "$S/pr/$n/labels"; shift 2 ;;
             *) shift ;;
           esac
@@ -535,7 +539,7 @@ if [[ "${FAKE_FORGET_COMMIT:-0}" == 1 ]]; then   # the work is done and staged, 
   printf '{"type":"text","part":{"text":"Done. Let me know if you would like me to commit."}}\n'
   finish 800; exit 0
 fi
-git commit -qm "feat: work on $slug"
+git commit -qm "${FAKE_COMMIT_MSG:-feat: work on $slug}"
 tool "graphify query where does $slug go"
 [[ "${FAKE_STOP_DURING:-0}" == 1 ]] && : > logs/.stop-request   # someone runs ./run.sh --stop
 if [[ "${FAKE_NO_PR:-0}" == 1 ]]; then finish 900; exit 0; fi
@@ -600,7 +604,7 @@ PLAN
     git add -A && git commit -qm "chore: install agentloop" && git push -q -u origin "$base" 2>/dev/null
     git remote set-head origin "$base" >/dev/null 2>&1 || true
   )
-  unset FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
+  unset FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
         FAKE_STOP_DURING FAKE_REVIEW_REPLY FAKE_REVIEW_BLOCK FAKE_TOKENS_JSON FAKE_FORGET_COMMIT FAKE_IGNORE_NUDGE \
         FAKE_ERR_N FAKE_ERR_DIRTY FAKE_ERR_CODE FAKE_MAIN_MOVES FAKE_EARLY_PR FAKE_NO_RESOLVE
 }
@@ -2246,5 +2250,26 @@ printf '%s\n' "VERIFY_CMD=test -f verify-ok.txt" >> "$PROJ/.agentloop.local"
 run_sh -n 1
 [[ "$RC" == 0 ]] || fail "push after fix (model pushed): exited $RC"
 reject_out "pushed the fix session's commit" "the loop must not push what the model already pushed"
+
+# ── 63. PR title and body: Conventional Commit title, empty body filled ──────
+new_project pr-title-branch
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "pr title: exited $RC"
+expect_out "PR #1 title set to: feat: work on agent-add-the-first-feature"
+[[ "$(cat "$FAKE_STATE/gh/pr/1/title")" == feat:\ work\ on\ agent-add-the-first-feature* ]] || fail "pr title: not the newest feat commit subject"
+expect_out "PR #1 had no description"
+grep -q '^Plan item: Add the first feature' "$FAKE_STATE/gh/pr/1/body" || fail "pr body: the plan item is missing"
+grep -q '^- feat: work on ' "$FAKE_STATE/gh/pr/1/body" || fail "pr body: the commit subjects are missing"
+new_project pr-title-ok
+export FAKE_PR_TITLE="fix(parser): keep the title"
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "pr title (matching): exited $RC"
+reject_out "title set to" "a matching title must not be touched"
+[[ "$(cat "$FAKE_STATE/gh/pr/1/title")" == "fix(parser): keep the title" ]] || fail "pr title: a matching title was changed"
+new_project pr-title-nomatch
+export FAKE_COMMIT_MSG="did some work"
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "pr title (no matching commit): exited $RC"
+expect_out "PR #1 title set to: chore: Add the first feature"
 
 echo "loop-test OK"

@@ -2407,6 +2407,49 @@ ensure_automerge_label() {
       info "could not label PR #$pr 'automated' — automerge will ignore it"
     fi
   fi
+  pr_title_and_body "$pr" || true
+  return 0
+}
+
+# A squash merge makes the PR title the commit on the default branch, and
+# release-please reads Conventional Commits from those. `gh pr create --fill`
+# on a branch with two commits (the loop's tick commit and the agent's) titles
+# the PR with the branch name — seen in the first real run, where no merged PR
+# would have counted as a feat or fix. So, when the loop labels a PR: keep a
+# title that already matches; else use the newest matching commit subject; else
+# "chore: <item text>". An empty body gets the item and the commit subjects.
+PR_TITLE_RE='^(feat|fix|chore|docs|test|refactor|perf|ci|build)(\(.+\))?!?: .+'
+pr_title_and_body() {
+  local pr="$1" title body heads new line short list
+  title="$(gh_c pr view "$pr" --json title -q .title 2>/dev/null || true)"
+  [[ -n "$title" ]] || return 0
+  heads="$(gh_c pr view "$pr" --json commits -q '.commits[].messageHeadline' 2>/dev/null || true)"
+  if ! [[ "$title" =~ $PR_TITLE_RE ]]; then
+    new=""
+    while IFS= read -r line; do
+      [[ -n "$line" && "$line" != "chore: tick plan item"* ]] || continue
+      if [[ "$line" =~ $PR_TITLE_RE ]]; then new="$line"; fi   # the last match is the newest commit
+    done <<< "$heads"
+    if [[ -z "$new" ]]; then
+      short="$(printf '%s' "${ITEM_TEXT:-}" | tr '\t\n' '  ' | cut -c1-60)"
+      new="chore: ${short:-agent work}"
+    fi
+    if gh_c pr edit "$pr" --title "$new" >/dev/null 2>&1; then
+      info "PR #$pr title set to: $new"
+    else
+      info "could not retitle PR #$pr (title: $title)"
+    fi
+  fi
+  body="$(gh_c pr view "$pr" --json body -q .body 2>/dev/null || true)"
+  if [[ -z "${body//[[:space:]]/}" ]]; then
+    list="$(printf '%s\n' "$heads" | sed '/^$/d; s/^/- /')"
+    if gh_c pr edit "$pr" --body "Plan item: ${ITEM_TEXT:-agent work}
+
+Commits:
+$list" >/dev/null 2>&1; then
+      info "PR #$pr had no description — added the item and its commits"
+    fi
+  fi
   return 0
 }
 
