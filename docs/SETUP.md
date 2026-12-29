@@ -1493,6 +1493,15 @@ fixes code.
 **Growth is measured.** Added items are computed from the done/remaining deltas,
 printed, and capped.
 
+**The PR title is checked.** A squash merge makes the PR title the commit on the
+default branch, and release-please reads Conventional Commits from those. When
+the loop labels a PR `automated` it keeps a title that already matches
+`type(scope)!: text` (types: feat, fix, chore, docs, test, refactor, perf, ci,
+build); otherwise it uses the newest matching commit subject on the branch
+(never the loop's own tick commit), and failing that `chore: <item text>`. A PR
+with an empty description gets the plan item and the commit subjects. PRs the
+loop did not open, and plan or blocked PRs, are left alone.
+
 ---
 
 ## Graphify: why token usage stays low

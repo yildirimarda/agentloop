@@ -189,7 +189,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - in the run, the fix session fixed the code and committed but never pushed, so the PR stayed red in CI while the local gate was green; the prompt only asks the model to push
   - after each fix session: if the branch is ahead of its remote and a PR exists, run `git push` from bash (through the git guard); report it with an info line; no PR yet = unchanged (the loop opens it later)
   - test in tests/loop-test.sh: a fake engine that commits without pushing during a fix session, then assert the remote branch has the commit; also the no-PR case
-- [ ] Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body
+- [x] Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body
   - in the run, `gh pr create --fill` on a two-commit branch (the loop's tick commit plus the agent's commit) titled every PR with the branch name, and squash merge made that the commit on main, so release-please saw no feat or fix
   - when the loop labels a PR `automated`, check the title against `^(feat|fix|chore|docs|test|refactor|perf|ci|build)(\(.+\))?!?: .+`; if it fails, set the title to the subject of the newest non-tick commit that matches, and if none matches use `chore: <item text, shortened>`; if the body is empty, fill it with the commit subjects and the plan item
   - never touch a title that already matches; test in tests/loop-test.sh for matching, branch-name and no-match titles and for an empty body; mention it in docs/SETUP.md and the PR skill source under template
