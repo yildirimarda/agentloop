@@ -185,7 +185,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked and the findings below
   - numbers from logs/history.tsv: 9 items, 3 to 6 minutes each, 0.3 to 0.7 million session tokens each, cost reported as 0 by NVIDIA NIM, 0 CI fix sessions, branch protection unavailable on a private Free repo and the automerge fallback merged every PR
   - findings to list (each links to its plan item): PR titles were branch names, a fix session committed but did not push, `--set` starts a run, `install.sh --model` prefixed a non-OpenRouter id, doctor could not check a NIM model, a blocked PR stopped the whole loop
-- [ ] Push after every fix session: when a verify, item-verify or host-verify fix session committed and a pull request is already open for the branch, the loop pushes the branch itself
+- [x] Push after every fix session: when a verify, item-verify or host-verify fix session committed and a pull request is already open for the branch, the loop pushes the branch itself
   - in the run, the fix session fixed the code and committed but never pushed, so the PR stayed red in CI while the local gate was green; the prompt only asks the model to push
   - after each fix session: if the branch is ahead of its remote and a PR exists, run `git push` from bash (through the git guard); report it with an info line; no PR yet = unchanged (the loop opens it later)
   - test in tests/loop-test.sh: a fake engine that commits without pushing during a fix session, then assert the remote branch has the commit; also the no-PR case

@@ -440,21 +440,21 @@ fi
 if grep -q "host verification command failed" <<<"$prompt"; then
   echo "host-verified" >> host-ok.txt
   git add host-ok.txt && git commit -qm "fix: make host verification green"
-  git push -q origin HEAD 2>/dev/null || true
+  [[ "${FAKE_FIX_NO_PUSH:-0}" == 1 ]] || git push -q origin HEAD 2>/dev/null || true
   tool "git commit"; finish 650
   exit 0
 fi
 if grep -q "carries its own check" <<<"$prompt"; then
   echo "item-ok" >> item-ok.txt
   git add item-ok.txt && git commit -qm "fix: make the item check green"
-  git push -q origin HEAD 2>/dev/null || true
+  [[ "${FAKE_FIX_NO_PUSH:-0}" == 1 ]] || git push -q origin HEAD 2>/dev/null || true
   tool "git commit"; finish 650
   exit 0
 fi
 if grep -q "local verification command failed" <<<"$prompt"; then
   echo "verified" >> verify-ok.txt
   git add verify-ok.txt && git commit -qm "fix: make verification green"
-  git push -q origin HEAD 2>/dev/null || true
+  [[ "${FAKE_FIX_NO_PUSH:-0}" == 1 ]] || git push -q origin HEAD 2>/dev/null || true
   tool "git commit"; finish 650
   exit 0
 fi
@@ -600,7 +600,7 @@ PLAN
     git add -A && git commit -qm "chore: install agentloop" && git push -q -u origin "$base" 2>/dev/null
     git remote set-head origin "$base" >/dev/null 2>&1 || true
   )
-  unset FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
+  unset FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
         FAKE_STOP_DURING FAKE_REVIEW_REPLY FAKE_REVIEW_BLOCK FAKE_TOKENS_JSON FAKE_FORGET_COMMIT FAKE_IGNORE_NUDGE \
         FAKE_ERR_N FAKE_ERR_DIRTY FAKE_ERR_CODE FAKE_MAIN_MOVES FAKE_EARLY_PR FAKE_NO_RESOLVE
 }
@@ -2213,5 +2213,38 @@ grep -q 'Add &lt;b&gt;the&lt;/b&gt; thing &amp; more' "$PROJ/logs/report.html" |
 [[ ! -s "$FAKE_STATE/docker_calls" ]] || fail "report: touched docker ($(head -1 "$FAKE_STATE/docker_calls"))"
 [[ ! -s "$FAKE_STATE/gh_calls" ]] || fail "report: made a GitHub call"
 [[ ! -s "$FAKE_STATE/engine_calls" ]] || fail "report: started an engine session"
+
+# ── 62. The loop pushes after a fix session that committed but did not push ──
+new_project push-after-fix
+printf '%s\n' "VERIFY_CMD=test -f verify-ok.txt" >> "$PROJ/.agentloop.local"
+export FAKE_FIX_NO_PUSH=1
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "push after fix: exited $RC"
+expect_out "verify failed (exit 1)"
+expect_out "pushed the fix session's commit to the open pull request"
+grep -qx "fix: make verification green" <<< "$(git --git-dir="$FAKE_REMOTE" log --all --format=%s)" \
+  || fail "push after fix: the fix commit never reached the remote branch"
+new_project push-after-fix-item
+printf '%s\n' "VERIFY_CMD=true" >> "$PROJ/.agentloop.local"
+export FAKE_FIX_NO_PUSH=1
+_iv="$PROJ/PLAN.md"
+python3 - "$_iv" <<'PYEOF2'
+import sys
+p=sys.argv[1]; s=open(p).read()
+i=s.index('- [ ]'); j=s.index('\n', i)
+s=s[:j]+'\n  - verify: test -f item-ok.txt'+s[j:]
+open(p,'w').write(s)
+PYEOF2
+( cd "$PROJ" && git add -A && git commit -qm "chore: item verify line" && git push -q origin HEAD 2>/dev/null || true )
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "push after item fix: exited $RC"
+expect_out "pushed the fix session's commit to the open pull request"
+grep -qx "fix: make the item check green" <<< "$(git --git-dir="$FAKE_REMOTE" log --all --format=%s)" \
+  || fail "push after item fix: the fix commit never reached the remote branch"
+new_project push-after-fix-default
+printf '%s\n' "VERIFY_CMD=test -f verify-ok.txt" >> "$PROJ/.agentloop.local"
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "push after fix (model pushed): exited $RC"
+reject_out "pushed the fix session's commit" "the loop must not push what the model already pushed"
 
 echo "loop-test OK"
