@@ -178,6 +178,79 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - add a short "Mobile and desktop apps" quick start: two repos, which profile each uses, the one-time human steps (accounts, Tart, disk space) and what then runs unattended
   - keep the README an overview that links to docs/SETUP.md and docs/ENGINES.md for detail; check every command shown against `./run.sh --help`
 
+## Milestone 12: Fixes from the first real run
+
+<!-- Source: the E2 dogfood run (a small Python CLI, "taskbox", built end to end by OpenCode + NVIDIA NIM nemotron-3.5-super in a private repo): 9 PRs merged, 3-6 minutes per item, no CI fix sessions needed. Each item below is a defect or gap that run exposed. -->
+
+- [ ] Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked and the findings below
+  - numbers from logs/history.tsv: 9 items, 3 to 6 minutes each, 0.3 to 0.7 million session tokens each, cost reported as 0 by NVIDIA NIM, 0 CI fix sessions, branch protection unavailable on a private Free repo and the automerge fallback merged every PR
+  - findings to list (each links to its plan item): PR titles were branch names, a fix session committed but did not push, `--set` starts a run, `install.sh --model` prefixed a non-OpenRouter id, doctor could not check a NIM model, a blocked PR stopped the whole loop
+- [ ] Push after every fix session: when a verify, item-verify or host-verify fix session committed and a pull request is already open for the branch, the loop pushes the branch itself
+  - in the run, the fix session fixed the code and committed but never pushed, so the PR stayed red in CI while the local gate was green; the prompt only asks the model to push
+  - after each fix session: if the branch is ahead of its remote and a PR exists, run `git push` from bash (through the git guard); report it with an info line; no PR yet = unchanged (the loop opens it later)
+  - test in tests/loop-test.sh: a fake engine that commits without pushing during a fix session, then assert the remote branch has the commit; also the no-PR case
+- [ ] Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body
+  - in the run, `gh pr create --fill` on a two-commit branch (the loop's tick commit plus the agent's commit) titled every PR with the branch name, and squash merge made that the commit on main, so release-please saw no feat or fix
+  - when the loop labels a PR `automated`, check the title against `^(feat|fix|chore|docs|test|refactor|perf|ci|build)(\(.+\))?!?: .+`; if it fails, set the title to the subject of the newest non-tick commit that matches, and if none matches use `chore: <item text, shortened>`; if the body is empty, fill it with the commit subjects and the plan item
+  - never touch a title that already matches; test in tests/loop-test.sh for matching, branch-name and no-match titles and for an empty body; mention it in docs/SETUP.md and the PR skill source under template
+- [ ] Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits without running anything; make `--set` say "this run only" in --help
+  - the run showed that `--set` is easy to mistake for a saving command: it applies the value and then starts the loop; --save validates the key against the known keys, replaces an existing line, creates the file if needed, and never touches the plan or git
+  - test in tests/loop-test.sh: new key, replaced key, unknown key (error), value with spaces and `=`, and that no docker, gh or engine call happens
+- [ ] Let `install.sh --model` and `--small-model` accept a full provider-qualified id without adding `openrouter/`
+  - today `--model nvidia-nim/nvidia/x` produced `openrouter/nvidia-nim/nvidia/x`; leave an id alone when its first segment is a provider declared in opencode.json (`provider` keys) or is `openrouter`; keep adding the prefix only for plain `vendor/model`; stay bash 3.2 compatible
+  - test in tests/install-test.sh for plain, `openrouter/...` and a declared custom provider; update the header comment of install.sh
+- [ ] Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia-nim/`, call `GET https://integrate.api.nvidia.com/v1/models` with the NVIDIA key and report whether the model id is listed
+  - today doctor prints "not an OpenRouter model, not checked"; offline or without a key it prints an info line and does not fail; the request sends only the key, nothing about the project
+  - test with a stubbed curl in tests/loop-test.sh: listed, missing and unreachable
+- [ ] Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a `blocked` PR, record it and carry on with the next item instead of stopping the run
+  - in the run, one blocked PR (a tester finding) stopped the loop with seven items waiting; later items may depend on the blocked one, so it stays opt-in and the final box lists every blocked PR and the items that were skipped over
+  - an item whose detail lines contain `depends: <text of an earlier item>` is skipped while that item is unmerged; test in tests/loop-test.sh: continue, stop (default) and a `depends:` skip
+
+## Milestone 13: Safety and unattended operation
+
+- [ ] Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `KEEP_AWAKE=0` (`--no-keep-awake`)
+  - a sleeping laptop pauses colima and the loop; no effect on Linux; started only when `caffeinate` exists; the process ends with the loop (also on --stop and Ctrl+C); document launchd and systemd examples for a long-running host in docs/SETUP.md
+  - test with a stub `caffeinate` on PATH in tests/loop-test.sh: started once for a run, not started for --doctor or --report
+- [ ] Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `approve: human` detail line; a PR that touches a matching path, or whose item has the line, is not labelled `automated`
+  - the loop opens the PR as usual, posts one comment naming the matching files, treats it as waiting for a human (same as `blocked` for stopping and --report purposes, but with its own wording) and does not merge it
+  - the globs match changed file paths from `git diff --name-only BASE...HEAD`; examples in docs/SETUP.md: migrations, auth, infrastructure, lockfiles
+  - test in tests/loop-test.sh: matching path, non-matching path, `approve: human`, empty setting (unchanged)
+- [ ] Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted lines than the limit is not labelled `automated`, gets a comment asking for a split, and counts as waiting for a human
+  - lines from `git diff --numstat BASE...HEAD`, excluding lockfiles and files marked generated in .gitattributes; test in tests/loop-test.sh at and over the limit
+- [ ] Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running token total passes the cap and treats the item like a timeout
+  - the run used 0.3 to 0.7 million tokens per small item; the stream parsers already sum tokens per session, so the watchdog can compare against the cap on every step event; engine parity: opencode, claude and codex each have their token field in docs/ENGINES.md
+  - test in tests/loop-test.sh with the scripted engine emitting token counts for each engine; the kept-branch hint and the --report line say the cap was hit
+
+## Milestone 14: Reliability
+
+- [ ] Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it instead of the item's model once the first attempt failed
+  - the first attempt stays on the cheap or free model; escalation applies from the second session of an item; a model with its own routing line keeps it; works for all three engines through the existing `route_apply`
+  - test in tests/loop-test.sh: first session on the base model, fix session on the escalation model, routing undone for the next item; --report shows the model per attempt
+- [ ] Detect a session that loops: end it early when the same tool call (same command or same file edit) repeats `LOOP_REPEAT` times in a row (default 8, 0 = off) and treat it like a stalled session
+  - works from the stream events the live view already parses for all three engines; the message says which call repeated; the fallback model, when configured, takes over
+  - test in tests/loop-test.sh with a scripted engine that repeats one call, and with one that repeats below the limit (unchanged)
+- [ ] Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open plan item for being self-contained, testable and small enough for one session, and prints findings
+  - one prompt for the whole plan, JSON-free plain output, at most one line per weak item with the reason and a suggested rewrite; never edits PLAN.md; skipped with a clear message when no model key is available
+  - test in tests/loop-test.sh with the scripted engine; list it in --help, README.md and docs/SETUP.md next to --report
+
+## Milestone 15: Evidence and product direction
+
+- [ ] Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a fixture and `scripts/bench.sh`, which installs agentloop into a scratch directory, runs the plan against a chosen engine and model and prints a table
+  - table: items merged or blocked, minutes and tokens per item, fix sessions; appends one line per run to docs/SETUP.md Recorded results by hand (the script prints the line, a human pastes it); never runs in CI, needs a key
+  - purpose: measure whether a prompt or loop change helps; the fixture project has a verify: line on two items and uses one role
+  - test the script's argument handling and table output with a stub engine in tests/loop-test.sh
+- [ ] Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a product spec that appear in no plan item and in no test file
+  - read-only, deterministic (grep of the ids in PLAN.md and the tests directory); exit code 0 always, the listing is the result; with two repos, `--coverage SPEC.md --against ../other-repo/PLAN.md` also lists ids planned on one side only
+  - test in tests/loop-test.sh with a fixture spec; document next to the spec template in docs/SETUP.md
+- [ ] Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop on a GitHub-hosted runner, started by hand or on a schedule, for hosts that cannot run it (Windows) or laptops that sleep
+  - a proposal file only: the agent and the installer never write `.github/workflows/`, a human moves it with `git mv`; secrets come from repository secrets through the documented env-var fallbacks; the run is limited by `--max-cost` and `-n`; the guide covers the cost of runner minutes, the maintainers-only gate and why the keychain is not used
+  - install-test asserts the file is installed as a user file and parses as YAML; the guide goes in docs/SETUP.md
+- [ ] Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time, using the existing `--issue N` flow and the maintainers-only trust gate
+  - polls like `--watch`; skips issues that already have an open PR from the loop; comments on the issue with the PR link; never touches an issue from a non-maintainer
+  - test in tests/loop-test.sh with the gh stub: labelled issue, already handled issue, non-maintainer issue
+- [ ] Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to the first merged pull request, with the three things the first real run needed (a bash-only install, a build once, one keychain entry)
+  - every command checked against `./run.sh --help` and `./install.sh --help`; the long phases stay as the reference below it; README.md links to it first
+
 ## Discovered
 
 <!-- Work the agent found while building. Promote with ./run.sh --replan. -->
