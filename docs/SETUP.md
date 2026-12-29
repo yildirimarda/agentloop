@@ -1999,6 +1999,29 @@ What the Xcode run taught (also in the skills):
 - The VM has network access, so `brew install xcodegen` works; the image already has tuist, swiftlint and xcbeautify but not XcodeGen.
 - Docker disk: after the Android and Swift images the Docker VM was 70% full; `--doctor` warns from 85%.
 
+### First real run: a small CLI built end to end
+
+The first run with a real model on a real repository (2026-12-29): a Python command-line task manager ("taskbox", standard library only) in a new **private repository on GitHub Free**, built from an eleven-item plan by **OpenCode with NVIDIA NIM `nemotron-3.5-super-vl-120b-a12b`** (`SMALL_MODEL` `nemotron-3.5-lightning-30b-a3b`), local gate `VERIFY_CMD=uv run ruff check . && uv run pytest -q`, Docker 29.10 on colima. Two items used the optional lines: `verify:` on two items and `role:` (tester, docs, analyst) on three.
+
+| Measure | Result |
+|---|---|
+| Items merged | 14 of 14: the 11 plan items plus 3 items the analyst role appended to the plan, which the loop then did as well (one run stopped on a `blocked` PR and was continued with `--resume`) |
+| Time per item | 2.2 to 6.4 minutes, mean 3.9 (session start to merged PR) |
+| Tokens per item | 0.26 to 0.72 million session tokens, 5.7 million over the merged attempts; NIM reports no cost, so every cost column reads $0 |
+| CI fix sessions | 0 (the one red PR was caused by the loop, see the second finding) |
+| Merge gate | branch protection is unavailable on a private Free repository (`--github-setup` says so); the automerge fallback, watching CI, merged every PR |
+| Roles | the tester role found a real defect (a read-only data file was silently overwritten because `os.replace` ignores the file mode) and opened a `blocked` PR as designed; the analyst role appended findings as plan items and changed no code |
+
+What the run taught, each with the plan item that fixes it (Milestone 12):
+- **PR titles were branch names.** `gh pr create --fill` on a branch with two commits (the loop's tick commit and the agent's commit) uses the branch name, and squash merge made that the commit on `main`, so release-please would see no `feat` or `fix`. Fix: a Conventional Commit title check when the loop labels the PR.
+- **A fix session committed but did not push.** After the verify gate failed, the one fix session repaired the code and committed, but the PR was already open and the model did not push, so CI stayed red while the local gate was green. Fix: the loop pushes after every fix session.
+- **`--set` is for one run.** `./run.sh --set KEY=VALUE` applies the value and then starts the loop; nothing is saved. Fix: `--save`.
+- **`install.sh --model nvidia-nim/...` produced `openrouter/nvidia-nim/...`.** The installer assumed every id is an OpenRouter id. Fix: leave provider-qualified ids alone.
+- **`--doctor` could not check a NIM model** (it printed "not an OpenRouter model, not checked"). Fix: ask NIM's model list.
+- **One `blocked` PR stopped the loop** with seven items waiting. Fix: `--continue-on-blocked`.
+
+Practical notes from the same run: a plan file that opens with an HTML comment must keep its closing `-->`, otherwise GitHub renders nothing of it (the loop reads the file line by line and is unaffected); give the agent image time on the first `--build` (it is shared by all projects on the machine); run the loop as a tracked background job when something else is waiting for its end.
+
 ### One command: `--selftest`
 
 `./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. `--selftest android --emulator` also records GO or NO-GO for the Android emulator (it never fails the selftest). It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
