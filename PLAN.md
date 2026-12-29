@@ -182,7 +182,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 <!-- Source: the E2 dogfood run (a small Python CLI, "taskbox", built end to end by OpenCode + NVIDIA NIM nemotron-3.5-super in a private repo): 9 PRs merged, 3-6 minutes per item, no CI fix sessions needed. Each item below is a defect or gap that run exposed. -->
 
-- [ ] Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked and the findings below
+- [x] Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked and the findings below
   - numbers from logs/history.tsv: 9 items, 3 to 6 minutes each, 0.3 to 0.7 million session tokens each, cost reported as 0 by NVIDIA NIM, 0 CI fix sessions, branch protection unavailable on a private Free repo and the automerge fallback merged every PR
   - findings to list (each links to its plan item): PR titles were branch names, a fix session committed but did not push, `--set` starts a run, `install.sh --model` prefixed a non-OpenRouter id, doctor could not check a NIM model, a blocked PR stopped the whole loop
 - [ ] Push after every fix session: when a verify, item-verify or host-verify fix session committed and a pull request is already open for the branch, the loop pushes the branch itself
