@@ -3058,6 +3058,27 @@ EOF
 }
 
 # The local gate: cheaper than a CI round trip. One fix session, then CI decides.
+# After a fix session: a pull request that is already open must carry the fix.
+# The fix prompts ask the model to push, and one that commits and stops leaves
+# CI judging the old commit (seen in the first real run: local gate green, PR
+# red). So the loop pushes from bash, through the git guard, when the branch is
+# ahead of its remote copy and a PR exists. No PR yet: the loop opens it later.
+push_after_fix() {
+  local br head remote
+  br="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  [[ -n "$br" && "$br" != HEAD && "$br" != "$BASE_BRANCH" ]] || return 0
+  remote="$(remote_head "$br")"
+  [[ -n "$remote" ]] || return 0          # never pushed, so there is no PR to carry the fix
+  head="$(git rev-parse HEAD 2>/dev/null || true)"
+  [[ -n "$head" && "$remote" != "$head" ]] || return 0
+  [[ -n "$(current_pr || true)" ]] || return 0
+  if in_container git push --quiet origin HEAD >/dev/null 2>&1; then
+    info "pushed the fix session's commit to the open pull request"
+  else
+    info "could not push the fix session's commit on $br — push it by hand"
+  fi
+}
+
 verify_gate() {
   VERIFY_FAILED=0
   [[ -n "$VERIFY_CMD" ]] || return 0
@@ -3078,6 +3099,7 @@ verify_gate() {
     echo "verify failed (exit $rc) — one local fix session"
     rule
     run_agent "$(prompt_verify_fix "$1" "$VERIFY_CMD" "${out:-<no output>}")"
+    push_after_fix
   done
 }
 
@@ -3131,6 +3153,7 @@ item_verify_gate() {
     echo "item verify failed (exit $rc) — one local fix session"
     rule
     run_agent "$(prompt_item_verify_fix "$1" "$ITEM_VERIFY" "${out:-<no output>}")"
+    push_after_fix
   done
 }
 
@@ -3182,6 +3205,7 @@ host_verify_gate() {
     echo "host verify failed (exit $rc) — one local fix session"
     rule
     run_agent "$(prompt_host_verify_fix "$HOST_VERIFY_CMD" "${out:-<no output>}")"
+    push_after_fix
   done
 }
 

@@ -1925,7 +1925,7 @@ Mobile apps usually live in private repositories, and GitHub Free gives a privat
 ### Where the gate is instead
 
 1. **Local gates in `run.sh`, before a PR is ready (they do not depend on GitHub):**
-   - `VERIFY_CMD` runs in Docker after every session: red gives the agent one fix session. The profiles set it (`scripts/gradle-quiet.sh build`, `scripts/swift-quiet.sh test`).
+   - `VERIFY_CMD` runs in Docker after every session: red gives the agent one fix session. If a pull request is already open and the fix session committed without pushing, the loop pushes the commit itself (all three gates: `VERIFY_CMD`, `verify:` and `HOST_VERIFY_CMD`). The profiles set it (`scripts/gradle-quiet.sh build`, `scripts/swift-quiet.sh test`).
    - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops.
    - The git guard blocks pushes to `main`, force pushes and secret leaks from the agent. It works on Free private repos, where GitHub refuses protection.
 2. **CI, Linux only:** one job named `ci` on `ubuntu-latest`. There are no macOS runners: they cost ten times the minutes of Linux on private repos, so Xcode work is verified locally (above), never in CI. The Android proposal (`ci-proposals/ci.yml`) is Linux-only by design. Check GitHub's current free minutes before you add heavy jobs.
