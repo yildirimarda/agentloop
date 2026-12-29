@@ -175,7 +175,7 @@ lines; the full log stays in `logs/`). The agent never runs Xcode or Tart: UI
 code stays thin over a testable logic module, and is built on the host after
 the session.
 
-**Settings** (`.agentloop.local`, `--set KEY=VALUE`, or a profile's defaults;
+**Settings** (`.agentloop.local` — written for you by `--save KEY=VALUE` —, `--set KEY=VALUE` for one run, or a profile's defaults;
 yours always win):
 
 | Setting | Meaning |

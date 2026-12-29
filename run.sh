@@ -105,6 +105,7 @@ SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN S
   AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
+SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
 # built-in defaults, so a profile can tell "left alone" from "set explicitly"
 EXPLICIT_KEYS=" "
 for _k in $SETTING_KEYS; do printf -v "_dflt_$_k" '%s' "${!_k-}"; done
@@ -303,7 +304,10 @@ Switches (each has an on and an off form, so a CLI flag can undo
       --graph-budget N  --base-branch NAME
 
 Any setting: --set KEY=VALUE (repeatable), e.g. --set VERIFY_CMD="make test"
---set WATCH_MIN=10. Known keys: see the list in docs/SETUP.md.
+--set WATCH_MIN=10. Known keys: see the list in docs/SETUP.md. --set applies to
+THIS RUN ONLY and then the run goes on. To keep a setting, use
+--save KEY=VALUE (repeatable): it writes .agentloop.local and exits without
+running anything.
 
 Per-machine defaults (no git involved): put KEY=VALUE lines in
 .agentloop.local (gitignored) — e.g. MODEL=openrouter/vendor/model,
@@ -369,6 +373,9 @@ while (( $# )); do
     --set)          _kv="${2:?--set needs KEY=VALUE}"
                     [[ "$_kv" == *=* ]] || { echo "error: --set needs KEY=VALUE (got '$_kv')" >&2; exit 1; }
                     apply_setting "${_kv%%=*}" "${_kv#*=}"; shift 2 ;;
+    --save)         _kv="${2:?--save needs KEY=VALUE}"
+                    [[ "$_kv" == *=* ]] || { echo "error: --save needs KEY=VALUE (got '$_kv')" >&2; exit 1; }
+                    SAVE_KVS="$SAVE_KVS$_kv"$'\n'; shift 2 ;;
     --discover)     DISCOVER=1; shift ;;
     --no-discover)  DISCOVER=0; shift ;;
     --learn)        LEARN=1; shift ;;
@@ -422,6 +429,27 @@ while (( $# )); do
     *)              ARG_TEXT="$1"; shift ;;
   esac
 done
+
+# --save: keep settings in .agentloop.local, then stop. No docker, gh, git or
+# engine call: it only edits that one per-machine file.
+if [[ -n "$SAVE_KVS" ]]; then
+  _sf="$REPO_DIR/.agentloop.local"
+  while IFS= read -r _kv; do
+    [[ -n "$_kv" ]] || continue
+    _k="${_kv%%=*}"; _v="${_kv#*=}"
+    case "$SETTING_KEYS" in
+      *" $_k "*) ;;
+      *) echo "error: unknown setting '$_k' (known:${SETTING_KEYS% })" >&2; exit 1 ;;
+    esac
+    _v="${_v%$'\r'}"; _v="${_v%"${_v##*[![:space:]]}"}"; _v="${_v#"${_v%%[![:space:]]*}"}"
+    if [[ -f "$_sf" ]]; then
+      awk -F= -v k="$_k" '$1 != k' "$_sf" > "$_sf.tmp" && mv "$_sf.tmp" "$_sf"
+    fi
+    printf '%s=%s\n' "$_k" "$_v" >> "$_sf"
+    echo "saved $_k=$_v to .agentloop.local"
+  done <<< "$SAVE_KVS"
+  exit 0
+fi
 
 [[ "$COUNT" == "all" ]] && COUNT=9999
 if (( RESUME )) && [[ "$MODE" != "plan" ]]; then

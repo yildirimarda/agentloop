@@ -193,7 +193,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - in the run, `gh pr create --fill` on a two-commit branch (the loop's tick commit plus the agent's commit) titled every PR with the branch name, and squash merge made that the commit on main, so release-please saw no feat or fix
   - when the loop labels a PR `automated`, check the title against `^(feat|fix|chore|docs|test|refactor|perf|ci|build)(\(.+\))?!?: .+`; if it fails, set the title to the subject of the newest non-tick commit that matches, and if none matches use `chore: <item text, shortened>`; if the body is empty, fill it with the commit subjects and the plan item
   - never touch a title that already matches; test in tests/loop-test.sh for matching, branch-name and no-match titles and for an empty body; mention it in docs/SETUP.md and the PR skill source under template
-- [ ] Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits without running anything; make `--set` say "this run only" in --help
+- [x] Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits without running anything; make `--set` say "this run only" in --help
   - the run showed that `--set` is easy to mistake for a saving command: it applies the value and then starts the loop; --save validates the key against the known keys, replaces an existing line, creates the file if needed, and never touches the plan or git
   - test in tests/loop-test.sh: new key, replaced key, unknown key (error), value with spaces and `=`, and that no docker, gh or engine call happens
 - [ ] Let `install.sh --model` and `--small-model` accept a full provider-qualified id without adding `openrouter/`

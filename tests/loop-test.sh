@@ -2272,4 +2272,32 @@ run_sh -n 1
 [[ "$RC" == 0 ]] || fail "pr title (no matching commit): exited $RC"
 expect_out "PR #1 title set to: chore: Add the first feature"
 
+# ── 64. --save: write settings to .agentloop.local and exit, run nothing ─────
+new_project save-setting
+rm -f "$PROJ/.agentloop.local"
+run_sh --save MODEL=vendor/model-a
+[[ "$RC" == 0 ]] || fail "save: exited $RC"
+expect_out "saved MODEL=vendor/model-a to .agentloop.local"
+[[ "$(cat "$PROJ/.agentloop.local")" == "MODEL=vendor/model-a" ]] || fail "save: new key not written as KEY=VALUE"
+run_sh --save VERIFY_CMD="make test && echo a=b" --save RPM=20
+[[ "$RC" == 0 ]] || fail "save (two keys, spaces and =): exited $RC"
+grep -qxF 'VERIFY_CMD=make test && echo a=b' "$PROJ/.agentloop.local" || fail "save: value with spaces and = was changed"
+grep -qxF 'RPM=20' "$PROJ/.agentloop.local" || fail "save: second key missing"
+run_sh --save MODEL=vendor/model-b
+[[ "$(grep -c '^MODEL=' "$PROJ/.agentloop.local")" == 1 ]] || fail "save: replacing a key left two lines"
+grep -qxF 'MODEL=vendor/model-b' "$PROJ/.agentloop.local" || fail "save: replaced value not written"
+grep -qxF 'RPM=20' "$PROJ/.agentloop.local" || fail "save: replacing one key dropped another"
+_before="$(cksum < "$PROJ/.agentloop.local")"
+run_sh --save NOT_A_SETTING=1
+[[ "$RC" == 1 ]] || fail "save (unknown key): exited $RC, expected 1"
+expect_out "unknown setting 'NOT_A_SETTING'"
+[[ "$(cksum < "$PROJ/.agentloop.local")" == "$_before" ]] || fail "save: an unknown key changed the file"
+run_sh --save MODEL
+[[ "$RC" == 1 ]] || fail "save (no value): exited $RC, expected 1"
+[[ ! -s "$FAKE_STATE/docker_calls" ]] || fail "save: touched docker"
+[[ ! -s "$FAKE_STATE/gh_calls" ]] || fail "save: made a GitHub call"
+[[ ! -s "$FAKE_STATE/engine_calls" ]] || fail "save: started an engine session"
+run_sh --help
+expect_out "THIS RUN ONLY"
+
 echo "loop-test OK"

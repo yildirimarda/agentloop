@@ -1342,7 +1342,8 @@ keeps going empty is easy to spot and drop.
 | `--small-model ID` | none | Cheap model for titles and summaries: opencode's `small_model` (inline config, `opencode.json` untouched) or Claude's haiku slot; ignored by codex (`SMALL_MODEL=`) |
 | `--rpm N` `--rpd N` `--tpm N` `--tpd N` `--itpm N` `--otpm N` | 0 = unlimited | Free endpoints cap requests and tokens per minute / day. Every request is recorded in `logs/.rate-usage`; just before one more would break a limit the session container is **paused** (`docker pause`) and resumed when the window allows, so nothing errors with a 429. Daily limits can wait for hours (Ctrl+C ends it); the ledger survives between runs. Cached prompt tokens (read and write) count as input, because providers meter the whole prompt; `--no-rate-cache` (`RATE_CACHE=0`) ignores them where cache reads are free, e.g. Anthropic's ITPM. `--doctor` shows the limits and the usage recorded |
 | `--retry-errors N` `--retry-wait SECS` | 3 / 60 | A 429, 5xx or timeout that ends a session is not the end: the loop waits (doubling from `--retry-wait`, a `retry-after` header wins, max 15 min) and continues the **same task on the same branch**. `N` is a budget **per task**, restarted for every task, so a long run survives a hiccup in each of them; `0` turns it off. Auth, billing and bad-request errors are never retried. See `docs/ENGINES.md` |
-| `--set KEY=VALUE` | | Any setting from the list below, repeatable: `--set VERIFY_CMD="make test" --set WATCH_MIN=10` |
+| `--set KEY=VALUE` | | Any setting from the list below, repeatable, **for this run only** (the run then goes on): `--set VERIFY_CMD="make test" --set WATCH_MIN=10` |
+| `--save KEY=VALUE` | | Keep a setting: writes (or replaces) the line in `.agentloop.local` and exits; runs nothing, makes no docker, GitHub or engine call. Repeatable; an unknown key is an error and changes nothing |
 | `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
 
 **Per-machine defaults without touching git:** put `KEY=VALUE` lines in
@@ -2024,7 +2025,7 @@ The first run with a real model on a real repository (2026-12-29): a Python comm
 What the run taught, each with the plan item that fixes it (Milestone 12):
 - **PR titles were branch names.** `gh pr create --fill` on a branch with two commits (the loop's tick commit and the agent's commit) uses the branch name, and squash merge made that the commit on `main`, so release-please would see no `feat` or `fix`. Fix: a Conventional Commit title check when the loop labels the PR.
 - **A fix session committed but did not push.** After the verify gate failed, the one fix session repaired the code and committed, but the PR was already open and the model did not push, so CI stayed red while the local gate was green. Fix: the loop pushes after every fix session.
-- **`--set` is for one run.** `./run.sh --set KEY=VALUE` applies the value and then starts the loop; nothing is saved. Fix: `--save`.
+- **`--set` is for one run.** `./run.sh --set KEY=VALUE` applies the value and then starts the loop; nothing is saved. Fix: `--save` (done).
 - **`install.sh --model nvidia-nim/...` produced `openrouter/nvidia-nim/...`.** The installer assumed every id is an OpenRouter id. Fix: leave provider-qualified ids alone.
 - **`--doctor` could not check a NIM model** (it printed "not an OpenRouter model, not checked"). Fix: ask NIM's model list.
 - **One `blocked` PR stopped the loop** with seven items waiting. Fix: `--continue-on-blocked`.
