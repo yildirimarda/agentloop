@@ -282,3 +282,4 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - `--doctor` checked only `MODEL` and `FALLBACK_MODELS` against NVIDIA NIM: it now also checks `ESCALATE_MODEL` and `REVIEW_MODEL`
   - the `--lint-plan` prompt asks for the findings only (a real model added a summary sentence and repeated its line)
   - seen working with a real model (NVIDIA NIM nemotron): `--save`, the doctor NIM check, `--lint-plan` (found the one vague item), `--coverage`, Conventional titles on merged PRs, `approve: human` and `HUMAN_PATHS` holds with a comment, `--continue-on-blocked` and `depends:` ending with the list of held PRs and exit 1
+  - the second real run is recorded in docs/SETUP.md (Recorded results)
