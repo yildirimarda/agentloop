@@ -1283,6 +1283,64 @@ exits non-zero, so a supervisor with `Restart` would start it again straight
 away; keep `RestartSec` long, or leave the stop-on-blocked default and watch the
 notifications (`--notify`).
 
+### Recurring maintenance: scheduled one-off tasks
+
+`PLAN.md` is for work that happens once. Chores that come back (update the
+dependencies, sweep lint and formatting, refresh docs that drifted) do not need a
+new kind of plan item: run a one-off task from a scheduler. `./run.sh --task "text"`
+ignores `PLAN.md`, works on its own branch, opens a pull request, labels it
+`automated`, waits for the merge and ends, so each scheduled run is one reviewable
+PR and nothing in the plan is ticked or duplicated.
+
+Task texts that work (the `agentloop-dependencies` skill is loaded for the first):
+
+```
+./run.sh --task "Update the dependencies to their newest compatible versions, refresh the lockfile, run the tests, and list what changed and why in the PR description"
+./run.sh --task "Run the formatter and the linter over the whole repository and fix what they report; change no behaviour"
+./run.sh --task "Find documentation that no longer matches the code (README, docs/, docstrings), fix it, and list each fix in the PR description"
+```
+
+Put a guard on what such a run may merge on its own, in `.agentloop.local`:
+
+```
+./run.sh --save 'HUMAN_PATHS=*.lock package.json pyproject.toml'   # dependency bumps wait for your review
+./run.sh --save MAX_PR_LINES=400                                    # an oversized chore PR waits too
+```
+
+A held PR is not labelled `automated`; you read it and add the label (see
+"PRs held for a human" under the stop messages). On a paid engine add
+`--max-cost N`, and `--notify` to hear about a run that stopped.
+
+**One checkout, one run at a time.** `run.sh` has no lock of its own: a scheduled
+task that starts while a plan loop (or another task) is working in the same
+working tree would collide with it. A scheduler wrapper that refuses to start twice
+and only runs from an up-to-date `main` is enough (save it as `scripts/maintenance.sh`
+in your own project, `chmod +x`):
+
+```bash
+#!/usr/bin/env bash
+# usage: scripts/maintenance.sh "task text"
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p logs
+mkdir logs/.maintenance.lock 2>/dev/null || { echo "a maintenance run is already active"; exit 0; }
+trap 'rmdir logs/.maintenance.lock' EXIT
+[[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean - not running"; exit 1; }
+git switch main --quiet && git pull --ff-only --quiet
+./run.sh --task "$1" --notify
+```
+
+Then schedule it for a time when you are not running the plan loop, for example
+Mondays at 03:00 (cron: `0 3 * * 1 /path/to/project/scripts/maintenance.sh "Update the dependencies ..."`;
+on macOS a launchd agent with a `StartCalendarInterval` of `Weekday` 1 and `Hour` 3, using the
+plist of the section above with those keys in place of `KeepAlive`; on Linux a systemd user
+timer with `OnCalendar=Mon 03:00`). Two things the schedule needs to work: Docker must be running
+at that hour (on a Mac, `colima start` at login), and the secrets must be readable by the scheduler.
+A launchd agent runs in your login session and should see the keychain; cron on macOS often
+cannot, so there pass the keys as the environment variables listed under "Error: secret X
+not found". These recipes follow from how `--task` behaves; the maintainers have not run them
+on a scheduler yet, so try one run by hand first.
+
 ### Running the loop on a GitHub-hosted runner
 
 For a Windows host without WSL2, or a laptop that sleeps, the loop can run on a
@@ -2325,7 +2383,7 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 ./run.sh -n 5                 # next five
 ./run.sh -n all --notify      # until the plan is done; notify at the end
 ./run.sh --next               # what's next (free, no API calls)
-./run.sh --task "fix X"       # one-off, ignores PLAN.md
+./run.sh --task "fix X"       # one-off, ignores PLAN.md (also how scheduled chores run)
 ./run.sh --issue 42           # one-off from a GitHub issue
 ./run.sh --address-review 17  # work through review comments on PR #17
 ./run.sh --replan             # restructure the plan
