@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+CONTINUE_ON_BLOCKED=0   # 1: a blocked PR is recorded and the run goes on with the next item
 AMBITIOUS=0
 HEADROOM=0
 LEARN=1                 # sessions may record project skills in .agents/skills/
@@ -102,7 +103,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -208,6 +209,10 @@ Options
       --notify              macOS notification (and the webhook in keychain
                             entry "agentloop-notify", if set) when the run
                             stops or finishes (persist: NOTIFY=1)
+      --continue-on-blocked  when an item ends with a blocked PR, record it and go
+                            on with the next item instead of stopping (items
+                            with "depends: TEXT" wait for TEXT's item to merge;
+                            persist: CONTINUE_ON_BLOCKED=1)
       --auto-replan         when the plan runs out mid-loop, run one replan
                             session so the agent proposes the next wave (as a
                             plan-labelled PR you review), then stop
@@ -390,6 +395,8 @@ while (( $# )); do
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
     --ci-retries)   CI_RETRIES="${2:?--ci-retries needs a number}"; shift 2 ;;
+    --continue-on-blocked) CONTINUE_ON_BLOCKED=1; shift ;;
+    --no-continue-on-blocked) CONTINUE_ON_BLOCKED=0; shift ;;
     --auto-replan)  AUTO_REPLAN=1; shift ;;
     --no-auto-replan) AUTO_REPLAN=0; shift ;;
     --max-cost)     MAX_COST="${2:?--max-cost needs an amount in USD}"; shift 2 ;;
@@ -473,28 +480,53 @@ plan_count() {
 plan_remaining()  { plan_count '^[[:space:]]*- \[ \]'; }
 plan_done_count() { plan_count '^[[:space:]]*- \[[xX]\]'; }
 
-plan_next() {
-  [[ -f "$PLAN" ]] || return 1
-  grep -m1 -E '^[[:space:]]*- \[ \]' "$PLAN" 2>/dev/null \
-    | sed -E 's/^[[:space:]]*- \[ \][[:space:]]*//'
-}
-
-# Details of the next item: the run of indented lines directly under it
-# (constraints, edge cases, acceptance criteria), ending at the first blank,
-# unindented or checkbox line — a nested "- [ ]" stays a separate item. One
-# indent level (two spaces or a tab) is removed; deeper nesting is kept.
-# Must be read BEFORE tick_item_on_branch, which turns that "- [ ]" into
-# "- [x]" on the work branch.
-plan_details() {
+# The open item to work on now: the first "- [ ]" that is not held back.
+# Held back = it was blocked earlier in this run (SKIP_ITEMS, one item text per
+# line; --continue-on-blocked) or it has a detail line "depends: TEXT" and
+# another open item contains TEXT, i.e. what it needs is not merged yet.
+# $1: text (the item), details (the run of indented lines directly under it,
+# ending at the first blank, unindented or checkbox line; one indent level is
+# removed, deeper nesting kept) or waiting (the items held back by depends:).
+# Details must be read BEFORE tick_item_on_branch turns "- [ ]" into "- [x]".
+SKIP_ITEMS=""
+plan_pick() {
   [[ -f "$PLAN" ]] || return 0
-  awk '
-    !found && /^[[:space:]]*- \[ \]/ { found = 1; next }
-    found {
-      if ($0 ~ /^[[:space:]]*$/ || $0 !~ /^(  |\t)/ || $0 ~ /^[[:space:]]*- \[[ xX]\]/) exit
-      sub(/^(  |\t)/, "")
-      print
+  SKIP_ITEMS="$SKIP_ITEMS" awk -v mode="$1" '
+    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    { L[NR] = $0 }
+    END {
+      ns = split(ENVIRON["SKIP_ITEMS"], SK, "\n")
+      for (a = 1; a <= ns; a++) if (SK[a] != "") skip[SK[a]] = 1
+      for (k = 1; k <= NR; k++) if (L[k] ~ /^[[:space:]]*- \[ \]/) {
+        t = L[k]; sub(/^[[:space:]]*- \[ \][[:space:]]*/, "", t); no++; OT[no] = t; OL[no] = k
+      }
+      for (o = 1; o <= no; o++) {
+        k = OL[o]; held = 0; nd = 0
+        for (j = k + 1; j <= NR; j++) {
+          if (L[j] ~ /^[[:space:]]*$/ || L[j] !~ /^(  |\t)/ || L[j] ~ /^[[:space:]]*- \[[ xX]\]/) break
+          d = L[j]; sub(/^(  |\t)/, "", d); nd++; D[nd] = d
+          if (d ~ /^(-[[:space:]]+)?depends:[[:space:]]*/) {
+            v = d; sub(/^(-[[:space:]]+)?depends:[[:space:]]*/, "", v); v = trim(v)
+            if (v != "") for (p = 1; p <= no; p++) if (p != o && index(OT[p], v) > 0) held = 1
+          }
+        }
+        if (OT[o] in skip) continue
+        if (held) { if (mode == "waiting") print OT[o]; continue }
+        if (mode == "waiting") continue
+        if (mode == "text") print OT[o]
+        else for (q = 1; q <= nd; q++) print D[q]
+        exit
+      }
     }' "$PLAN" 2>/dev/null
 }
+plan_next() {
+  [[ -f "$PLAN" ]] || return 1
+  local t
+  t="$(plan_pick text)"
+  [[ -n "$t" ]] || return 1
+  printf '%s\n' "$t"
+}
+plan_details() { plan_pick details; }
 
 # Details of a NAMED open item (for --resume, where the branch's PLAN.md
 # already shows it ticked and the loop reads the default branch's copy).
@@ -753,7 +785,7 @@ if [[ -n "$CACHE_VOLUMES" ]]; then
     esac
   done
 fi
-for _v in AUTO_REPLAN HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
+for _v in AUTO_REPLAN CONTINUE_ON_BLOCKED HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
   case "$(printf '%s' "${!_v}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on)  printf -v "$_v" '%s' 1 ;;
     0|false|no|off) printf -v "$_v" '%s' 0 ;;
@@ -2394,7 +2426,7 @@ detail_value() {   # $1 key, $2 details text -> value of the first "key: value" 
     if (match(l, "^[ \t]*(-[ \t]+)?" k "[ \t]*:[ \t]*")) { v = substr($0, RLENGTH + 1); gsub(/[ \t\r]+$/, "", v); print v; exit }
   }'
 }
-strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model|role)[[:space:]]*:' || true; }
+strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model|role|depends)[[:space:]]*:' || true; }
 ROUTED=0; ROUTE_ENGINE=""; ROUTE_MODEL=""
 engine_secrets() {   # make sure the credentials of an engine are loaded
   case "$1" in
@@ -4063,6 +4095,7 @@ SKILLSNAP="$(mktemp "${TMPDIR:-/tmp}/agentloop-skillsbefore.XXXXXX")"
 
 completed_n=0
 total_added=0
+BLOCKED_LIST=""   # PRs that needed a human while the run went on (--continue-on-blocked)
 rm -f "$STOP_FILE"   # a request left from an earlier run must not stop this one
 prune_merged_branches
 if [[ -n "$MAX_COST" && "$ENGINE" == "codex" ]]; then
@@ -4163,6 +4196,19 @@ for (( i = 1; i <= COUNT; i++ )); do
     cp "$PLAN" "$SNAP" 2>/dev/null || true
   fi
   skills_list > "$SKILLSNAP" 2>/dev/null || true
+
+  # Open items exist but every one is held back (blocked earlier in this run, or
+  # waiting on an unmerged dependency): say so and end instead of "nothing to do".
+  if (( ! RESUME_ACTIVE )) && [[ "$before_remaining" -gt 0 ]] && ! plan_next >/dev/null; then
+    echo
+    echo "No item can run: every open item is blocked or waits on one that is not merged."
+    _held="$(plan_pick waiting)"
+    if [[ -n "$_held" ]]; then
+      echo "waiting on a dependency (depends:):"
+      printf '%s\n' "$_held" | sed 's/^/  - /'
+    fi
+    break
+  fi
 
   if [[ "$before_remaining" -eq 0 ]]; then
     echo
@@ -4279,8 +4325,15 @@ for (( i = 1; i <= COUNT; i++ )); do
   review_session "$pr" "$item"
   if ! ensure_automerge_label "$pr"; then
     ITEM_OUTCOME="blocked"; STOP_REASON="PR #$pr is labelled '$PR_FLAG' — it needs you"
-    if (( WAIT )); then stop_for_flagged_pr "$pr"; exit 1; fi
-    info "PR #$pr is labelled '$PR_FLAG' — it needs a human (continuing: --no-wait)"
+    if (( WAIT && ! CONTINUE_ON_BLOCKED )); then stop_for_flagged_pr "$pr"; exit 1; fi
+    SKIP_ITEMS="$SKIP_ITEMS$item"$'\n'
+    BLOCKED_LIST="$BLOCKED_LIST#$pr ($PR_FLAG): $item"$'\n'
+    if (( WAIT )); then
+      info "PR #$pr is labelled '$PR_FLAG' — it needs a human (continuing: --continue-on-blocked)"
+      keep_branch_and_return "PR needs a human" "$pr"
+    else
+      info "PR #$pr is labelled '$PR_FLAG' — it needs a human (continuing: --no-wait)"
+    fi
     item_end blocked
     task_banner stop "PR #$pr needs a human ($PR_FLAG)"
     continue
@@ -4405,7 +4458,15 @@ echo "plan:          $(plan_done_count) done, $(plan_remaining) remaining"
 if awk -v c="$RUN_COST" 'BEGIN { exit !(c > 0) }'; then
   echo "cost:          \$$RUN_COST${MAX_COST:+ of \$$MAX_COST budget} (as reported by the engine)"
 fi
+if [[ -n "$BLOCKED_LIST" ]]; then
+  echo "blocked:       these PRs need you (the items stay open in the plan):"
+  printf '%s' "$BLOCKED_LIST" | sed 's/^/                 /'
+fi
 DONE_NOTE="$completed_n item(s) done — plan: $(plan_done_count) done, $(plan_remaining) remaining"
+if [[ -n "$BLOCKED_LIST" ]]; then
+  STOP_REASON="a PR needs a human (--continue-on-blocked kept the run going)"
+  exit 1
+fi
 n="$(plan_next || true)"
 # An if, not `[[ ]] && echo`: as the script's last command, a false test
 # made a fully successful run that finished the plan exit with status 1.

@@ -446,7 +446,7 @@ cd "$TMP/proj"
 
 # ── 13b'. Item details: indented lines under the next item ───────────────────
 (
-  eval "$(sed -n '/^plan_details()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^SKIP_ITEMS=/p;/^plan_pick()/,/^}$/p;/^plan_details()/p' run.sh)"
   PLAN="$TMP/details-plan.md"
   printf '%s\n' '# Plan' '- [x] done item' '  - detail of a DONE item' \
     '- [ ] next item' '  - limit 5 per minute' '	- tab-indented detail' '    - nested detail' \
