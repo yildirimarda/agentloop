@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+MAX_PR_LINES=0           # >0: a PR with more added plus deleted lines is held for a human
 HUMAN_PATHS=""           # space-separated globs: a PR touching one is not labelled automated
 KEEP_AWAKE=1            # macOS: hold off idle sleep while a run is going (caffeinate)
 CONTINUE_ON_BLOCKED=0   # 1: a blocked PR is recorded and the run goes on with the next item
@@ -105,7 +106,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -218,6 +219,9 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --set MAX_PR_LINES=N  hold a PR with more than N added plus deleted lines
+                            (lockfiles and linguist-generated files not
+                            counted) for a human, like HUMAN_PATHS (0 = off)
       --continue-on-blocked  when an item ends with a blocked PR, record it and go
                             on with the next item instead of stopping (items
                             with "depends: TEXT" wait for TEXT's item to merge;
@@ -772,7 +776,7 @@ fi
 # Settings come from flags and from .agentloop.local; validate them up front,
 # or a typo surfaces as an arithmetic error in the middle of a run — after a
 # PR is already open. Booleans also accept true/false, yes/no, on/off.
-for _v in COUNT NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
+for _v in COUNT MAX_PR_LINES NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
   # no leading zeros: bash arithmetic reads 08 as a (broken) octal number
   [[ "${!_v}" =~ ^(0|[1-9][0-9]*)$ ]] || die "$_v must be a whole number (got '${!_v}')"
 done
@@ -2502,10 +2506,27 @@ PR_FLAG=""
 # item carries "approve: human" or it changes a file matching one of the
 # HUMAN_PATHS globs (a * also matches across directories, as in a shell case
 # pattern). PR_HOLD_WHY says which; PR_FLAG becomes "human".
+# Size guard: MAX_PR_LINES > 0 holds a PR whose added plus deleted lines (from
+# GitHub's per-file counts) exceed it. Lockfiles and files marked
+# linguist-generated in .gitattributes are not counted. Sets PR_HOLD_WHY.
+size_hold() {   # $1 pr number
+  (( MAX_PR_LINES > 0 )) || return 1
+  local a d f total=0
+  while IFS=$'\t' read -r a d f; do
+    [[ "$a" =~ ^[0-9]+$ && "$d" =~ ^[0-9]+$ ]] || continue
+    case "${f##*/}" in *.lock|package-lock.json|pnpm-lock.yaml|yarn.lock|go.sum|Package.resolved) continue ;; esac
+    if grep -Eq ': (set|true)$' <<< "$(git check-attr linguist-generated -- "$f" 2>/dev/null)"; then continue; fi
+    total=$(( total + a + d ))
+  done <<< "$(gh_c pr view "$1" --json files -q '.files[] | "\(.additions)\t\(.deletions)\t\(.path)"' 2>/dev/null || true)"
+  (( total > MAX_PR_LINES )) || return 1
+  PR_HOLD_WHY="it changes $total lines, over MAX_PR_LINES=$MAX_PR_LINES — please split it"
+  return 0
+}
 PR_HOLD_WHY=""
 risk_hold() {   # $1 pr number
   PR_HOLD_WHY=""
   if [[ "$ITEM_APPROVE" == human ]]; then PR_HOLD_WHY="the plan item says approve: human"; return 0; fi
+  size_hold "$pr" && return 0
   [[ -n "$HUMAN_PATHS" ]] || return 1
   local f g hit="" globs
   read -r -a globs <<< "$HUMAN_PATHS"   # read, not for-in: no pathname expansion of the globs

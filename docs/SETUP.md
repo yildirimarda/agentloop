@@ -1374,6 +1374,7 @@ keeps going empty is easy to spot and drop.
 | `--max-growth N` | 10 | Young project: raise it. Tight scope: lower it |
 | `--ci-retries N` | 1 | On a red PR, feed the failing CI log back to the agent on the same branch, up to N times (0 = off) |
 | `--set HUMAN_PATHS="GLOBS"` | empty | Risk policy: space-separated globs (a `*` also matches across directories, e.g. `migrations/* infra/* *.lock .github/*`). A PR that changes a matching file is **not** labelled `automated` (an `automated` label the agent added is removed), gets one comment naming the files, and is treated like a `blocked` PR: the run stops (or goes on with `--continue-on-blocked`) and the PR waits for you. Add the `automated` label yourself to let it merge |
+| `--set MAX_PR_LINES=N` | 0 (off) | Size guard: a PR with more than N added plus deleted lines (GitHub's per-file counts; lockfiles such as `*.lock`, `package-lock.json`, `pnpm-lock.yaml`, `go.sum`, and files marked `linguist-generated` in `.gitattributes` are not counted) is held exactly like a `HUMAN_PATHS` match: not labelled `automated`, one comment asking for a split, the run stops or carries on with `--continue-on-blocked`. A smaller item is easier to review and to retry |
 | `--no-keep-awake` | on (macOS) | On macOS the run is wrapped in `caffeinate -i -w <pid>`, so an idle Mac does not sleep and pause colima mid-run; it ends with the run (also when the script is killed). Not started for `--doctor`, `--report`, `--stats` or `--save`, and skipped where `caffeinate` does not exist. Persist the off form with `KEEP_AWAKE=0` |
 | `--continue-on-blocked` | off | A `blocked` PR does not stop the run: it is recorded, its work branch is kept (`--resume` picks it up later), the item stays open and the run goes on with the next item that does not depend on it. The closing box lists every blocked PR and the run exits 1. Items with a `depends: TEXT` line wait while an open item contains TEXT (see the per-item lines) |
 | `--auto-replan` | off | When the plan runs out mid-loop, run one replan session (plan PR for your review) instead of just stopping |
@@ -1402,7 +1403,7 @@ keeps going empty is easy to spot and drop.
 **Per-machine defaults without touching git:** put `KEY=VALUE` lines in
 `.agentloop.local` (gitignored, created by you). Supported keys: `ENGINE`,
 `MODEL`, `SMALL_MODEL`, `FALLBACK_MODELS`, `CI_RETRIES`, `TIMEOUT_MIN`,
-`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `KEEP_AWAKE`, `HUMAN_PATHS`, `HEADROOM`, `AMBITIOUS`,
+`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `KEEP_AWAKE`, `HUMAN_PATHS`, `MAX_PR_LINES`, `HEADROOM`, `AMBITIOUS`,
 `WAIT`, `DISCOVER`, `LEARN`, `USE_GRAPH`, `GRAPH_CONTEXT`, `GRAPH_BUDGET`,
 `GIT_GUARD`, `BASE_BRANCH`, `MAX_COST`, `VERIFY_CMD`, `REVIEW_MODEL`,
 `WATCH_MIN`, `NOTIFY`, `RPM`, `RPD`, `TPM`, `TPD`, `ITPM`, `OTPM`, `RATE_CACHE`,

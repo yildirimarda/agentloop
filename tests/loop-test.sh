@@ -288,6 +288,7 @@ case "${1:-}" in
           *"json number"*) echo "$n" ;;
           *"json url"*)  echo "https://github.com/test/repo/pull/$n" ;;
           *"json labels"*) cat "$S/pr/$n/labels" ;;
+          *"json files"*additions*) git --git-dir="$FAKE_REMOTE" diff --numstat "refs/heads/${FAKE_BASE:-main}...refs/heads/$b" | awk -F'\t' '{ print $1 "\t" $2 "\t" $3 }' ;;
           *"json files"*) git --git-dir="$FAKE_REMOTE" diff --name-only "refs/heads/${FAKE_BASE:-main}...refs/heads/$b" ;;
           *"json state"*) cat "$S/pr/$n/state" ;;
           *"json body"*) cat "$S/pr/$n/body" 2>/dev/null ;;
@@ -533,6 +534,7 @@ case "$prompt" in
   *)
     echo "work for $branch" > "work-$slug.txt"
     git add "work-$slug.txt"
+    if [[ -n "${FAKE_BIG_FILE:-}" ]]; then mkdir -p "$(dirname "$FAKE_BIG_FILE")"; seq 1 100 > "$FAKE_BIG_FILE"; git add "$FAKE_BIG_FILE"; fi
     if [[ "${FAKE_DISCOVER:-0}" == 1 ]]; then
       printf '%s\n' "- [ ] Follow-up discovered while doing $slug" >> PLAN.md
       git add PLAN.md
@@ -614,7 +616,7 @@ PLAN
     git add -A && git commit -qm "chore: install agentloop" && git push -q -u origin "$base" 2>/dev/null
     git remote set-head origin "$base" >/dev/null 2>&1 || true
   )
-  unset FAKE_LABEL_ONLY FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
+  unset FAKE_BIG_FILE FAKE_LABEL_ONLY FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
         FAKE_STOP_DURING FAKE_REVIEW_REPLY FAKE_REVIEW_BLOCK FAKE_TOKENS_JSON FAKE_FORGET_COMMIT FAKE_IGNORE_NUDGE \
         FAKE_ERR_N FAKE_ERR_DIRTY FAKE_ERR_CODE FAKE_MAIN_MOVES FAKE_EARLY_PR FAKE_NO_RESOLVE
 }
@@ -2454,5 +2456,31 @@ run_sh -n all --continue-on-blocked
 [[ "$RC" == 1 ]] || fail "approve + continue: exited $RC, expected 1"
 grep -q '^- \[x\] Plain change' <<< "$(remote_plan)" || fail "approve + continue: the run did not carry on to the next item"
 expect_out "(human): Risky change"
+
+# ── 69. MAX_PR_LINES: a big PR is held; lockfiles and generated files do not count ─
+new_project size-guard
+export FAKE_BIG_FILE=big.txt
+run_sh -n 1 --set MAX_PR_LINES=20
+[[ "$RC" == 1 ]] || fail "size guard: exited $RC, expected 1"
+expect_out "over MAX_PR_LINES=20"
+expect_out "please split it"
+grep -qx automated "$FAKE_STATE/gh/pr/1/labels" && fail "size guard: a held PR still carries the automated label"
+new_project size-guard-lock
+export FAKE_BIG_FILE=deps.lock
+run_sh -n 1 --set MAX_PR_LINES=20
+[[ "$RC" == 0 ]] || fail "size guard (lockfile): exited $RC, lockfile lines must not count"
+new_project size-guard-generated
+printf '%s\n' 'gen/* linguist-generated=true' > "$PROJ/.gitattributes"
+( cd "$PROJ" && git add .gitattributes && git commit -qm "chore: attributes" && git push -q origin HEAD 2>/dev/null )
+export FAKE_BIG_FILE=gen/out.txt
+run_sh -n 1 --set MAX_PR_LINES=20
+[[ "$RC" == 0 ]] || fail "size guard (generated): exited $RC, generated lines must not count"
+new_project size-guard-off
+export FAKE_BIG_FILE=big.txt
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "size guard off: exited $RC"
+run_sh -n 1 --set MAX_PR_LINES=abc
+[[ "$RC" == 1 ]] || fail "size guard: a non-number must be refused (exit $RC)"
+unset FAKE_BIG_FILE
 
 echo "loop-test OK"

@@ -215,7 +215,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - the loop opens the PR as usual, posts one comment naming the matching files, treats it as waiting for a human (same as `blocked` for stopping and --report purposes, but with its own wording) and does not merge it
   - the globs match changed file paths from `git diff --name-only BASE...HEAD`; examples in docs/SETUP.md: migrations, auth, infrastructure, lockfiles
   - test in tests/loop-test.sh: matching path, non-matching path, `approve: human`, empty setting (unchanged)
-- [ ] Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted lines than the limit is not labelled `automated`, gets a comment asking for a split, and counts as waiting for a human
+- [x] Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted lines than the limit is not labelled `automated`, gets a comment asking for a split, and counts as waiting for a human
   - lines from `git diff --numstat BASE...HEAD`, excluding lockfiles and files marked generated in .gitattributes; test in tests/loop-test.sh at and over the limit
 - [ ] Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running token total passes the cap and treats the item like a timeout
   - the run used 0.3 to 0.7 million tokens per small item; the stream parsers already sum tokens per session, so the watchdog can compare against the cap on every step event; engine parity: opencode, claude and codex each have their token field in docs/ENGINES.md
