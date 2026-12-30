@@ -2713,4 +2713,20 @@ expect_out "--watch-issues: issue #8"
 run_sh --watch-issues
 [[ "$RC" == 1 ]] || fail "watch-issues: a missing label must be an error (exit $RC)"
 
+# ── 77. one run per working tree: a live lock refuses, a stale one is taken over ─
+new_project lock
+LK="$PROJ/.git/agentloop.lock"
+mkdir "$LK"; echo "$$" > "$LK/pid"          # a live owner: this test shell
+run_sh --task "lock check"
+[[ "$RC" == 1 ]] || fail "lock: a second run must refuse to start (exit $RC)"
+expect_out "another run is already working in this directory (pid $$)"
+[[ ! -s "$FAKE_STATE/engine_calls" ]] || fail "lock: a refused run started a session"
+[[ -d "$LK" ]] || fail "lock: a refused run removed the owner's lock"
+rm -rf "$LK"
+mkdir "$LK"; echo 999999 > "$LK/pid"        # an owner that is gone
+run_sh --task "lock check"
+[[ "$RC" == 0 ]] || fail "lock: a stale lock must not block (exit $RC)"
+expect_out "taking over a lock left by a run that is gone (pid 999999)"
+[[ ! -e "$LK" ]] || fail "lock: not released after the run"
+
 echo "loop-test OK"

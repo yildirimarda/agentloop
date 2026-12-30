@@ -3040,6 +3040,7 @@ cleanup_exit() {
   stop_watchdog
   if [[ -n "${KEEP_AWAKE_PID:-}" ]]; then kill "$KEEP_AWAKE_PID" 2>/dev/null || true; fi
   kill_run_containers
+  lock_release
   if [[ -n "$TASK_POS" ]] && (( rc != 0 )); then
     echo; rule
     if (( rc == 130 )); then echo "interrupted during $TASK_POS"; else echo "✖ stopped during $TASK_POS"; fi
@@ -4367,6 +4368,40 @@ keep_awake_start() {
   info "keeping the Mac awake while this run lasts (caffeinate; --no-keep-awake to turn off)"
 }
 keep_awake_start
+
+# One run per working tree. Two runs would switch branches under each other and
+# open PRs from a mixed state, so a second run stops here with the first one's
+# pid. The lock is a directory inside the git dir (mkdir is atomic, so there is
+# no check-then-create race); it holds the owner's pid so a lock left behind by
+# a killed run is recognised and taken over. Released by cleanup_exit.
+LOCK_DIR=""
+lock_acquire() {
+  local gd pid
+  gd="$(git rev-parse --git-dir 2>/dev/null)" || return 0
+  LOCK_DIR="$gd/agentloop.lock"
+  # a child run started by this script (--watch-issues runs --issue N) inherits the parent's lock
+  if [[ -n "${AGENTLOOP_LOCK_OWNER:-}" && "$(cat "$LOCK_DIR/pid" 2>/dev/null || true)" == "$AGENTLOOP_LOCK_OWNER" ]]; then
+    LOCK_DIR=""; return 0
+  fi
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      LOCK_DIR=""
+      die "another run is already working in this directory (pid $pid). Wait for it, stop it with ./run.sh --stop, or use a second clone."
+    fi
+    info "taking over a lock left by a run that is gone (pid ${pid:-unknown})"
+    rm -rf "$LOCK_DIR"
+    mkdir "$LOCK_DIR" 2>/dev/null || { LOCK_DIR=""; die "could not take the run lock in $gd"; }
+  fi
+  echo "$$" > "$LOCK_DIR/pid"
+  export AGENTLOOP_LOCK_OWNER="$$"
+}
+lock_release() {
+  [[ -n "$LOCK_DIR" ]] || return 0
+  if [[ "$(cat "$LOCK_DIR/pid" 2>/dev/null || true)" == "$$" ]]; then rm -rf "$LOCK_DIR"; fi
+  LOCK_DIR=""
+}
+lock_acquire
 trap on_interrupt INT TERM
 trap cleanup_exit EXIT
 
