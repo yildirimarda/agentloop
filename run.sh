@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+LOOP_REPEAT="${AGENTLOOP_LOOP_REPEAT:-8}"   # end a session that repeats the same tool call this many times in a row (0 = off; the env var is for tests)
 ESCALATE_MODEL=""        # model for fix sessions (CI, verify, conflicts) once the first attempt failed
 MAX_ITEM_TOKENS=0         # >0: end a session whose item has used more tokens than this
 MAX_PR_LINES=0           # >0: a PR with more added plus deleted lines is held for a human
@@ -108,7 +109,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES MAX_ITEM_TOKENS ESCALATE_MODEL HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES MAX_ITEM_TOKENS ESCALATE_MODEL LOOP_REPEAT HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -225,6 +226,8 @@ Options
                             once the item's first attempt failed; same engine;
                             an item with its own model/role keeps it
                             (persist: ESCALATE_MODEL=ID)
+      --set LOOP_REPEAT=N   end a session that repeats the same tool call N times
+                            in a row (default 8; 0 = off): the model looks stuck
       --set MAX_ITEM_TOKENS=N  end a session once the item (all its sessions) has
                             used more than N tokens (checked every 30 s; 0 = off);
                             the item is kept for --resume, history says token-cap
@@ -788,7 +791,7 @@ fi
 # Settings come from flags and from .agentloop.local; validate them up front,
 # or a typo surfaces as an arithmetic error in the middle of a run — after a
 # PR is already open. Booleans also accept true/false, yes/no, on/off.
-for _v in COUNT MAX_PR_LINES MAX_ITEM_TOKENS NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
+for _v in COUNT MAX_PR_LINES MAX_ITEM_TOKENS LOOP_REPEAT NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
   # no leading zeros: bash arithmetic reads 08 as a (broken) octal number
   [[ "${!_v}" =~ ^(0|[1-9][0-9]*)$ ]] || die "$_v must be a whole number (got '${!_v}')"
 done
@@ -2040,14 +2043,32 @@ session_tokens() {   # $1 log
       | add // 0 | floor )' "$1" 2>/dev/null || echo 0
 }
 
+# The trailing run of identical tool calls in a session log: "N<TAB>call". A
+# call is the tool name plus its input (OpenCode tool_use, Claude Code
+# tool_use blocks, Codex command_execution). A model stuck in a loop repeats
+# one call dozens of times; LOOP_REPEAT ends the session at that many in a row.
+repeat_tail() {   # $1 log
+  command -v jq >/dev/null 2>&1 || { printf '0\t\n'; return 0; }
+  jq -Rnr '[inputs | fromjson? | objects |
+      if .type=="tool_use" then ((.part.tool // .tool // .name // "tool") + " " + ((.part.state.input // {}) | tojson))
+      elif .type=="assistant" then (.message.content[]? | select(.type=="tool_use") | .name + " " + ((.input // {}) | tojson))
+      elif .type=="item.started" and .item.type=="command_execution" then "exec " + (.item.command // "")
+      else empty end] as $s
+    | if ($s | length) == 0 then "0\t"
+      else ($s | reverse) as $r
+           | ($r | map(. == $r[0]) | index(false) // length) as $n
+           | "\($n)\t\($r[0] | .[0:100])" end' "$1" 2>/dev/null || printf '0\t\n'
+}
+
 # Background guard for one agent session. Kills its container when the log has
 # been silent for STALL_MIN minutes (a hung API call — the 504 stalls that
-# otherwise burn hours) or, with MAX_ITEM_TOKENS set, when the item's tokens
+# otherwise burn hours), when with MAX_ITEM_TOKENS set the item's tokens
 # (earlier sessions of the item, as of the fork, plus this one's log so far)
-# pass the cap. Both write the reason to the flag file. Total session length
-# is deliberately not limited here; TIMEOUT_MIN covers the merge wait.
+# pass the cap, or when the session repeats one tool call LOOP_REPEAT times in
+# a row. Each writes its reason to the flag file. Total session length is
+# deliberately not limited here; TIMEOUT_MIN covers the merge wait.
 agent_watchdog() {
-  local name="$1" log="$2" flag="$3" now m tok
+  local name="$1" log="$2" flag="$3" now m tok rep run
   while sleep 30; do
     docker inspect -f '{{.State.Running}}' "$name" >/dev/null 2>&1 || continue
     now="$(date +%s)"
@@ -2062,6 +2083,14 @@ agent_watchdog() {
       tok=$(( ITEM_TOKENS + tok ))
       if (( tok > MAX_ITEM_TOKENS )); then
         echo "item token cap reached: $tok tokens used, over MAX_ITEM_TOKENS=$MAX_ITEM_TOKENS" > "$flag"
+        docker kill "$name" >/dev/null 2>&1; return 0
+      fi
+    fi
+    if (( LOOP_REPEAT > 0 )); then
+      rep="$(repeat_tail "$log")"; run="${rep%%$'\t'*}"
+      [[ "$run" =~ ^[0-9]+$ ]] || run=0
+      if (( run >= LOOP_REPEAT )); then
+        echo "loop detected: the same tool call $run times in a row (${rep#*$'\t'}) — LOOP_REPEAT=$LOOP_REPEAT" > "$flag"
         docker kill "$name" >/dev/null 2>&1; return 0
       fi
     fi
@@ -2219,7 +2248,7 @@ run_agent_once() {
   CONTAINER_NAME="agentloop-$RUN_ID-$AGENT_SEQ"
   wdflag="$(mktemp "${TMPDIR:-/tmp}/agentloop-wd.XXXXXX")"; : > "$wdflag"
   : > "$log"
-  if (( STALL_MIN > 0 || MAX_ITEM_TOKENS > 0 )); then
+  if (( STALL_MIN > 0 || MAX_ITEM_TOKENS > 0 || LOOP_REPEAT > 0 )); then
     agent_watchdog "$CONTAINER_NAME" "$log" "$wdflag" &
     WD_PID=$!
   fi

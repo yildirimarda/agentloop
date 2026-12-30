@@ -226,7 +226,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it instead of the item's model once the first attempt failed
   - the first attempt stays on the cheap or free model; escalation applies from the second session of an item; a model with its own routing line keeps it; works for all three engines through the existing `route_apply`
   - test in tests/loop-test.sh: first session on the base model, fix session on the escalation model, routing undone for the next item; --report shows the model per attempt
-- [ ] Detect a session that loops: end it early when the same tool call (same command or same file edit) repeats `LOOP_REPEAT` times in a row (default 8, 0 = off) and treat it like a stalled session
+- [x] Detect a session that loops: end it early when the same tool call (same command or same file edit) repeats `LOOP_REPEAT` times in a row (default 8, 0 = off) and treat it like a stalled session
   - works from the stream events the live view already parses for all three engines; the message says which call repeated; the fallback model, when configured, takes over
   - test in tests/loop-test.sh with a scripted engine that repeats one call, and with one that repeats below the limit (unchanged)
 - [ ] Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open plan item for being self-contained, testable and small enough for one session, and prints findings

@@ -39,6 +39,8 @@ fail() {
 export GIT_AUTHOR_NAME="agentloop-test"  GIT_AUTHOR_EMAIL="test@agentloop.local"
 export GIT_COMMITTER_NAME="agentloop-test" GIT_COMMITTER_EMAIL="test@agentloop.local"
 
+# the loop detector is on by default; the stubbed sleep would spin its watchdog, so tests turn it off
+export AGENTLOOP_LOOP_REPEAT=0
 STUBS="$TMP/stubs"
 mkdir -p "$STUBS"
 export PATH="$STUBS:$PATH"
@@ -2523,5 +2525,13 @@ run_sh -n 1 -m vendor/base --escalate-model vendor/strong
 [[ "$(cat "$FAKE_STATE/engine_calls")" == "$(printf '%s\n' 'opencode vendor/own' 'opencode vendor/own')" ]] \
   || fail "escalate (routed): an item with its own model must keep it: $(tr '\n' ' ' < "$FAKE_STATE/engine_calls")"
 reject_out "escalating"
+
+# ── 72. LOOP_REPEAT: validated; a run with the detector on is unaffected ──────
+new_project loop-repeat
+run_sh -n 1 --set LOOP_REPEAT=abc
+[[ "$RC" == 1 ]] || fail "loop repeat: a non-number must be refused (exit $RC)"
+run_sh -n 1 --set LOOP_REPEAT=50
+[[ "$RC" == 0 ]] || fail "loop repeat: a normal run with the detector on exited $RC"
+reject_out "loop detected"
 
 echo "loop-test OK"
