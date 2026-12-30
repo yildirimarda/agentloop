@@ -1,0 +1,76 @@
+# PROPOSAL — agentloop on a GitHub-hosted runner.
+#
+# This file is a proposal, not a workflow: agentloop and its agent never write
+# to .github/workflows/. A human applies it:
+#
+#   git mv ci-proposals/agentloop-run.yml .github/workflows/agentloop-run.yml
+#
+# Use it when the loop cannot run where you work (Windows without WSL2) or the
+# laptop sleeps. Read docs/SETUP.md, "Running the loop on a GitHub-hosted
+# runner", first: runner minutes cost money on private repositories, the keys
+# live in repository secrets, and this path has not been run on a real runner
+# by the agentloop maintainers (the Linux-host verification is still open) —
+# start with items = 1.
+#
+# Repository secrets to create (Settings -> Secrets and variables -> Actions):
+#   AGENTLOOP_GH_AGENT_TOKEN   the fine-grained token of the keychain entry gh-agent
+#   OPENROUTER_API_KEY         (OpenCode with OpenRouter) or NVIDIA_API_KEY, ANTHROPIC_API_KEY
+name: agentloop-run
+
+on:
+  workflow_dispatch:
+    inputs:
+      items:
+        description: "How many plan items to do: a number, or all"
+        default: "1"
+      max_cost:
+        description: "Stop after this many dollars (paid engines; empty = no limit)"
+        default: ""
+  # To run on a schedule, uncomment (UTC):
+  # schedule:
+  #   - cron: "0 2 * * 1-5"
+
+# The loop opens and labels pull requests with the gh-agent token, never with
+# GITHUB_TOKEN (pull requests created by GITHUB_TOKEN do not start CI).
+permissions:
+  contents: read
+
+concurrency:
+  group: agentloop-run
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350        # a job may run at most 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the agent image
+        run: ./run.sh --build
+
+      - name: Check the setup
+        env:
+          AGENTLOOP_GH_AGENT_TOKEN: ${{ secrets.AGENTLOOP_GH_AGENT_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: ./run.sh --doctor
+
+      - name: Run the loop
+        env:
+          AGENTLOOP_GH_AGENT_TOKEN: ${{ secrets.AGENTLOOP_GH_AGENT_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ITEMS: ${{ inputs.items }}
+          MAX_COST: ${{ inputs.max_cost }}
+        run: |
+          ./run.sh -n "${ITEMS:-1}" ${MAX_COST:+--max-cost "$MAX_COST"} --no-notify
+
+      - name: What happened
+        if: always()
+        run: ./run.sh --report || true

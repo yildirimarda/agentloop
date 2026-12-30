@@ -242,7 +242,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a product spec that appear in no plan item and in no test file
   - read-only, deterministic (grep of the ids in PLAN.md and the tests directory); exit code 0 always, the listing is the result; with two repos, `--coverage SPEC.md --against ../other-repo/PLAN.md` also lists ids planned on one side only
   - test in tests/loop-test.sh with a fixture spec; document next to the spec template in docs/SETUP.md
-- [ ] Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop on a GitHub-hosted runner, started by hand or on a schedule, for hosts that cannot run it (Windows) or laptops that sleep
+- [x] Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop on a GitHub-hosted runner, started by hand or on a schedule, for hosts that cannot run it (Windows) or laptops that sleep
   - a proposal file only: the agent and the installer never write `.github/workflows/`, a human moves it with `git mv`; secrets come from repository secrets through the documented env-var fallbacks; the run is limited by `--max-cost` and `-n`; the guide covers the cost of runner minutes, the maintainers-only gate and why the keychain is not used
   - install-test asserts the file is installed as a user file and parses as YAML; the guide goes in docs/SETUP.md
 - [ ] Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time, using the existing `--issue N` flow and the maintainers-only trust gate

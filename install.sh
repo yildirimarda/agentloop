@@ -24,7 +24,7 @@
 #                        change nothing
 #   --only GROUPS        install only a subset (comma-separated groups):
 #                          scripts    run.sh, setup-github.sh
-#                          workflows  automerge.yml, release.yml, ci.yml
+#                          workflows  automerge.yml, release.yml, ci.yml, ci-proposals/agentloop-run.yml
 #                          config     opencode.json, Dockerfile.agent, .agents/roles/*.md
 #                          plan       PLAN.md, AGENTS.md
 #                          claude     CLAUDE.md, .mcp.json, .claude/settings.json
@@ -116,6 +116,7 @@ USER_FILES=(
   .agents/roles/architect.md
   .agents/roles/devops.md
   .github/workflows/release.yml
+  ci-proposals/agentloop-run.yml
 )
 GITIGNORE_LINES=(
   "logs/"
@@ -403,6 +404,11 @@ copy_managed() {   # REL [SRC-PATH override, used for profile files]
 copy_user() {   # REL [SRC-PATH override, used for a profile's Dockerfile.agent]
   local rel="$1" src="${2:-$SRC/template/$1}" dest="$TARGET/$1"
   in_template "$rel" "$src" || return 0
+  # a proposal a human already applied (git mv into .github/workflows/) is done:
+  # do not bring it back on every update
+  if [[ "$rel" == ci-proposals/* && ! -e "$dest" && -e "$TARGET/.github/workflows/$(basename "$rel")" ]]; then
+    note "applied    $rel (already in .github/workflows/)"; return
+  fi
   if [[ ! -e "$dest" ]]; then
     (( DRY )) && { note "[dry] install   $rel"; return; }
     mkdir -p "$(dirname "$dest")"; cp "$src" "$dest"; note "installed  $rel"

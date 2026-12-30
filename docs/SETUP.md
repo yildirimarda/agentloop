@@ -1240,6 +1240,47 @@ exits non-zero, so a supervisor with `Restart` would start it again straight
 away; keep `RestartSec` long, or leave the stop-on-blocked default and watch the
 notifications (`--notify`).
 
+### Running the loop on a GitHub-hosted runner
+
+For a Windows host without WSL2, or a laptop that sleeps, the loop can run on a
+GitHub-hosted Linux runner. agentloop ships this as a **proposal**,
+`ci-proposals/agentloop-run.yml` (installed once, never overwritten; once you move
+it, `--update` does not bring it back). Neither the installer nor the agent ever
+writes to `.github/workflows/`, so you apply it yourself:
+
+```
+git mv ci-proposals/agentloop-run.yml .github/workflows/agentloop-run.yml
+```
+
+Then create the repository secrets (Settings, Secrets and variables, Actions):
+`AGENTLOOP_GH_AGENT_TOKEN` (the same fine-grained token as the keychain entry
+`gh-agent`) and the key of your engine (`OPENROUTER_API_KEY`, `NVIDIA_API_KEY` or
+`ANTHROPIC_API_KEY`). Start it from the Actions tab (Run workflow) with `items`
+set to `1`; a `schedule:` block is in the file, commented out. What it does: build
+the agent image, `--doctor`, `./run.sh -n ITEMS` (with `--max-cost` when you give
+one) and `--report` at the end.
+
+Things to know before you rely on it:
+- **It has not been run on a real runner by the agentloop maintainers.** The loop
+  itself is covered by tests and the first real run was on a Mac; the open plan
+  item "Verify the loop on a Linux host and under WSL2" is exactly this. Try one
+  item first and record the result there.
+- **Cost.** Runner minutes are free for public repositories and count against your
+  plan on private ones, and the job has a hard limit of 6 hours (the file sets 350
+  minutes). The image build alone takes a few minutes on every run.
+- **Keys.** They live in repository secrets and reach only that job. There is no
+  keychain on a runner: every secret comes from its environment variable
+  (the table under "Error: secret X not found"). Whoever can start the workflow
+  (write access) can spend them, so keep the repository's collaborators short.
+- **Pull requests use the gh-agent token, never `GITHUB_TOKEN`.** A pull request
+  made by `GITHUB_TOKEN` does not start CI, and nothing would merge. The checkout
+  step therefore sets `persist-credentials: false`.
+- **Concurrency.** One run at a time (a `concurrency` group), and the loop's own
+  maintainers-only gate for text from issues and reviews applies as usual.
+- **Limits that remain:** no macOS or Windows targets (a Linux runner has no
+  Xcode), and a runner is gone when the job ends, so `.agentloop.local` settings
+  must be passed as workflow inputs or `--set` flags in the file.
+
 ## Phase 8 — Ongoing rhythm
 
 ### After each batch
