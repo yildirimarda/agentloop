@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.24.0](https://github.com/yildirimarda/agentloop/compare/v0.23.0...v0.24.0) (2026-12-30)
+
+
+### Features
+
+* --doctor checks a NVIDIA NIM model against the endpoint's model list ([#122](https://github.com/yildirimarda/agentloop/issues/122)) ([c91c706](https://github.com/yildirimarda/agentloop/commit/c91c706107d7dadda82f467b980221c260a6b412))
+* add --continue-on-blocked and a depends: item line ([#123](https://github.com/yildirimarda/agentloop/issues/123)) ([27785c2](https://github.com/yildirimarda/agentloop/commit/27785c2cc59a915b8739f228d571c3d7f25db94d))
+* add --coverage, spec ids missing from the plan and the tests ([#132](https://github.com/yildirimarda/agentloop/issues/132)) ([6a77051](https://github.com/yildirimarda/agentloop/commit/6a77051f3b2af891a5fa100ad5bda13ea8d421e2))
+* add --lint-plan, a read-only review of the open plan items ([#130](https://github.com/yildirimarda/agentloop/issues/130)) ([a83658f](https://github.com/yildirimarda/agentloop/commit/a83658f8eb10178c87ea3509ed5cac43dbb701e3))
+* add --save KEY=VALUE to keep a setting in .agentloop.local ([#120](https://github.com/yildirimarda/agentloop/issues/120)) ([94a2daf](https://github.com/yildirimarda/agentloop/commit/94a2daf56a4b4c506f85c8ae9d43da7f8636600e))
+* add --watch-issues, an issue bot on --issue, and a ten-minute quick start ([#134](https://github.com/yildirimarda/agentloop/issues/134)) ([c7cbf3b](https://github.com/yildirimarda/agentloop/commit/c7cbf3bff0b4208d8dfab57460cea53504625151))
+* add a benchmark harness (tests/bench fixture and scripts/bench.sh) ([#131](https://github.com/yildirimarda/agentloop/issues/131)) ([438b95b](https://github.com/yildirimarda/agentloop/commit/438b95b44e9452bfcfb9e3b30bd04409e145bcf5))
+* add a per-item token cap (MAX_ITEM_TOKENS) enforced by the session watchdog ([#127](https://github.com/yildirimarda/agentloop/issues/127)) ([9074918](https://github.com/yildirimarda/agentloop/commit/9074918328d500d3d02597d32253c94eba76bcc5))
+* add a PR size guard (MAX_PR_LINES) that holds oversized PRs for a human ([#126](https://github.com/yildirimarda/agentloop/issues/126)) ([5ca63db](https://github.com/yildirimarda/agentloop/commit/5ca63db291e14e712f457995a88897d6e5922202))
+* add a risk policy (HUMAN_PATHS and approve: human) that keeps a PR from auto-merging ([#125](https://github.com/yildirimarda/agentloop/issues/125)) ([53f14eb](https://github.com/yildirimarda/agentloop/commit/53f14eb4b7694b4e8947421e8630fe5cc418ce7c))
+* add ESCALATE_MODEL so fix sessions run on a stronger model ([#128](https://github.com/yildirimarda/agentloop/issues/128)) ([81fc038](https://github.com/yildirimarda/agentloop/commit/81fc038c558507ba78b6e3a448aded4eeb4ca023))
+* end a session that repeats the same tool call (LOOP_REPEAT) ([#129](https://github.com/yildirimarda/agentloop/issues/129)) ([daae5d5](https://github.com/yildirimarda/agentloop/commit/daae5d587a94a121bffb70602701cefc65a38760))
+* hold a per-working-tree run lock so two runs cannot collide ([#139](https://github.com/yildirimarda/agentloop/issues/139)) ([d651196](https://github.com/yildirimarda/agentloop/commit/d65119622e649b57988cbb94c29fe8563c1d6773))
+* keep the Mac awake during a run with caffeinate (KEEP_AWAKE) ([#124](https://github.com/yildirimarda/agentloop/issues/124)) ([dbb1e0a](https://github.com/yildirimarda/agentloop/commit/dbb1e0abf7a776d53caf9fd9ac97654191aad275))
+* ship a cloud-run proposal, ci-proposals/agentloop-run.yml, and a guide ([#133](https://github.com/yildirimarda/agentloop/issues/133)) ([a32449e](https://github.com/yildirimarda/agentloop/commit/a32449ef8acfc561242ae8672bb65a1c9893a42a))
+
+
+### Bug Fixes
+
+* give loop-labelled PRs a Conventional Commit title and a body ([#119](https://github.com/yildirimarda/agentloop/issues/119)) ([8335f8f](https://github.com/yildirimarda/agentloop/commit/8335f8fb5378aa3e11f78fe620af7053be0465d9))
+* keep provider-qualified model ids as given in install.sh --model ([#121](https://github.com/yildirimarda/agentloop/issues/121)) ([23a835f](https://github.com/yildirimarda/agentloop/commit/23a835f632d7155ed9687646fa9f74d9f6699822))
+* push from the loop after a fix session that committed without pushing ([#117](https://github.com/yildirimarda/agentloop/issues/117)) ([0457cae](https://github.com/yildirimarda/agentloop/commit/0457cae752a11ca39615714ab142ff4f108892f9))
+* retitle held PRs, check every model in doctor and tighten the lint prompt ([#135](https://github.com/yildirimarda/agentloop/issues/135)) ([b5b5603](https://github.com/yildirimarda/agentloop/commit/b5b56037d582b4bb6926a70a567f5164424781f2))
+
 ## [0.23.0](https://github.com/yildirimarda/agentloop/compare/v0.22.0...v0.23.0) (2026-12-26)
 
 
