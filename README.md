@@ -99,7 +99,9 @@ appends `.gitignore` entries, records the installed version in `.agentloop`,
 and prints the remaining per-project steps (models, `AGENTS.md` project
 reference, `ci.yml`, one `docker build` per machine, keychain, `setup-github.sh`).
 
-Full walkthrough with expected output at every step: **[docs/SETUP.md](docs/SETUP.md)**.
+Ten minutes from an empty repository to the first merged pull request:
+**[docs/SETUP.md#quick-start-about-ten-minutes](docs/SETUP.md#quick-start-about-ten-minutes)**.
+The full walkthrough with expected output at every step: **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## Update a project later
 

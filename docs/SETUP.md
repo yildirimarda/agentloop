@@ -37,8 +37,45 @@ You write the plan once — or have the agent draft it — then run `./run.sh`.
                           repeat
 ```
 
+## Quick start (about ten minutes)
+
+From an empty repository to the first merged pull request. This page is the
+short path; Phases 0 to 8 below are the reference, with the expected output of
+every step. You need Docker (on a Mac: Docker Desktop, or `colima start --vm-type vz --cpu 4 --memory 8 --disk 60`),
+git, and an account with a model provider.
+
+1. **A repository with a `main` branch** (private is fine):
+   `gh repo create my-app --private --clone && cd my-app && git commit --allow-empty -m "chore: init" && git push -u origin main`
+2. **Install the loop** (bash only, nothing else to install):
+   `curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh | bash`
+   (or `agentloop/install.sh /path/to/my-app` from a clone).
+3. **Tell it your project.** Fill the *Project reference* at the bottom of `AGENTS.md`
+   (the test and lint commands), keep the `ci` job of `.github/workflows/ci.yml` green for
+   your stack, and set the model: `./run.sh --save MODEL=openrouter/vendor/model`
+   (`--save` writes `.agentloop.local`; `--set` would only apply to one run).
+4. **Build the agent image once per machine:** `./run.sh --build`.
+5. **One keychain entry per secret** (on Linux or in CI use the environment variables
+   in the table under "Error: secret X not found"):
+   `security add-generic-password -s openrouter -a "$USER" -w 'sk-or-...'`, the same with
+   `-s gh-agent` (a fine-grained token: Contents and Pull requests read and write, Actions read-only,
+   limited to this repository) and `-s gh-admin` (used once, by the next step).
+6. **Publish the setup and lock down GitHub:** `git add -A && git commit -m "chore: install agentloop" && git push`,
+   wait for `ci` to go green on `main`, then `./run.sh --github-setup` (labels and auto-merge;
+   on a private repository of a free account GitHub refuses branch protection and the loop
+   watches CI itself, which is fine). Also tick *Allow GitHub Actions to create and approve pull requests*
+   under Settings, Actions, General, or release-please cannot open its release PR.
+7. **A plan:** write `PLAN.md` items (one self-contained, testable step each, details indented under it)
+   or let the agent draft it with `./run.sh --init "what the app should do"` and merge the plan PR.
+   `./run.sh --lint-plan` points out items that are too vague or too big.
+8. **Check, then run:** `./run.sh --doctor` should end with "ready to run". Then `./run.sh`
+   does the first item, and `./run.sh -n 5` the next five. `./run.sh --report` says what happened
+   and what waits for you.
+
+If something stops, the message says what to do; "Every stop message and what to do" below lists them all.
+
 **Contents**
 
+- [Quick start (about ten minutes)](#quick-start-about-ten-minutes)
 - [Who decides what](#who-decides-what)
 - [Files](#files)
 - **Installation**
@@ -1396,6 +1433,7 @@ keeps going empty is easy to spot and drop.
 | `./run.sh --next` | Dry run: print the next item. No API calls |
 | `./run.sh --skills` | List the skills sessions can load, flag malformed ones. No API calls |
 | `./run.sh --stats` | Per engine/model results from `logs/history.tsv`: merged, merged on first CI, empty sessions, tokens, cost. No API calls |
+| `./run.sh --watch-issues LABEL` | An issue bot on top of `--issue`: polls open issues carrying LABEL (never pull requests), every `--watch MIN` minutes (default 10), and starts one ordinary `./run.sh --issue N` run per issue, one at a time, with your other options (`--model`, `--engine`, …). Skipped: issues whose author is not a maintainer (`--trust-input` lifts that gate, as for `--issue`), issues with an open loop PR (branch `issue/N-…`), and issues handled before — their numbers are kept in `logs/.watch-issues-done`, so a blocked or failed attempt is not retried until you delete the line. After each run the issue gets one comment with the PR link (the PR closes the issue when it merges). `./run.sh --stop` ends it |
 | `./run.sh --coverage SPEC.md [--against OTHER/PLAN.md] [--tests DIR]…` | Which ids of a product spec (`F-01` features, `API-01` endpoints, `T-name` design tokens — the ids of `docs/product-spec-template.md`) appear in no plan item and in no test file. Deterministic (grep), read-only, no docker, GitHub or engine call, exit 0 whatever the result (a missing spec file is the one error). Test directories default to `tests`, `test`, `Tests`, `app/src/test` and `app/src/androidTest` when they exist. With `--against`, also the ids planned in only one of the two plans, for the Android and Apple repositories of one app: `./run.sh --coverage SPEC.md --against ../app-ios/PLAN.md` |
 | `./run.sh --lint-plan` | A read-only review of the open plan items: one session (on `SMALL_MODEL` when set, else the normal model) reads `PLAN.md` and prints one `LINT <item> \| <problem> \| <better item text>` line per weak item — not self-contained, not testable, too big for one session or vague — or `LINT-OK`. It needs a clean working tree, changes nothing (anything the session touches anyway is put back), opens no branch or PR, and makes no GitHub call. A bad plan becomes many bad pull requests; use it before a long run, then fix the items yourself or run `--replan` for a plan PR |
 | `./run.sh --report [html]` | The same history read as a story: result counts, tokens, cost and time, the last 20 items, the most expensive and most retried ones, and what still waits for a human (latest state per item). Read-only: no API, Docker or GitHub call; `html` also writes `logs/report.html` (item text escaped). For live PR state use `gh pr list` |

@@ -93,6 +93,7 @@ SELFTEST_NAME=""
 SELFTEST_XCODE=0
 REPORT_HTML=0
 COVERAGE_SPEC="" COVERAGE_AGAINST="" COVERAGE_TESTS=""
+WATCH_ISSUES_LABEL=""
 SELFTEST_EMULATOR=0
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
@@ -223,6 +224,12 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --watch-issues LABEL  poll open issues carrying LABEL and run "--issue N" for
+                            each, one at a time: maintainers only (--trust-input
+                            lifts that), skipped when a loop PR for the issue is
+                            open or the issue was handled before (see
+                            logs/.watch-issues-done); the issue gets a comment
+                            with the PR link. Interval: --watch MIN (default 10)
       --coverage SPEC.md    list the spec ids (F-01, API-01, T-name) that appear in
                             no plan item and no test file; --against OTHER/PLAN.md
                             also lists ids planned on one side only; --tests DIR
@@ -377,6 +384,18 @@ _gh_set_action() {   # ACTION [NAMES]
   GH_ACTION="$1"
   if [[ -n "${2:-}" ]]; then GH_CHECKS="${GH_CHECKS:+$GH_CHECKS,}$2"; fi
 }
+# --watch-issues starts one ordinary "--issue N" run per issue; those runs get
+# the caller's other options (model, engine, ...), so keep them before parsing.
+WI_PASS=()
+_wi_skip=0
+for _a in "$@"; do
+  if (( _wi_skip )); then _wi_skip=0; continue; fi
+  case "$_a" in
+    --watch-issues) _wi_skip=1 ;;
+    *) WI_PASS[${#WI_PASS[@]}]="$_a" ;;
+  esac
+done
+
 while (( $# )); do
   case "$1" in
     -n|--tasks)     COUNT="${2:?-n needs a value}"; shift 2 ;;
@@ -397,6 +416,7 @@ while (( $# )); do
     --next)         MODE="next"; shift ;;
     --skills)       MODE="skills"; shift ;;
     --stats)        MODE="stats"; shift ;;
+    --watch-issues) MODE="watchissues"; WATCH_ISSUES_LABEL="${2:?--watch-issues needs a label}"; shift 2 ;;
     --coverage)     MODE="coverage"; COVERAGE_SPEC="${2:?--coverage needs a spec file, e.g. SPEC.md}"; shift 2 ;;
     --against)      COVERAGE_AGAINST="${2:?--against needs the PLAN.md of the other repository}"; shift 2 ;;
     --tests)        COVERAGE_TESTS="$COVERAGE_TESTS${2:?--tests needs a directory}"$'\n'; shift 2 ;;
@@ -3902,6 +3922,54 @@ EOF
   fi
 }
 
+# --watch-issues LABEL: an issue bot on top of --issue. Each poll lists the
+# open issues with the label (never pull requests); an issue is skipped when its
+# author is not a maintainer (unless --trust-input), when a loop PR for it is
+# open (branch issue/N-...) or when it was handled before (its number is in
+# logs/.watch-issues-done, so a blocked or failed attempt is not retried until
+# you delete the line). Each issue runs as its own "run.sh --issue N" with the
+# caller's other options, then gets one comment with the PR link.
+watch_issues() {
+  local label="$1" interval="$WATCH_MIN" done_file="logs/.watch-issues-done" listing heads n assoc login url said=""
+  (( interval > 0 )) || interval=10
+  mkdir -p logs 2>/dev/null || true
+  info "--watch-issues: polling issues labelled '$label' every ${interval}m (./run.sh --stop to end)"
+  while :; do
+    if [[ -f "$STOP_FILE" ]]; then
+      rm -f "$STOP_FILE"; echo "stop requested (./run.sh --stop) — ending --watch-issues."; return 0
+    fi
+    listing="$(gh_c api "repos/{owner}/{repo}/issues?state=open&labels=$label&per_page=50" \
+      --jq '.[] | select(.pull_request == null) | [.number, .author_association, .user.login] | @tsv' 2>/dev/null || true)"
+    heads="$(gh_c pr list --state open --json headRefName -q '.[].headRefName' 2>/dev/null || true)"
+    while IFS=$'\t' read -r n assoc login; do
+      [[ "$n" =~ ^[0-9]+$ ]] || continue
+      if [[ -f "$done_file" ]] && grep -qx "$n" "$done_file"; then continue; fi
+      if grep -q "^issue/$n-" <<< "$heads"; then
+        case "$said" in *" open$n "*) ;; *) info "skipped #$n: a loop PR for it is already open"; said="$said open$n " ;; esac
+        continue
+      fi
+      if ! trusted_association "$assoc" && (( ! TRUST_INPUT )); then
+        case "$said" in *" trust$n "*) ;; *) info "skipped #$n: opened by @$login ($assoc), not a maintainer (read it; --trust-input lifts the gate)"; said="$said trust$n " ;; esac
+        continue
+      fi
+      rule; echo "--watch-issues: issue #$n"; rule
+      echo "$n" >> "$done_file"
+      bash "$REPO_DIR/run.sh" --issue "$n" ${WI_PASS[@]+"${WI_PASS[@]}"} || info "the --issue $n run ended with exit code $? (the issue will not be retried)"
+      git switch "$BASE_BRANCH" --quiet 2>/dev/null || true
+      url="$(gh_c pr list --state all --json url,headRefName -q ".[] | select(.headRefName | startswith(\"issue/$n-\")) | .url" 2>/dev/null | head -1 || true)"
+      if [[ -n "$url" ]]; then
+        gh_c issue comment "$n" --body "agentloop worked on this issue and opened $url — the pull request closes the issue when it merges." >/dev/null 2>&1 \
+          && info "commented on #$n with the PR link" || info "could not comment on #$n"
+      fi
+      if [[ -f "$STOP_FILE" ]]; then break; fi
+    done <<< "$listing"
+    if [[ -f "$STOP_FILE" ]]; then
+      rm -f "$STOP_FILE"; echo "stop requested (./run.sh --stop) — ending --watch-issues."; return 0
+    fi
+    sleep $(( interval * ${AGENTLOOP_SLEEP_UNIT:-60} ))
+  done
+}
+
 prompt_lint() {
 cat <<'EOF'
 You are reviewing the OPEN items of PLAN.md (the lines that start with "- [ ]")
@@ -4343,6 +4411,8 @@ case "$MODE" in
     do_replan; exit $? ;;
   lint)
     do_lint_plan; exit $? ;;
+  watchissues)
+    watch_issues "$WATCH_ISSUES_LABEL"; exit $? ;;
   task)
     [[ -n "$ARG_TEXT" ]] || die "--task needs text"
     rule; echo "MODE: task — one-off"; rule

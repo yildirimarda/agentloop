@@ -245,10 +245,10 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop on a GitHub-hosted runner, started by hand or on a schedule, for hosts that cannot run it (Windows) or laptops that sleep
   - a proposal file only: the agent and the installer never write `.github/workflows/`, a human moves it with `git mv`; secrets come from repository secrets through the documented env-var fallbacks; the run is limited by `--max-cost` and `-n`; the guide covers the cost of runner minutes, the maintainers-only gate and why the keychain is not used
   - install-test asserts the file is installed as a user file and parses as YAML; the guide goes in docs/SETUP.md
-- [ ] Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time, using the existing `--issue N` flow and the maintainers-only trust gate
+- [x] Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time, using the existing `--issue N` flow and the maintainers-only trust gate
   - polls like `--watch`; skips issues that already have an open PR from the loop; comments on the issue with the PR link; never touches an issue from a non-maintainer
   - test in tests/loop-test.sh with the gh stub: labelled issue, already handled issue, non-maintainer issue
-- [ ] Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to the first merged pull request, with the three things the first real run needed (a bash-only install, a build once, one keychain entry)
+- [x] Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to the first merged pull request, with the three things the first real run needed (a bash-only install, a build once, one keychain entry)
   - every command checked against `./run.sh --help` and `./install.sh --help`; the long phases stay as the reference below it; README.md links to it first
 
 ## Discovered
