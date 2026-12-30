@@ -2514,7 +2514,7 @@ size_hold() {   # $1 pr number
   local a d f total=0
   while IFS=$'\t' read -r a d f; do
     [[ "$a" =~ ^[0-9]+$ && "$d" =~ ^[0-9]+$ ]] || continue
-    case "${f##*/}" in *.lock|package-lock.json|pnpm-lock.yaml|yarn.lock|go.sum|Package.resolved) continue ;; esac
+    case "${f##*/}" in *.lock|package-lock.json|pnpm-lock.yaml|go.sum|Package.resolved) continue ;; esac
     if grep -Eq ': (set|true)$' <<< "$(git check-attr linguist-generated -- "$f" 2>/dev/null)"; then continue; fi
     total=$(( total + a + d ))
   done <<< "$(gh_c pr view "$1" --json files -q '.files[] | "\(.additions)\t\(.deletions)\t\(.path)"' 2>/dev/null || true)"
