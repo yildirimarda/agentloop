@@ -2336,6 +2336,8 @@ if command -v jq >/dev/null 2>&1; then
   run_sh --doctor -m nvidia-nim/nvidia/nemotron-gone
   [[ "$RC" == 1 ]] || fail "doctor nim: a model missing from the list must fail it (got $RC)"
   expect_out "✖ nvidia/nemotron-gone is not in NVIDIA NIM's model list"
+  run_sh --doctor -m nvidia-nim/nvidia/nemotron-listed --escalate-model nvidia-nim/nvidia/nemotron-gone
+  expect_out "✖ nvidia/nemotron-gone is not in NVIDIA NIM's model list" "doctor: the escalation model was not checked"
   FAKE_NIM=offline run_sh --doctor -m nvidia-nim/nvidia/nemotron-gone
   expect_out "nvidia-nim models not checked: no usable answer"
   reject_out "✖ nvidia/nemotron-gone" "an offline endpoint must not fail the model"
@@ -2436,6 +2438,7 @@ expect_out "held for a human (it changes work-agent-add-the-first-feature"
 expect_out "STOPPING: PR #1 is held for a human"
 expect_out "not labelled 'automated'"
 grep -qx automated "$FAKE_STATE/gh/pr/1/labels" && fail "risk paths: a held PR still carries the automated label"
+expect_out "PR #1 title set to: feat: work on agent-add-the-first-feature"
 grep -q "gh pr comment 1" "$FAKE_STATE/gh_calls" || fail "risk paths: no comment explains the hold"
 [[ "$(git --git-dir="$FAKE_REMOTE" show main:PLAN.md | grep -c '^- \[x\]')" == 0 ]] || fail "risk paths: a held PR must not merge"
 new_project risk-paths-clear

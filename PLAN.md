@@ -277,4 +277,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Ship the full set of starter roles in `.agents/roles/` (log of the work, done in one pull request)
   - added to the existing `tester` and `analyst`: `developer`, `reviewer`, `security`, `debugger`, `refactorer`, `docs`, `architect`, `devops`; all are user files in USER_FILES, asserted in tests/install-test.sh together with a guard that every role file in template/.agents/roles is listed there
   - the earlier features this builds on: per-item `verify:` (#110), `role:` (#112) and `--report` (#113)
-
+- [x] Fix what the second real run showed (log of the work, done in one pull request)
+  - a PR held for a human (`approve: human`, `HUMAN_PATHS`) or labelled `blocked` kept its branch-name title, so its squash merge would not have counted for release-please: it now gets the same Conventional Commit title as a labelled PR
+  - `--doctor` checked only `MODEL` and `FALLBACK_MODELS` against NVIDIA NIM: it now also checks `ESCALATE_MODEL` and `REVIEW_MODEL`
+  - the `--lint-plan` prompt asks for the findings only (a real model added a summary sentence and repeated its line)
+  - seen working with a real model (NVIDIA NIM nemotron): `--save`, the doctor NIM check, `--lint-plan` (found the one vague item), `--coverage`, Conventional titles on merged PRs, `approve: human` and `HUMAN_PATHS` holds with a comment, `--continue-on-blocked` and `depends:` ending with the list of held PRs and exit 1
