@@ -283,3 +283,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - the `--lint-plan` prompt asks for the findings only (a real model added a summary sentence and repeated its line)
   - seen working with a real model (NVIDIA NIM nemotron): `--save`, the doctor NIM check, `--lint-plan` (found the one vague item), `--coverage`, Conventional titles on merged PRs, `approve: human` and `HUMAN_PATHS` holds with a comment, `--continue-on-blocked` and `depends:` ending with the list of held PRs and exit 1
   - the second real run is recorded in docs/SETUP.md (Recorded results)
+- [x] Review all documentation against the code after Milestones 12 to 15 (log of the work, one pull request)
+  - README: engines paragraph (NVIDIA NIM), the "stays in bounds" and unattended bullets, the install and update tables (roles, cloud proposal), per-item lines as a list with ten roles, the roadmap (it still stopped at Milestone 11)
+  - SETUP: file tree, quick reference and health check, Phase 7 and 8 practices, three new stop messages, the profile settings keys, `--stall-timeout`; ENGINES: the token and tool-call readers added to the engine checklist; the spec template mentions `--coverage`
+  - guards in tests/install-test.sh: every setting key of run.sh and every flag the quick start shows must be documented or exist

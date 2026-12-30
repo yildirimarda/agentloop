@@ -6,7 +6,8 @@ HOW TO USE THIS FILE
   The spec is the single source of truth for WHAT the app does; each repo's PLAN.md says HOW and in
   which order that platform builds it (see "Deriving a PLAN.md" in docs/SETUP.md).
 - Every feature, endpoint and token has a stable ID (F-01, API-01, T-color-primary). PLAN.md items cite
-  these IDs, so "done" is checkable and the two platforms stay comparable.
+  these IDs, so "done" is checkable and the two platforms stay comparable
+  (`./run.sh --coverage SPEC.md --against ../other-repo/PLAN.md` lists what no plan item or test mentions).
 - Write for an agent that has never seen the app: concrete values, no "etc.", no "as usual".
 - Delete these comments and any section that does not apply (say "none" rather than leaving it empty).
 -->

@@ -6,8 +6,8 @@ a Docker sandbox, runs the project's own tests, opens a pull request, and
 stops. CI gates the merge; GitHub merges and releases. Then the loop takes the
 next item — including items the agent discovered and added itself.
 
-Three engines behind one flag: **OpenCode + free OpenRouter models**
-(default), **Claude Code + Anthropic models** (`--engine claude`), or
+Three engines behind one flag: **OpenCode** (default) with free OpenRouter
+models or NVIDIA NIM models, **Claude Code + Anthropic models** (`--engine claude`), or
 **Codex CLI + OpenAI models** (`--engine codex`). Same plan, same contract,
 same loop — see [the engine contract](docs/ENGINES.md).
 
@@ -37,9 +37,12 @@ same loop — see [the engine contract](docs/ENGINES.md).
 - **It heals itself.** A red PR gets its failing CI log handed back to the
   agent (`--ci-retries`); a session that produced nothing switches to the next
   model (`--fallback-models`) — free endpoints churn. `--verify` runs your
-  tests locally first (one fix session before CI); `--review` lets a second
-  model check each PR; work that was committed but never turned into a PR is
-  pushed and opened from bash, flagged `blocked`.
+  tests locally first (one fix session before CI, pushed by the loop if the
+  model forgets); `--escalate-model` runs fix sessions on a stronger model;
+  `--review` lets a second model check each PR; work that was committed but
+  never turned into a PR is pushed and opened from bash, flagged `blocked`.
+  Every PR the loop labels gets a Conventional Commit title, so release-please
+  counts the squash merge.
 - **It respects free-tier quotas.** `--rpm/--rpd/--tpm/--tpd/--itpm/--otpm` (off
   by default) pause the session container just before a request would break a
   limit instead of failing with a 429. Every run ends with the task it was on
@@ -56,15 +59,23 @@ same loop — see [the engine contract](docs/ENGINES.md).
   token, branch protection — plus a git guard in every container that refuses
   force pushes, pushes to `main` and pushes carrying a secret, and a
   maintainers-only gate on text from GitHub issues and reviews.
+- **It stays in bounds.** `HUMAN_PATHS` (migrations, auth, lockfiles, …) and an
+  `approve: human` item line keep a risky PR from auto-merging; `MAX_PR_LINES`
+  holds an oversized one; `MAX_ITEM_TOKENS` ends a session that burns too many
+  tokens and `LOOP_REPEAT` one that repeats the same call; `--continue-on-blocked`
+  lets the run go on past a PR that waits for you.
 - **It fits GitHub work.** `--issue 42` turns an issue into a PR that closes it;
+  `--watch-issues LABEL` does that for every labelled issue from a maintainer;
   `--address-review 17` has the agent work through your review comments,
   including on plan PRs.
 - **It is operable.** `--doctor` checks every precondition (models and free
   quota included), `--stats` shows per-model results, `--report` tells what
   the loop did (cost, retries, what waits for you), `--lint-plan` has a cheap
   model point out weak plan items before they cost a run, `--coverage SPEC.md`
-  lists the spec ids no plan item or test mentions, `--notify` pings you,
-  `--stop` ends a run cleanly, `--max-cost` caps paid engines.
+  lists the spec ids no plan item or test mentions, `--save` keeps a setting,
+  `--notify` pings you, `--stop` ends a run cleanly, `--max-cost` caps paid
+  engines. On macOS an overnight run keeps the Mac awake (`caffeinate`), and
+  `scripts/bench.sh` measures whether a change helped on a fixed plan.
 - **It builds apps, not just services.** Platform profiles add Android
   (Kotlin, Compose) and Apple (Swift, SwiftUI for iOS and macOS): a matching
   image, quiet build wrappers, skills, a verify gate, and a throwaway macOS VM
@@ -111,7 +122,8 @@ curl -fsSL .../install.sh | bash -s -- --update --ref v0.2.0
 
 Managed files (`run.sh`, `setup-github.sh`, `automerge.yml`) are refreshed in
 place. Files you own (`PLAN.md`, `AGENTS.md`, `opencode.json`,
-`Dockerfile.agent`, `release.yml`) are never overwritten — if the template
+`Dockerfile.agent`, `release.yml`, the roles in `.agents/roles/` and the
+`ci-proposals/agentloop-run.yml` proposal) are never overwritten — if the template
 version changed, it lands next to yours as `<file>.agentloop-new` so you can
 diff and adopt what you want. An existing `ci.yml` is never touched at all.
 The installer also has `--check` (installed vs newest release, changes
@@ -133,6 +145,8 @@ Three file classes — **nothing of yours is ever silently overwritten**:
 | `CLAUDE.md` | **merged** | Your content stays; an `@AGENTS.md` import line is appended (once) |
 | `.mcp.json` | **merged** | The `graphify` server is added alongside your existing MCP servers |
 | `.claude/settings.json` | **merged** | Our deny rules are unioned into yours; your allow/deny/other keys survive |
+| `.agents/roles/*.md` (ten starter roles) | yours | Kept; edit them freely. A plan item picks one with `role: NAME` |
+| `ci-proposals/agentloop-run.yml` | yours | A proposal to run the loop on a GitHub-hosted runner; never written into `.github/workflows/` (you apply it with `git mv`), and not brought back by `--update` once applied |
 | `PLAN.md` | yours | Never touched, never even offered a `.agentloop-new` — your plan is authoritative |
 | `AGENTS.md` | yours | Kept. If the *template* version changed since your install, the new one lands as `.agentloop-new` to diff |
 | `opencode.json` | yours | Same |
@@ -249,15 +263,23 @@ What you can build depends on where the platform's toolchain can run:
 
 ## Optional per-item lines
 
-Under any `PLAN.md` item, indented lines can steer that item alone; items
-without them run exactly as before: `engine:` and `model:` (route to another
-engine or model), `verify: COMMAND` (a check that proves this one item, run in
-the container, one fix session, red means the PR is `blocked`) and `role: NAME`
-(load `.agents/roles/NAME.md`; starter roles `tester` and `analyst`) and
-`approve: human` (the PR is not labelled `automated`, so it waits for you; the
-setting `HUMAN_PATHS` does the same by file path), `depends: TEXT` (wait while another open item contains TEXT; for
-`--continue-on-blocked`, which keeps the run going past a blocked PR). Details in
-[docs/SETUP.md](docs/SETUP.md#optional-lines-under-a-plan-item).
+Under any `PLAN.md` item, indented `- key: value` lines can steer that item
+alone; items without them run exactly as before:
+
+- `engine:` and `model:` route the item to another engine or model.
+- `role: NAME` loads `.agents/roles/NAME.md` (ten starter roles: developer,
+  tester, analyst, reviewer, security, debugger, refactorer, docs, architect,
+  devops; a role file may start with `model: ID`).
+- `verify: COMMAND` is a check that proves this one item, run in the container
+  after the project gate; one fix session, and red means the PR is `blocked`.
+- `approve: human` keeps this item's PR from auto-merging (not labelled
+  `automated`, a comment says why); the setting `HUMAN_PATHS` does the same by
+  file path for every item.
+- `depends: TEXT` holds the item back while another open item contains TEXT;
+  meant for `--continue-on-blocked`, which keeps the run going past a PR that
+  waits for you.
+
+Details in [docs/SETUP.md](docs/SETUP.md#optional-lines-under-a-plan-item).
 
 ## Design in one paragraph
 
@@ -310,9 +332,18 @@ Releases are cut by release-please from conventional commits; install with
 ## Roadmap
 
 See [PLAN.md](PLAN.md) — this repo develops itself with its own loop:
-`./install.sh . --update && ./run.sh`. Milestones 8 to 11 added the platform
-profiles (Android, Apple), `--selftest`, the host verify gate and the Tart-based
-Xcode builds, and recorded that the Android emulator cannot run in the arm64 Linux image.
+`./install.sh . --update && ./run.sh`. What the milestones added so far: the
+three engines, skills, rate limits and free-tier operation (1 to 7); the platform
+profiles for Android and Apple, `--selftest`, the host verify gate and Tart-based
+Xcode builds, with the finding that the Android emulator cannot run in the arm64
+Linux image (8 to 11); and, after the first two real end-to-end runs, the
+per-item `verify:`, `role:`, `approve:` and `depends:` lines, `--report`,
+`--lint-plan`, `--coverage`, `--save`, `--watch-issues`, the risk policy, size
+and token guards, escalation, the loop detector, the benchmark and a cloud-run
+proposal (12 to 15; the findings are in
+[Recorded results](docs/SETUP.md#recorded-results)). Still open, all optional: a
+fourth engine, validating Codex end to end, a remote-Mac verify script, a
+multi-architecture Swift image, and verifying the loop on Linux and WSL2.
 
 ## License
 

@@ -146,6 +146,9 @@ repo/
 ├── AGENTS.md                      the workflow contract (every engine)
 ├── .agents/skills/                on-demand playbooks: agentloop-* (managed)
 │                                  plus your own / ones sessions recorded
+├── .agents/roles/                 ten starter roles for the per-item role: line (yours)
+├── ci-proposals/agentloop-run.yml a proposal to run the loop on a GitHub runner (yours)
+├── .agentloop.local               per-machine settings, gitignored (written by --save)
 ├── CLAUDE.md                      one-line import of AGENTS.md for Claude Code
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
@@ -168,7 +171,8 @@ Step by step into a real repository. Every step has an expected output and what
 to do when it doesn't appear.
 
 Total time: about 90 minutes, roughly half of it waiting on a Docker build and a
-CI run. You can stop after any phase and pick up later.
+CI run. You can stop after any phase and pick up later. In a hurry, the
+[quick start](#quick-start-about-ten-minutes) at the top is the short path.
 
 Conventions: `$` lines are what you type, everything else is what you should see.
 Version numbers in expected output are illustrative — yours will differ.
@@ -1189,6 +1193,8 @@ $ ./run.sh -n all --max-growth 20     # young project, expect more discovery
 $ ./run.sh -n 5 --no-discover         # strict: consume the plan, add nothing
 $ ./run.sh -n 5 -m openrouter/x/y     # try another model for one run
 $ ./run.sh -n 5 --timeout 40          # slow CI
+$ ./run.sh -n all --continue-on-blocked  # a PR that waits for you does not stop the run
+$ ./run.sh -n all --escalate-model openrouter/x/strong  # fix sessions on a stronger model
 ```
 
 Long runs, unattended:
@@ -1323,10 +1329,16 @@ Things to know before you rely on it:
 ### After each batch
 
 ```
+$ ./run.sh --report                           # what the loop did, and what waits for you
 $ gh pr list --label blocked                  # needs you
 $ gh pr list --state merged --limit 20        # what shipped
 $ ./run.sh --next                             # where the plan stands
+$ ./run.sh --lint-plan                        # before the next batch: weak items?
 ```
+
+PRs held for a human (`approve: human`, `HUMAN_PATHS`, `MAX_PR_LINES`) carry no
+`automated` label and a comment saying why. Read them, then add the `automated`
+label yourself to let them merge.
 
 `blocked` PRs are the agent telling you it hit something it couldn't resolve in
 three attempts. The description says what it tried. Usually the item was
@@ -1422,7 +1434,7 @@ keeps going empty is easy to spot and drop.
 | Command | What it does |
 |---|---|
 | `./run.sh` | Next unchecked item in `PLAN.md` |
-| `./run.sh -n 5` | Next 5 items, then stop |
+| `./run.sh -n 5` | Next 5 items, then stop (`--tasks 5` is the long form) |
 | `./run.sh -n all` | Until the plan is complete |
 | `./run.sh --init "desc"` | Draft `PLAN.md` + scaffolding for a new project |
 | `./run.sh --init -f brief.md` | Same, description read from a file |
@@ -1468,6 +1480,7 @@ keeps going empty is easy to spot and drop.
 | `--headroom` | off | (opencode engine) route the session through an in-container Headroom proxy that compresses old tool outputs before they reach the model. Persist with `HEADROOM=1` in `.agentloop.local` |
 | `--no-wait` | off | Rarely — `main` goes stale and items can repeat |
 | `--timeout N` | 45 | CI takes longer than 45 minutes |
+| `--stall-timeout N` | 45 (0 = off) | Kill a session that has produced no output for N minutes, a hung model or API (`STALL_MIN`) |
 | `-m ID` | from config | Trying a different model for one run |
 | `--fallback-models A,B` | none | Free endpoints churn and rate-limit. When a session yields nothing (no commits, no PR), the item is redone with the next model, which then stays for the rest of the run (`FALLBACK_MODELS=` in `.agentloop.local`) |
 | `--verify CMD` | off | Local gate: after each session `CMD` runs in the container; a red result gets ONE fix session (output clipped like CI logs) before the PR goes to CI; still red = CI decides (`VERIFY_CMD=...`) |
@@ -1489,9 +1502,11 @@ keeps going empty is easy to spot and drop.
 `MODEL`, `SMALL_MODEL`, `FALLBACK_MODELS`, `CI_RETRIES`, `TIMEOUT_MIN`,
 `STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `KEEP_AWAKE`, `HUMAN_PATHS`, `MAX_PR_LINES`, `MAX_ITEM_TOKENS`, `ESCALATE_MODEL`, `LOOP_REPEAT`, `HEADROOM`, `AMBITIOUS`,
 `WAIT`, `DISCOVER`, `LEARN`, `USE_GRAPH`, `GRAPH_CONTEXT`, `GRAPH_BUDGET`,
-`GIT_GUARD`, `BASE_BRANCH`, `MAX_COST`, `VERIFY_CMD`, `REVIEW_MODEL`,
+`GIT_GUARD`, `BASE_BRANCH`, `MAX_COST`, `VERIFY_CMD`, `HOST_VERIFY_CMD`, `REVIEW_MODEL`,
 `WATCH_MIN`, `NOTIFY`, `RPM`, `RPD`, `TPM`, `TPD`, `ITPM`, `OTPM`, `RATE_CACHE`,
-`RETRY_ERR`, `RETRY_WAIT`. Booleans
+`RETRY_ERR`, `RETRY_WAIT`, and the platform-profile keys `PROFILE`, `PLATFORM`,
+`DOCKER_MEMORY`, `DOCKER_CPUS`, `CACHE_VOLUMES`, `NEED_CMDS`, `NEED_DISK_GB`,
+`TART_IMAGE`, `TART_CPUS`, `TART_MEMORY` (explained in the README's mobile section). Booleans
 take 1/0, true/false, yes/no or on/off. A last line without a trailing newline
 is read, one pair of surrounding quotes is stripped, and an unknown key prints
 a warning instead of being silently ignored. The same keys work on the command
@@ -1986,6 +2001,29 @@ the merge timeout. Read the description: what it tried, what happened, what it
 needs. Then fix the item in `PLAN.md`, or reply with review comments and run
 `./run.sh --address-review N`.
 
+### `STOPPING: PR #N is held for a human (…)`
+
+The risk policy did its job: the PR changes a file matching `HUMAN_PATHS`, its
+plan item says `approve: human`, or it is larger than `MAX_PR_LINES`. The loop did
+not label it `automated`, so it will not auto-merge, and left one comment with the
+reason. Review it; to let it merge, add the `automated` label yourself. With
+`--continue-on-blocked` the run goes on instead of stopping, and the closing box
+lists these PRs (exit code 1).
+
+### `✖ agent stopped by watchdog: item token cap reached …` / `… loop detected: the same tool call N times …`
+
+`MAX_ITEM_TOKENS` or `LOOP_REPEAT` ended the session: the item used more tokens than
+the cap, or the model repeated one tool call N times in a row. The work branch is
+kept (`./run.sh --resume`). Usually the item is too big or too vague (`./run.sh --lint-plan`
+says which): split it, or raise the setting if the work was legitimate. No fallback
+model is tried after a token cap, because the cap is per item.
+
+### `No item can run: every open item is blocked or waits on one that is not merged.`
+
+With `--continue-on-blocked` or `depends:` lines, every remaining open item is either a
+PR that waits for you or depends on one. Merge or close the waiting PRs, or fix the
+plan, and run again; items that waited on a merged item run on the next run.
+
 ### `STOPPING: PR #N did not merge.`
 
 Timed out or the PR was closed. Check:
@@ -2292,8 +2330,14 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 ./run.sh --address-review 17  # work through review comments on PR #17
 ./run.sh --replan             # restructure the plan
 ./run.sh --stop               # (other terminal) finish this item, then stop
+./run.sh --resume             # carry on with the work branch a failed run kept
 ./run.sh --doctor             # can a run start?
+./run.sh --lint-plan          # which open plan items are too vague or too big?
+./run.sh --coverage SPEC.md   # spec ids no plan item or test mentions
+./run.sh --report             # what did the loop do, what waits for me?
 ./run.sh --stats              # how are runs going, per model?
+./run.sh --save KEY=VALUE     # keep a setting in .agentloop.local (--set: this run only)
+./run.sh --watch-issues bug   # turn labelled issues into PRs, one at a time
 ./run.sh --skills             # what can sessions load?
 ./run.sh --build              # rebuild the image after Dockerfile changes
 ./run.sh --reindex            # rebuild the graph
@@ -2305,6 +2349,8 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 | File | When |
 |---|---|
 | `PLAN.md` | Adding work, fixing order, pruning |
+| `.agentloop.local` | Per-machine settings (use `./run.sh --save`) |
+| `.agents/roles/<name>.md` | A role a plan item can pick with `role:` |
 | `AGENTS.md` → Project reference | Commands changed |
 | `.agents/skills/<name>/SKILL.md` | A procedure every session should know (not `agentloop-*`) |
 | `opencode.json` | Changing model or guardrails |
@@ -2325,6 +2371,7 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 ```bash
 ./run.sh --doctor   # can a run start? (docker, image, secrets, token, labels, models)
 ./run.sh --stats    # how are the runs going? (merged, first-try CI, empty sessions, cost)
+./run.sh --report   # what did the loop do, and what waits for you? (held and blocked PRs)
 ./run.sh --next     # where does the plan stand?
 ```
 
