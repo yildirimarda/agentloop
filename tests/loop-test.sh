@@ -2620,4 +2620,43 @@ reject_out "draft" "bench table: a non-item row was counted"
 set +e; bash "$BENCH" --table "$TMP/nope.tsv" > "$OUT" 2>&1; RC=$?; set -e
 [[ "$RC" == 1 ]] || fail "bench table: a missing history must exit 1 (got $RC)"
 
+# ── 75. --coverage: spec ids missing from the plan and from the tests; optional second plan ─
+new_project coverage
+printf '%s\n' '| F-01 | Sign in |' '| F-02 | Sign out |' '| F-03 | Profile |' '| API-01 | login |' \
+  'dates use ISO-8601; placeholder F-xx; token T-color-primary' > "$PROJ/SPEC.md"
+printf '%s\n' '# Plan' '- [ ] Do F-01 and API-01' '  - also covers F-02' '- [x] An old one: F-10' > "$PROJ/PLAN.md"
+mkdir -p "$PROJ/tests"
+printf '%s\n' 'def test_signin():' '    # F-01 with T-color-primary' '    pass' > "$PROJ/tests/test_a.py"
+printf '%s\n' '# Plan' '- [ ] The other platform: F-03 and F-01' > "$TMP/coverage-other.md"
+run_sh --coverage SPEC.md
+[[ "$RC" == 0 ]] || fail "coverage: exited $RC"
+expect_out "coverage of SPEC.md: 5 spec id(s)"
+expect_out "in no plan item (2 of 5):"
+_np="$(grep -A3 'in no plan item' "$OUT")"
+grep -q 'F-03' <<< "$_np" || fail "coverage: F-03 not listed as unplanned"
+grep -q 'T-color-primary' <<< "$_np" || fail "coverage: the token is not listed as unplanned"
+expect_out "in no test file (3 of 5):"
+_nt="$(sed -n '/in no test file/,$p' "$OUT")"
+grep -q 'API-01' <<< "$_nt" || fail "coverage: API-01 must be untested"
+grep -q 'F-01' <<< "$_nt" && fail "coverage: F-01 is tested and must not be listed"
+grep -q 'T-color-primary' <<< "$_nt" && fail "coverage: T-color-primary is in a test and must not be listed"
+reject_out "F-10" "coverage: an id that is not in the spec was listed"
+reject_out "ISO-8601" "coverage: a look-alike was counted as an id"
+reject_out "F-xx" "coverage: a placeholder was counted as an id"
+run_sh --coverage SPEC.md --against "$TMP/coverage-other.md"
+[[ "$RC" == 0 ]] || fail "coverage --against: exited $RC"
+_here="$(sed -n '/planned here but not in/,/planned in/p' "$OUT")"
+grep -q 'API-01' <<< "$_here" && grep -q 'F-02' <<< "$_here" || fail "coverage --against: the ids planned only here are wrong"
+_there="$(sed -n '/planned in .* but not here/,$p' "$OUT")"
+grep -q 'F-03' <<< "$_there" || fail "coverage --against: F-03 is planned only in the other plan"
+run_sh --coverage SPEC.md --tests tests --tests nowhere
+expect_out "warning: test directory not found: nowhere"
+run_sh --coverage MISSING.md
+[[ "$RC" == 1 ]] || fail "coverage: a missing spec must exit 1 (got $RC)"
+printf '%s\n' 'nothing with ids' > "$PROJ/EMPTY.md"
+run_sh --coverage EMPTY.md
+[[ "$RC" == 0 ]] || fail "coverage: a spec without ids exited $RC"
+expect_out "no spec ids"
+[[ ! -s "$FAKE_STATE/docker_calls" && ! -s "$FAKE_STATE/gh_calls" && ! -s "$FAKE_STATE/engine_calls" ]] || fail "coverage: made a docker, GitHub or engine call"
+
 echo "loop-test OK"
