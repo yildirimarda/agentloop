@@ -222,6 +222,10 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --lint-plan           a read-only session (SMALL_MODEL when set) scores every
+                            open plan item for being self-contained, testable and
+                            small enough for one session; prints findings only,
+                            never edits PLAN.md
       --escalate-model ID   run fix sessions (CI, verify, conflicts) on this model
                             once the item's first attempt failed; same engine;
                             an item with its own model/role keeps it
@@ -373,6 +377,7 @@ while (( $# )); do
     -n|--tasks)     COUNT="${2:?-n needs a value}"; shift 2 ;;
     --init)         MODE="init"; shift ;;
     --replan)       MODE="replan"; shift ;;
+    --lint-plan)    MODE="lint"; shift ;;
     --task)         MODE="task"; ARG_TEXT="${2:?--task needs text}"; shift 2 ;;
     --issue)        MODE="issue"; ISSUE_NUM="${2:?--issue needs an issue number}"; shift 2 ;;
     --address-review) MODE="review"; REVIEW_PR="${2:?--address-review needs a PR number}"; shift 2 ;;
@@ -3836,6 +3841,63 @@ EOF
   fi
 }
 
+prompt_lint() {
+cat <<'EOF'
+You are reviewing the OPEN items of PLAN.md (the lines that start with "- [ ]")
+for an autonomous coding loop. Each open item will be handed, alone, to a fresh
+coding session that has only the item text, its indented detail lines and the
+repository. Judge whether that is enough for the session to succeed.
+
+This is a read-only review. Do NOT edit any file and do NOT create branches,
+commits or pull requests. Read PLAN.md, and look at the repository only when
+you need it to judge how big an item is. Then print your findings as plain text.
+
+An item is WEAK when it is:
+- not self-contained: it needs knowledge, or the result of another item, that
+  neither the item nor its detail lines state;
+- not testable: nothing says how anyone would tell that it is done;
+- too big for one session: several independent changes, or a whole subsystem;
+- vague: "improve", "clean up" or "support X" without a described behaviour.
+
+Output rules:
+- one line per WEAK item, exactly in this form:
+  LINT <first 60 characters of the item> | <the problem in one sentence> | <a better item text in one sentence>
+- say nothing about items that are fine
+- if every open item is fine, print exactly: LINT-OK
+- at most 40 lines, no preface and no summary.
+EOF
+}
+
+# --lint-plan: one read-only session over the open plan items. It prints
+# findings and changes nothing; the working tree must be clean beforehand and
+# is put back if the session touched anything anyway.
+do_lint_plan() {
+  rule; echo "MODE: lint-plan — reviewing the open plan items (read-only)"; rule
+  if [[ "$(plan_remaining)" -eq 0 ]]; then
+    echo "PLAN.md has no open items — nothing to lint."
+    return 0
+  fi
+  [[ -z "$(git status --porcelain 2>/dev/null)" ]] \
+    || die "working tree is not clean — commit or stash first (the lint session must not mix with your changes). See:  git status"
+  local keep="$MODEL"
+  [[ -z "$SMALL_MODEL" ]] || MODEL="$SMALL_MODEL"
+  info "$(plan_remaining) open item(s), session model: ${MODEL:-the default}"
+  item_begin lint "lint-plan"
+  run_agent "$(prompt_lint)"
+  MODEL="$keep"
+  if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+    echo
+    echo "  the lint session changed files although it was told not to — putting them back:"
+    git status --short | sed 's/^/    /'
+    git checkout -q -- . 2>/dev/null || true
+    git clean -fdq 2>/dev/null || true
+  fi
+  ITEM_OUTCOME="linted"
+  item_end linted
+  echo
+  echo "--lint-plan changes nothing: rewrite the weak items yourself, or run --replan for a plan PR."
+}
+
 # Replan is used both as a standalone mode and by --auto-replan when the plan
 # runs out mid-loop. Opens a plan-labelled PR (never auto-merged) and stops.
 do_replan() {
@@ -4218,6 +4280,8 @@ case "$MODE" in
     exit 1 ;;
   replan)
     do_replan; exit $? ;;
+  lint)
+    do_lint_plan; exit $? ;;
   task)
     [[ -n "$ARG_TEXT" ]] || die "--task needs text"
     rule; echo "MODE: task — one-off"; rule
