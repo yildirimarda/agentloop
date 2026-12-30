@@ -1191,6 +1191,54 @@ merges bad code. The three common stops:
 
 ---
 
+### Keeping the loop alive on a long-running host
+
+`caffeinate` only holds off *idle* sleep: closing the lid, a low battery or a
+manual sleep still stops the machine. For overnight runs use a Mac that stays
+plugged in with the lid open (or a small always-on Linux box). To restart the
+loop after a reboot, supervise `./run.sh --watch` instead of starting it by
+hand. These are examples to adapt, not tested files shipped with agentloop.
+
+macOS, `~/Library/LaunchAgents/agentloop.plist` (replace the path; load with
+`launchctl load ~/Library/LaunchAgents/agentloop.plist`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>Label</key><string>agentloop</string>
+  <key>WorkingDirectory</key><string>/path/to/your/project</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/bash</string><string>./run.sh</string>
+    <string>--watch</string><string>-n</string><string>all</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/agentloop.out</string>
+  <key>StandardErrorPath</key><string>/tmp/agentloop.err</string>
+</dict></plist>
+```
+
+Linux, `~/.config/systemd/user/agentloop.service` (`systemctl --user enable --now agentloop`):
+
+```ini
+[Unit]
+Description=agentloop
+
+[Service]
+WorkingDirectory=/path/to/your/project
+ExecStart=/bin/bash ./run.sh --watch -n all
+Restart=on-failure
+RestartSec=300
+
+[Install]
+WantedBy=default.target
+```
+
+A run that stops for a reason that needs you (a `blocked` PR, a missing key)
+exits non-zero, so a supervisor with `Restart` would start it again straight
+away; keep `RestartSec` long, or leave the stop-on-blocked default and watch the
+notifications (`--notify`).
+
 ## Phase 8 — Ongoing rhythm
 
 ### After each batch
@@ -1324,6 +1372,7 @@ keeps going empty is easy to spot and drop.
 | `--no-learn` | off | Sessions may not record project skills (see [Skills](#skills)) |
 | `--max-growth N` | 10 | Young project: raise it. Tight scope: lower it |
 | `--ci-retries N` | 1 | On a red PR, feed the failing CI log back to the agent on the same branch, up to N times (0 = off) |
+| `--no-keep-awake` | on (macOS) | On macOS the run is wrapped in `caffeinate -i -w <pid>`, so an idle Mac does not sleep and pause colima mid-run; it ends with the run (also when the script is killed). Not started for `--doctor`, `--report`, `--stats` or `--save`, and skipped where `caffeinate` does not exist. Persist the off form with `KEEP_AWAKE=0` |
 | `--continue-on-blocked` | off | A `blocked` PR does not stop the run: it is recorded, its work branch is kept (`--resume` picks it up later), the item stays open and the run goes on with the next item that does not depend on it. The closing box lists every blocked PR and the run exits 1. Items with a `depends: TEXT` line wait while an open item contains TEXT (see the per-item lines) |
 | `--auto-replan` | off | When the plan runs out mid-loop, run one replan session (plan PR for your review) instead of just stopping |
 | `--max-cost USD` | none | Paid engines: end the run (after the current item) once the engine-reported spend reaches this. Claude reports cost; OpenCode does on paid models; Codex doesn't (`MAX_COST=`) |
@@ -1346,12 +1395,12 @@ keeps going empty is easy to spot and drop.
 | `--retry-errors N` `--retry-wait SECS` | 3 / 60 | A 429, 5xx or timeout that ends a session is not the end: the loop waits (doubling from `--retry-wait`, a `retry-after` header wins, max 15 min) and continues the **same task on the same branch**. `N` is a budget **per task**, restarted for every task, so a long run survives a hiccup in each of them; `0` turns it off. Auth, billing and bad-request errors are never retried. See `docs/ENGINES.md` |
 | `--set KEY=VALUE` | | Any setting from the list below, repeatable, **for this run only** (the run then goes on): `--set VERIFY_CMD="make test" --set WATCH_MIN=10` |
 | `--save KEY=VALUE` | | Keep a setting: writes (or replaces) the line in `.agentloop.local` and exits; runs nothing, makes no docker, GitHub or engine call. Repeatable; an unknown key is an error and changes nothing |
-| `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--continue-on-blocked`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
+| `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--continue-on-blocked`, `--keep-awake`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
 
 **Per-machine defaults without touching git:** put `KEY=VALUE` lines in
 `.agentloop.local` (gitignored, created by you). Supported keys: `ENGINE`,
 `MODEL`, `SMALL_MODEL`, `FALLBACK_MODELS`, `CI_RETRIES`, `TIMEOUT_MIN`,
-`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `HEADROOM`, `AMBITIOUS`,
+`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `KEEP_AWAKE`, `HEADROOM`, `AMBITIOUS`,
 `WAIT`, `DISCOVER`, `LEARN`, `USE_GRAPH`, `GRAPH_CONTEXT`, `GRAPH_BUDGET`,
 `GIT_GUARD`, `BASE_BRANCH`, `MAX_COST`, `VERIFY_CMD`, `REVIEW_MODEL`,
 `WATCH_MIN`, `NOTIFY`, `RPM`, `RPD`, `TPM`, `TPD`, `ITPM`, `OTPM`, `RATE_CACHE`,

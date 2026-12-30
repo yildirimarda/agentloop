@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+KEEP_AWAKE=1            # macOS: hold off idle sleep while a run is going (caffeinate)
 CONTINUE_ON_BLOCKED=0   # 1: a blocked PR is recorded and the run goes on with the next item
 AMBITIOUS=0
 HEADROOM=0
@@ -103,7 +104,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -209,6 +210,9 @@ Options
       --notify              macOS notification (and the webhook in keychain
                             entry "agentloop-notify", if set) when the run
                             stops or finishes (persist: NOTIFY=1)
+      --no-keep-awake       macOS: do not hold off idle sleep during a run (by
+                            default the run is wrapped in `caffeinate -i -w`,
+                            which ends with it; persist: KEEP_AWAKE=0)
       --continue-on-blocked  when an item ends with a blocked PR, record it and go
                             on with the next item instead of stopping (items
                             with "depends: TEXT" wait for TEXT's item to merge;
@@ -395,6 +399,8 @@ while (( $# )); do
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
     --ci-retries)   CI_RETRIES="${2:?--ci-retries needs a number}"; shift 2 ;;
+    --keep-awake)   KEEP_AWAKE=1; shift ;;
+    --no-keep-awake) KEEP_AWAKE=0; shift ;;
     --continue-on-blocked) CONTINUE_ON_BLOCKED=1; shift ;;
     --no-continue-on-blocked) CONTINUE_ON_BLOCKED=0; shift ;;
     --auto-replan)  AUTO_REPLAN=1; shift ;;
@@ -785,7 +791,7 @@ if [[ -n "$CACHE_VOLUMES" ]]; then
     esac
   done
 fi
-for _v in AUTO_REPLAN CONTINUE_ON_BLOCKED HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
+for _v in AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HEADROOM AMBITIOUS WAIT DISCOVER USE_GRAPH LEARN GIT_GUARD GRAPH_CONTEXT NOTIFY RATE_CACHE; do
   case "$(printf '%s' "${!_v}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on)  printf -v "$_v" '%s' 1 ;;
     0|false|no|off) printf -v "$_v" '%s' 0 ;;
@@ -2797,6 +2803,7 @@ task_banner() {   # $1 = ok | fail | stop, $2 = text
 cleanup_exit() {
   local rc=$?
   stop_watchdog
+  if [[ -n "${KEEP_AWAKE_PID:-}" ]]; then kill "$KEEP_AWAKE_PID" 2>/dev/null || true; fi
   kill_run_containers
   if [[ -n "$TASK_POS" ]] && (( rc != 0 )); then
     echo; rule
@@ -3992,6 +3999,19 @@ prune_merged_branches() {
 }
 
 # ── One-shot modes ───────────────────────────────────────────────────────────
+# A sleeping laptop pauses the Docker VM and with it the loop. On macOS,
+# caffeinate holds off idle sleep for as long as this script lives (-w waits for
+# its pid, so it also ends if the script is killed). Only runs that work reach
+# this point: --doctor, --report, --stats, --save and the like have exited.
+KEEP_AWAKE_PID=""
+keep_awake_start() {
+  (( KEEP_AWAKE )) || return 0
+  command -v caffeinate >/dev/null 2>&1 || return 0
+  caffeinate -i -w $$ >/dev/null 2>&1 &
+  KEEP_AWAKE_PID=$!
+  info "keeping the Mac awake while this run lasts (caffeinate; --no-keep-awake to turn off)"
+}
+keep_awake_start
 trap on_interrupt INT TERM
 trap cleanup_exit EXIT
 
