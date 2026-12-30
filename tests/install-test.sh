@@ -354,7 +354,9 @@ grep -q 'mktemp -t' run.sh && fail "run.sh uses BSD-only 'mktemp -t' (breaks on 
 # ensure_automerge_label: bash (not the model) guarantees the "automated"
 # label, and a PR the agent flagged for a human is reported instead of waited on.
 (
-  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^PR_TITLE_RE=/p;/^pr_title_and_body()/,/^}$/p;/^ensure_automerge_label()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^PR_TITLE_RE=/p;/^pr_title_and_body()/,/^}$/p;/^size_hold()/,/^}$/p;/^risk_hold()/,/^}$/p;/^pr_flag_phrase()/,/^}$/p;/^ensure_automerge_label()/,/^}$/p' run.sh)"
+  # read by the functions eval'd above; risk policy off, the label logic is under test
+  export ITEM_APPROVE="" HUMAN_PATHS="" MAX_PR_LINES=0
   PR_FLAG=""
   EDITS="$TMP/label-edits"; : > "$EDITS"
   gh_c() {
@@ -466,7 +468,7 @@ if command -v jq >/dev/null 2>&1; then
 # the settings below are read by the functions eval'd out of run.sh
 # shellcheck disable=SC2034
 (
-  eval "$(sed -n '/^session_tokens()/,/^}$/p;/^agent_watchdog()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^session_tokens()/,/^}$/p;/^repeat_tail()/,/^}$/p;/^agent_watchdog()/,/^}$/p' run.sh)"
   log="$TMP/tok.jsonl"
   printf '%s\n' '{"type":"step_finish","part":{"tokens":{"total":1000}}}' \
     '{"type":"step_finish","part":{"tokens":{"total":2500}}}' 'not json {' > "$log"
@@ -483,7 +485,7 @@ if command -v jq >/dev/null 2>&1; then
   _turns=0; sleep() { _turns=$(( _turns + 1 )); (( _turns <= 3 )); }
   flag="$TMP/wdflag"; : > "$flag"; rm -f "$TMP/killed"
   printf '%s\n' '{"type":"step_finish","part":{"tokens":{"total":3000}}}' > "$log"
-  STALL_MIN=0; ITEM_TOKENS=0; MAX_ITEM_TOKENS=4000
+  STALL_MIN=0; ITEM_TOKENS=0; MAX_ITEM_TOKENS=4000; LOOP_REPEAT=0
   agent_watchdog box "$log" "$flag"
   [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: killed a session under the cap"
   _turns=0; ITEM_TOKENS=1500
@@ -493,6 +495,33 @@ if command -v jq >/dev/null 2>&1; then
   : > "$flag"; rm -f "$TMP/killed"; _turns=0; MAX_ITEM_TOKENS=0
   agent_watchdog box "$log" "$flag"
   [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: MAX_ITEM_TOKENS=0 must never kill"
+  # LOOP_REPEAT: repeat_tail counts the trailing run of identical calls, per engine
+  oc() { printf '{"type":"tool_use","part":{"tool":"bash","state":{"input":{"command":"%s"}}}}\n' "$1"; }
+  { oc "ls"; oc "uv run pytest"; oc "uv run pytest"; oc "uv run pytest"; } > "$log"
+  [[ "$(repeat_tail "$log")" == "$(printf '3\tbash {"command":"uv run pytest"}')" ]] || fail "repeat_tail: opencode run wrong ($(repeat_tail "$log"))"
+  { oc "uv run pytest"; oc "uv run pytest"; oc "ls"; } > "$log"
+  [[ "$(repeat_tail "$log" | cut -f1)" == 1 ]] || fail "repeat_tail: an earlier run must not count once another call follows"
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/a"}}]}}' \
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/a"}}]}}' > "$log"
+  [[ "$(repeat_tail "$log" | cut -f1)" == 2 ]] || fail "repeat_tail: claude tool_use blocks not counted"
+  printf '%s\n' '{"type":"item.started","item":{"type":"command_execution","command":"make"}}' \
+    '{"type":"item.completed","item":{"type":"command_execution","command":"make"}}' \
+    '{"type":"item.started","item":{"type":"command_execution","command":"make"}}' > "$log"
+  [[ "$(repeat_tail "$log" | cut -f1)" == 2 ]] || fail "repeat_tail: codex command_execution not counted"
+  : > "$log"
+  [[ "$(repeat_tail "$log" | cut -f1)" == 0 ]] || fail "repeat_tail: an empty log is not 0"
+  # the watchdog kills at the limit and not below it
+  { for _k in 1 2 3 4 5; do oc "same"; done; } > "$log"
+  : > "$flag"; rm -f "$TMP/killed"; _turns=0; MAX_ITEM_TOKENS=0; LOOP_REPEAT=6
+  agent_watchdog box "$log" "$flag"
+  [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: killed a session below LOOP_REPEAT"
+  _turns=0; LOOP_REPEAT=5
+  agent_watchdog box "$log" "$flag"
+  grep -q 'loop detected: the same tool call 5 times in a row (bash {"command":"same"})' "$flag" || fail "watchdog: loop reason missing ($(cat "$flag"))"
+  grep -qx box "$TMP/killed" || fail "watchdog: the container was not killed on a loop"
+  : > "$flag"; rm -f "$TMP/killed"; _turns=0; LOOP_REPEAT=0
+  agent_watchdog box "$log" "$flag"
+  [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: LOOP_REPEAT=0 must never kill"
   exit 0
 ) || exit 1
 fi
