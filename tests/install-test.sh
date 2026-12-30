@@ -96,6 +96,29 @@ d = json.load(open("opencode.json"))
 assert d["model"] == "openrouter/foo/bar", d["model"]
 assert d["small_model"] == "openrouter/foo/baz", d["small_model"]
 PY
+# provider-qualified ids are kept as given (a first real run got openrouter/nvidia-nim/...)
+"$ROOT/install.sh" . --update --model nvidia-nim/nvidia/some-model --small-model nvidia-nim/nvidia/small-model >/dev/null
+python3 - <<'PY' || fail "provider-qualified model ids were rewritten"
+import json
+d = json.load(open("opencode.json"))
+assert d["model"] == "nvidia-nim/nvidia/some-model", d["model"]
+assert d["small_model"] == "nvidia-nim/nvidia/small-model", d["small_model"]
+PY
+# a provider the project declares itself counts too; a plain vendor id still gets the prefix
+python3 - <<'PY'
+import json
+d = json.load(open("opencode.json"))
+d.setdefault("provider", {})["my-gateway"] = {"npm": "@ai-sdk/openai-compatible", "options": {}}
+open("opencode.json", "w").write(json.dumps(d, indent=2) + "\n")
+PY
+"$ROOT/install.sh" . --update --model my-gateway/team/model --small-model plain/vendor-model >/dev/null
+python3 - <<'PY' || fail "declared provider or plain id handled wrongly"
+import json
+d = json.load(open("opencode.json"))
+assert d["model"] == "my-gateway/team/model", d["model"]
+assert d["small_model"] == "openrouter/plain/vendor-model", d["small_model"]
+PY
+"$ROOT/install.sh" . --update --model foo/bar --small-model openrouter/foo/baz >/dev/null
 
 # ── 5. --dry-run changes nothing ──────────────────────────────────────────────
 before="$(find . -type f | sort | md5sum 2>/dev/null || find . -type f | sort | md5)"
@@ -331,7 +354,7 @@ grep -q 'mktemp -t' run.sh && fail "run.sh uses BSD-only 'mktemp -t' (breaks on 
 # ensure_automerge_label: bash (not the model) guarantees the "automated"
 # label, and a PR the agent flagged for a human is reported instead of waited on.
 (
-  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^ensure_automerge_label()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^PR_TITLE_RE=/p;/^pr_title_and_body()/,/^}$/p;/^ensure_automerge_label()/,/^}$/p' run.sh)"
   PR_FLAG=""
   EDITS="$TMP/label-edits"; : > "$EDITS"
   gh_c() {
