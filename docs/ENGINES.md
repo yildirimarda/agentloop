@@ -120,6 +120,8 @@ security add-generic-password -s nvidia -a "$USER" -w 'nvapi-...'
 
 When the model id starts with `nvidia`, the OpenRouter key becomes optional.
 
+`./run.sh --doctor` checks a `nvidia-nim/...` model by asking `https://integrate.api.nvidia.com/v1/models` whether the id is listed (only the key is sent, as the bearer token). A missing id fails the doctor; no key, no network or no image only prints an info line.
+
 ## Rate limits and small models
 
 `RPM RPD TPM TPD ITPM OTPM` (default 0 = unlimited) make `run.sh` pace a

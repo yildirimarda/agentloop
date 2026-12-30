@@ -154,6 +154,9 @@ case "$*" in
     echo '{"data":[{"id":"vendor/good","supported_parameters":["tools","temperature"],"pricing":{"prompt":"0"}},{"id":"vendor/notools","supported_parameters":["temperature"],"pricing":{"prompt":"0"}}]}' ;;
   *openrouter.ai/api/v1/key*)
     echo '{"data":{"free_model_daily_requests":{"limit":50,"remaining":38,"used":12},"is_free_tier":false}}' ;;
+  *integrate.api.nvidia.com/v1/models*)
+    [[ "${FAKE_NIM:-ok}" == offline ]] && exit 22
+    echo '{"data":[{"id":"nvidia/nemotron-listed"},{"id":"deepseek-ai/other"}]}' ;;
 esac
 exit 0
 STUB
@@ -2299,5 +2302,22 @@ run_sh --save MODEL
 [[ ! -s "$FAKE_STATE/engine_calls" ]] || fail "save: started an engine session"
 run_sh --help
 expect_out "THIS RUN ONLY"
+
+# ── 65. --doctor checks a NVIDIA NIM model against the endpoint's model list ──
+if command -v jq >/dev/null 2>&1; then
+  new_project doctor-nim
+  run_sh --doctor -m nvidia-nim/nvidia/nemotron-listed
+  expect_out "✓ nvidia/nemotron-listed: listed on NVIDIA NIM"
+  reject_out "not an OpenRouter" "a NIM model must not be reported as unchecked"
+  run_sh --doctor -m nvidia-nim/nvidia/nemotron-gone
+  [[ "$RC" == 1 ]] || fail "doctor nim: a model missing from the list must fail it (got $RC)"
+  expect_out "✖ nvidia/nemotron-gone is not in NVIDIA NIM's model list"
+  FAKE_NIM=offline run_sh --doctor -m nvidia-nim/nvidia/nemotron-gone
+  expect_out "nvidia-nim models not checked: no usable answer"
+  reject_out "✖ nvidia/nemotron-gone" "an offline endpoint must not fail the model"
+  FAKE_MISSING_SECRETS="nvidia" run_sh --doctor -m nvidia-nim/nvidia/nemotron-gone
+  expect_out "nvidia-nim models not checked: no key"
+  [[ -z "$(ls "$PROJ/logs"/.doctor-nim.sh 2>/dev/null)" ]] || fail "doctor nim: left its helper script behind"
+fi
 
 echo "loop-test OK"
