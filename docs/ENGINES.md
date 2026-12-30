@@ -75,7 +75,10 @@ Reference shapes already handled:
 Adding an engine means extending the jq programs in `run.sh`: `stream_view`
 (live view), and in `run_agent` the tools-used summary plus the session
 metrics (tokens, cost, knowledge-graph queries) that feed `logs/history.tsv`,
-`--stats` and `--max-cost`. `tests/install-test.sh` §11 pins the parsers
+`--stats` and `--max-cost`. Two more readers work on the same log while a session
+runs (the watchdog, every 30 seconds): `session_tokens` sums the engine's token
+fields for `MAX_ITEM_TOKENS`, and `repeat_tail` reads each tool call as a tool name
+plus its input for `LOOP_REPEAT`. `tests/install-test.sh` §11 pins the parsers
 against recorded fixture lines — add fixtures for the new engine there, from a
 real session log.
 
@@ -296,7 +299,8 @@ skills that are actually installed.
 1. Install its CLI in `Dockerfile.agent`.
 2. Add its invocation branch in `run_agent` (full-autonomy flag, JSON stream,
    model flag passthrough).
-3. Extend `stream_view` + the summary jq with its event shapes; add recorded
+3. Extend `stream_view` + the summary jq with its event shapes, and `session_tokens`
+   and `repeat_tail` (the token cap and the loop detector); add recorded
    fixtures to `tests/install-test.sh` §11.
 4. Ship its guardrail config in `template/` and register it in `install.sh`
    (managed or merged class), asserting it in the test suite.

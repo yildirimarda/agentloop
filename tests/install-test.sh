@@ -97,6 +97,18 @@ done
 grep -qE '\./run\.sh --save' <<< "$_qs" && grep -qF -- '--save' <<< "$_run_help" || fail "quick start must use --save to keep the model"
 [[ "$(grep -c '^[0-9]\. \*\*' <<< "$_qs")" == 8 ]] || fail "quick start should have its eight numbered steps"
 
+# ── Every setting key of run.sh is documented (SETUP.md or README.md) ──────────
+_keys="$(python3 - "$ROOT/template/run.sh" <<'PY'
+import re, sys
+m = re.search(r'SETTING_KEYS="(.*?)"\n', open(sys.argv[1]).read(), re.S)
+print(m.group(1))
+PY
+)"
+[[ -n "$_keys" ]] || fail "could not read SETTING_KEYS from run.sh"
+for _k in $_keys; do
+  grep -qw -- "$_k" "$ROOT/docs/SETUP.md" "$ROOT/README.md" || fail "setting $_k is in run.sh but documented nowhere (docs/SETUP.md or README.md)"
+done
+
 # ── Every role shipped in template/.agents/roles is installed (listed in USER_FILES)
 for _r in "$ROOT"/template/.agents/roles/*.md; do
   grep -q "^  .agents/roles/$(basename "$_r")\$" "$ROOT/install.sh" || fail "role $(basename "$_r") is in template/.agents/roles but not in USER_FILES"
