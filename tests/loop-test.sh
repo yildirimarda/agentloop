@@ -146,6 +146,11 @@ cat > "$STUBS/osascript" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_STATE/osascript_calls"
 STUB
+cat > "$STUBS/caffeinate" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_STATE/caffeinate_calls"
+exit 0
+STUB
 cat > "$STUBS/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_STATE/curl_calls"
@@ -2384,5 +2389,25 @@ grep -q 'Third thing' "$FAKE_STATE/prompt_1.txt" || fail "depends: the needed it
 grep -q 'Second thing' "$FAKE_STATE/prompt_2.txt" || fail "depends: the dependent item did not run second"
 _plan="$(remote_plan)"
 grep -q '^- \[x\] Second thing' <<< "$_plan" || fail "depends: the dependent item never landed"
+
+# ── 67. KEEP_AWAKE: caffeinate wraps a run on macOS; never for --doctor/--report ─
+new_project keep-awake
+run_sh -n 1
+[[ "$RC" == 0 ]] || fail "keep awake: exited $RC"
+expect_out "keeping the Mac awake while this run lasts"
+[[ "$(wc -l < "$FAKE_STATE/caffeinate_calls" | tr -d ' ')" == 1 ]] || fail "keep awake: caffeinate not started exactly once"
+grep -Eq '^-i -w [0-9]+$' "$FAKE_STATE/caffeinate_calls" || fail "keep awake: unexpected caffeinate arguments ($(cat "$FAKE_STATE/caffeinate_calls"))"
+new_project keep-awake-off
+run_sh -n 1 --no-keep-awake
+[[ ! -s "$FAKE_STATE/caffeinate_calls" ]] || fail "keep awake: --no-keep-awake still started caffeinate"
+reject_out "keeping the Mac awake"
+new_project keep-awake-setting
+run_sh -n 1 --set KEEP_AWAKE=0
+[[ ! -s "$FAKE_STATE/caffeinate_calls" ]] || fail "keep awake: KEEP_AWAKE=0 still started caffeinate"
+new_project keep-awake-readonly
+run_sh --doctor
+run_sh --report
+run_sh --stats
+[[ ! -s "$FAKE_STATE/caffeinate_calls" ]] || fail "keep awake: a read-only mode started caffeinate"
 
 echo "loop-test OK"

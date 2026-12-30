@@ -208,7 +208,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ## Milestone 13: Safety and unattended operation
 
-- [ ] Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `KEEP_AWAKE=0` (`--no-keep-awake`)
+- [x] Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `KEEP_AWAKE=0` (`--no-keep-awake`)
   - a sleeping laptop pauses colima and the loop; no effect on Linux; started only when `caffeinate` exists; the process ends with the loop (also on --stop and Ctrl+C); document launchd and systemd examples for a long-running host in docs/SETUP.md
   - test with a stub `caffeinate` on PATH in tests/loop-test.sh: started once for a run, not started for --doctor or --report
 - [ ] Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `approve: human` detail line; a PR that touches a matching path, or whose item has the line, is not labelled `automated`
