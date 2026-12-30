@@ -223,7 +223,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ## Milestone 14: Reliability
 
-- [ ] Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it instead of the item's model once the first attempt failed
+- [x] Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it instead of the item's model once the first attempt failed
   - the first attempt stays on the cheap or free model; escalation applies from the second session of an item; a model with its own routing line keeps it; works for all three engines through the existing `route_apply`
   - test in tests/loop-test.sh: first session on the base model, fix session on the escalation model, routing undone for the next item; --report shows the model per attempt
 - [ ] Detect a session that loops: end it early when the same tool call (same command or same file edit) repeats `LOOP_REPEAT` times in a row (default 8, 0 = off) and treat it like a stalled session

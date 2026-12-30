@@ -2492,4 +2492,36 @@ run_sh -n 1 --set MAX_ITEM_TOKENS=100000000
 grep -q 'merged' "$PROJ/logs/history.tsv" || fail "token cap: the item did not merge"
 reject_out "item token cap"
 
+# ── 71. ESCALATE_MODEL: fix sessions use the stronger model; routed items keep theirs ─
+new_project escalate
+printf '%s\n' "VERIFY_CMD=test -f verify-ok.txt" >> "$PROJ/.agentloop.local"
+run_sh -n 2 -m vendor/base --escalate-model vendor/strong
+[[ "$RC" == 0 ]] || fail "escalate: exited $RC"
+expect_out "escalating this fix session to vendor/strong"
+[[ "$(cat "$FAKE_STATE/engine_calls")" == "$(printf '%s\n' 'opencode vendor/base' 'opencode vendor/strong' 'opencode vendor/base')" ]] \
+  || fail "escalate (verify): unexpected sessions: $(tr '\n' ' ' < "$FAKE_STATE/engine_calls")"
+grep -q 'vendor/base -> vendor/strong' "$PROJ/logs/history.tsv" || fail "escalate: the history row does not show the escalation"
+new_project escalate-ci
+export FAKE_CI="red-once"
+run_sh -n 1 -m vendor/base --escalate-model vendor/strong
+[[ "$RC" == 0 ]] || fail "escalate (ci): exited $RC"
+[[ "$(cat "$FAKE_STATE/engine_calls")" == "$(printf '%s\n' 'opencode vendor/base' 'opencode vendor/strong')" ]] \
+  || fail "escalate (ci): unexpected sessions: $(tr '\n' ' ' < "$FAKE_STATE/engine_calls")"
+unset FAKE_CI
+new_project escalate-routed
+set_plan <<'PLAN8'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] Routed item
+  - model: vendor/own
+PLAN8
+printf '%s\n' "VERIFY_CMD=test -f verify-ok.txt" >> "$PROJ/.agentloop.local"
+run_sh -n 1 -m vendor/base --escalate-model vendor/strong
+[[ "$RC" == 0 ]] || fail "escalate (routed): exited $RC"
+[[ "$(cat "$FAKE_STATE/engine_calls")" == "$(printf '%s\n' 'opencode vendor/own' 'opencode vendor/own')" ]] \
+  || fail "escalate (routed): an item with its own model must keep it: $(tr '\n' ' ' < "$FAKE_STATE/engine_calls")"
+reject_out "escalating"
+
 echo "loop-test OK"
