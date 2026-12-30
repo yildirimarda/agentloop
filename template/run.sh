@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+ESCALATE_MODEL=""        # model for fix sessions (CI, verify, conflicts) once the first attempt failed
 MAX_ITEM_TOKENS=0         # >0: end a session whose item has used more tokens than this
 MAX_PR_LINES=0           # >0: a PR with more added plus deleted lines is held for a human
 HUMAN_PATHS=""           # space-separated globs: a PR touching one is not labelled automated
@@ -107,7 +108,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES MAX_ITEM_TOKENS HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES MAX_ITEM_TOKENS ESCALATE_MODEL HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -220,6 +221,10 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --escalate-model ID   run fix sessions (CI, verify, conflicts) on this model
+                            once the item's first attempt failed; same engine;
+                            an item with its own model/role keeps it
+                            (persist: ESCALATE_MODEL=ID)
       --set MAX_ITEM_TOKENS=N  end a session once the item (all its sessions) has
                             used more than N tokens (checked every 30 s; 0 = off);
                             the item is kept for --resume, history says token-cap
@@ -412,6 +417,7 @@ while (( $# )); do
     --timeout)      TIMEOUT_MIN="${2:?--timeout needs minutes}"; shift 2 ;;
     --stall-timeout) STALL_MIN="${2:?--stall-timeout needs minutes}"; shift 2 ;;
     --ci-retries)   CI_RETRIES="${2:?--ci-retries needs a number}"; shift 2 ;;
+    --escalate-model) ESCALATE_MODEL="${2:?--escalate-model needs a model id}"; shift 2 ;;
     --keep-awake)   KEEP_AWAKE=1; shift ;;
     --no-keep-awake) KEEP_AWAKE=0; shift ;;
     --continue-on-blocked) CONTINUE_ON_BLOCKED=1; shift ;;
@@ -635,7 +641,7 @@ add_cost() { awk -v a="${1:-0}" -v b="${2:-0}" 'BEGIN { printf "%.4f", a + b }';
 
 item_begin() {   # $1 = mode (item|task|init|replan|issue|review), $2 = text
   ITEM_OPEN=1; ITEM_MODE="$1"; ITEM_TEXT="$2"; ITEM_PR=""; ITEM_OUTCOME="interrupted"
-  TOKEN_CAP_HIT=0; LAST_WD_MSG=""
+  TOKEN_CAP_HIT=0; LAST_WD_MSG=""; ITEM_ESC=0
   ITEM_SESSIONS=0; ITEM_TOKENS=0; ITEM_COST=0; ITEM_GRAPH=0; ITEM_START="$(date +%s)"
   AWAIT_FIXES=0   # the "fixes" column must not inherit the previous item's count
   ERR_TRIES=0     # provider-error retries are budgeted per task, not per run
@@ -653,7 +659,7 @@ item_end() {     # $1 = outcome: merged|opened|plan-pr|no-pr|no-pr-commits|block
     printf 'ts\tmode\tengine\tmodel\toutcome\tpr\tfixes\tsessions\ttokens\tcost\tsecs\tgraph\titem\n' > "$HISTORY"
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ITEM_MODE" "$ENGINE" "${MODEL:-default}" "$1" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ITEM_MODE" "$ENGINE" "${MODEL:-default}$( (( ITEM_ESC )) && printf ' -> %s' "$ESCALATE_MODEL" )" "$1" \
     "${ITEM_PR:--}" "${AWAIT_FIXES:-0}" "$ITEM_SESSIONS" "$ITEM_TOKENS" "$ITEM_COST" \
     "$(( $(date +%s) - ITEM_START ))" "$ITEM_GRAPH" "$text" >> "$HISTORY" 2>/dev/null || true
 }
@@ -2525,6 +2531,23 @@ route_restore() {
   (( ROUTED )) || return 0
   ENGINE="$ROUTE_ENGINE"; MODEL="$ROUTE_MODEL"; ROUTED=0
 }
+# Escalation: the first attempt of an item runs on the cheap or free model; a
+# fix session (CI, verify, conflicts) is the second attempt and uses
+# ESCALATE_MODEL instead, on the same engine. An item that chose its own engine
+# or model (a routing line or a role) keeps it. Always paired with
+# escalate_off, which puts the item's model back.
+ESCALATED=0; ESC_SAVED_MODEL=""; ITEM_ESC=0
+escalate_on() {
+  [[ -n "$ESCALATE_MODEL" ]] || return 0
+  (( ROUTED )) && return 0
+  [[ "$MODEL" != "$ESCALATE_MODEL" ]] || return 0
+  ESC_SAVED_MODEL="$MODEL"; MODEL="$ESCALATE_MODEL"; ESCALATED=1; ITEM_ESC=1
+  info "escalating this fix session to $ESCALATE_MODEL"
+}
+escalate_off() {
+  (( ESCALATED )) || return 0
+  MODEL="$ESC_SAVED_MODEL"; ESCALATED=0
+}
 
 # Labels decide what GitHub does next — automerge acts only on "automated" and
 # skips "blocked" and "plan" — so bash sets them instead of trusting the model
@@ -2534,10 +2557,6 @@ route_restore() {
 # no-op when present; when it was missing, the "labeled" event starts the
 # automerge workflow right away).
 PR_FLAG=""
-# Risk policy. A PR is held for a human, and not labelled "automated", when its
-# item carries "approve: human" or it changes a file matching one of the
-# HUMAN_PATHS globs (a * also matches across directories, as in a shell case
-# pattern). PR_HOLD_WHY says which; PR_FLAG becomes "human".
 # Size guard: MAX_PR_LINES > 0 holds a PR whose added plus deleted lines (from
 # GitHub's per-file counts) exceed it. Lockfiles and files marked
 # linguist-generated in .gitattributes are not counted. Sets PR_HOLD_WHY.
@@ -2554,6 +2573,10 @@ size_hold() {   # $1 pr number
   PR_HOLD_WHY="it changes $total lines, over MAX_PR_LINES=$MAX_PR_LINES — please split it"
   return 0
 }
+# Risk policy. A PR is held for a human, and not labelled "automated", when its
+# item carries "approve: human" or it changes a file matching one of the
+# HUMAN_PATHS globs (a * also matches across directories, as in a shell case
+# pattern). PR_HOLD_WHY says which; PR_FLAG becomes "human".
 PR_HOLD_WHY=""
 risk_hold() {   # $1 pr number
   PR_HOLD_WHY=""
@@ -3194,7 +3217,9 @@ await_merge_and_autofix() {
       return 0
     fi
     faillog="$(ci_fail_log "$pr")"
+    escalate_on
     run_agent "$(prompt_ci_fix "$desc" "$pr" "${faillog:-<log unavailable — reproduce locally>}")"
+    escalate_off
   done
 }
 
@@ -3258,7 +3283,9 @@ sync_pr_branch() {
   fi
   info "conflicts with $BASE_BRANCH in:"
   printf '%s\n' "$conflicts"
+  escalate_on
   run_agent "$(prompt_conflict "$desc" "$pr" "$conflicts")"
+  escalate_off
   if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 \
      || [[ -n "$(git diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
     git merge --abort >/dev/null 2>&1 || true
@@ -3337,7 +3364,9 @@ verify_gate() {
     rule
     echo "verify failed (exit $rc) — one local fix session"
     rule
+    escalate_on
     run_agent "$(prompt_verify_fix "$1" "$VERIFY_CMD" "${out:-<no output>}")"
+    escalate_off
     push_after_fix
   done
 }
@@ -3392,7 +3421,9 @@ item_verify_gate() {
     rule
     echo "item verify failed (exit $rc) — one local fix session"
     rule
+    escalate_on
     run_agent "$(prompt_item_verify_fix "$1" "$ITEM_VERIFY" "${out:-<no output>}")"
+    escalate_off
     push_after_fix
   done
 }
@@ -3444,7 +3475,9 @@ host_verify_gate() {
     rule
     echo "host verify failed (exit $rc) — one local fix session"
     rule
+    escalate_on
     run_agent "$(prompt_host_verify_fix "$HOST_VERIFY_CMD" "${out:-<no output>}")"
+    escalate_off
     push_after_fix
   done
 }
