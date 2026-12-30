@@ -87,6 +87,16 @@ rm -rf "$_ap/.github/workflows/agentloop-run.yml"
 ( cd "$_ap" && "$ROOT/install.sh" . --update >/dev/null )
 [[ -f "$_ap/ci-proposals/agentloop-run.yml" ]] || fail "--update did not restore a proposal that was never applied"
 
+# ── The quick start only shows flags that exist (checked against --help) ─────
+_qs="$(awk '/^## Quick start/{f=1; next} /^\*\*Contents\*\*/{f=0} f' "$ROOT/docs/SETUP.md")"
+[[ -n "$_qs" ]] || fail "docs/SETUP.md has no quick start section"
+_run_help="$(./run.sh --help 2>&1)"
+for _fl in $(grep -oE '\./run\.sh --[a-z-]+' <<< "$_qs" | sed 's#\./run\.sh ##' | sort -u); do
+  grep -qF -- "$_fl" <<< "$_run_help" || fail "quick start uses ./run.sh $_fl, which is not in ./run.sh --help"
+done
+grep -qE '\./run\.sh --save' <<< "$_qs" && grep -qF -- '--save' <<< "$_run_help" || fail "quick start must use --save to keep the model"
+[[ "$(grep -c '^[0-9]\. \*\*' <<< "$_qs")" == 8 ]] || fail "quick start should have its eight numbered steps"
+
 # ── Every role shipped in template/.agents/roles is installed (listed in USER_FILES)
 for _r in "$ROOT"/template/.agents/roles/*.md; do
   grep -q "^  .agents/roles/$(basename "$_r")\$" "$ROOT/install.sh" || fail "role $(basename "$_r") is in template/.agents/roles but not in USER_FILES"

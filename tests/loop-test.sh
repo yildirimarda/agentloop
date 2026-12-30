@@ -309,7 +309,12 @@ case "${1:-}" in
           esac
         done ;;
       comment) : ;;
-      list) echo 0 ;;
+      list)
+        case "$*" in
+          *"--state all"*) for d in "$S"/pr/*/; do [[ -f "$d/branch" ]] && case "$(cat "$d/branch")" in issue/*) echo "https://github.com/test/repo/pull/$(basename "$d")" ;; esac; done ;;
+          *headRefName*)   cat "$FAKE_STATE/open_heads" 2>/dev/null ;;
+          *)               echo 0 ;;
+        esac ;;
     esac ;;
   run)
     case "$*" in
@@ -372,6 +377,7 @@ case "${1:-}" in
         esac ;;
       *pulls/*/comments*)  cat "$FAKE_STATE/review_comments" 2>/dev/null ;;
       *pulls/*/reviews*)   cat "$FAKE_STATE/review_bodies" 2>/dev/null ;;
+      *"issues?state=open"*) cat "$FAKE_STATE/issue_list" 2>/dev/null ;;
       *issues/*)   # issue_meta holds: state assoc is_pr author title (tab-separated)
         case "$*" in
           *.body*)  cat "$FAKE_STATE/issue_body" 2>/dev/null ;;
@@ -379,6 +385,7 @@ case "${1:-}" in
           *)        cut -f1-4 "$FAKE_STATE/issue_meta" 2>/dev/null ;;
         esac ;;
     esac ;;
+  issue) : ;;   # gh issue comment ...: only logged
   auth) : ;;
 esac
 exit 0
@@ -2658,5 +2665,49 @@ run_sh --coverage EMPTY.md
 [[ "$RC" == 0 ]] || fail "coverage: a spec without ids exited $RC"
 expect_out "no spec ids"
 [[ ! -s "$FAKE_STATE/docker_calls" && ! -s "$FAKE_STATE/gh_calls" && ! -s "$FAKE_STATE/engine_calls" ]] || fail "coverage: made a docker, GitHub or engine call"
+
+# ── 76. --watch-issues: labelled issues become PRs, one at a time, maintainers only ─
+new_project watch-issues
+printf 'open\tOWNER\tfalse\talice\tCrash on empty input\n' > "$FAKE_STATE/issue_meta"
+printf '%s\n' 'Running with an empty file crashes.' > "$FAKE_STATE/issue_body"
+printf '7\tOWNER\talice\n8\tNONE\tmallory\n9\tMEMBER\tbob\n' > "$FAKE_STATE/issue_list"
+printf '%s\n' 'issue/9-something-already-open-0101010101' 'feat/unrelated' > "$FAKE_STATE/open_heads"
+# the hook is one-shot: it asks the watch to stop at the first pause after the issues were handled
+stop_at_first_sleep() {
+  cat > "$FAKE_STATE/on_sleep" <<HOOK
+#!/usr/bin/env bash
+: > "$PROJ/logs/.stop-request"; exit 0
+HOOK
+  chmod +x "$FAKE_STATE/on_sleep"
+}
+stop_at_first_sleep
+run_sh --watch-issues agentloop --watch 1
+[[ "$RC" == 0 ]] || fail "watch-issues: exited $RC"
+expect_out "polling issues labelled 'agentloop'"
+expect_out "skipped #8: opened by @mallory (NONE), not a maintainer"
+expect_out "skipped #9: a loop PR for it is already open"
+expect_out "--watch-issues: issue #7"
+expect_out "commented on #7 with the PR link"
+expect_out "ending --watch-issues"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 1 ]] || fail "watch-issues: expected exactly one session (issue 7)"
+grep -q 'Resolve GitHub issue #7' "$FAKE_STATE/prompt_1.txt" || fail "watch-issues: the session did not get issue 7"
+grep -q "gh issue comment 7" "$FAKE_STATE/gh_calls" || fail "watch-issues: no comment on issue 7"
+grep -qx 7 "$PROJ/logs/.watch-issues-done" || fail "watch-issues: issue 7 not recorded as handled"
+grep -qx 8 "$PROJ/logs/.watch-issues-done" && fail "watch-issues: a skipped issue was recorded as handled"
+# a second watch: issue 7 is done, 8 still untrusted, 9 still has an open PR - nothing new runs
+stop_at_first_sleep
+run_sh --watch-issues agentloop --watch 1
+[[ "$RC" == 0 ]] || fail "watch-issues (again): exited $RC"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 1 ]] || fail "watch-issues: a handled issue was run again"
+# --trust-input lifts the maintainers-only gate for issue 8 (and the child run accepts it too)
+printf 'open\tNONE\tfalse\tmallory\tOutsider report\n' > "$FAKE_STATE/issue_meta"
+printf '8\tNONE\tmallory\n' > "$FAKE_STATE/issue_list"
+stop_at_first_sleep
+run_sh --watch-issues agentloop --watch 1 --trust-input
+[[ "$RC" == 0 ]] || fail "watch-issues --trust-input: exited $RC"
+expect_out "--watch-issues: issue #8"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "watch-issues --trust-input: issue 8 did not run"
+run_sh --watch-issues
+[[ "$RC" == 1 ]] || fail "watch-issues: a missing label must be an error (exit $RC)"
 
 echo "loop-test OK"
