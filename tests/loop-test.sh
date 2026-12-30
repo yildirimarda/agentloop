@@ -2571,4 +2571,53 @@ run_sh --lint-plan
 [[ "$RC" == 0 ]] || fail "lint-plan (no open items): exited $RC"
 expect_out "no open items — nothing to lint"
 
+# ── 74. scripts/bench.sh: arguments, dry run, result table from a history file ─
+new_project bench
+BENCH="$ROOT/scripts/bench.sh"
+set +e
+bash "$BENCH" > "$OUT" 2>&1;                                           RC=$?
+[[ "$RC" == 2 ]] || fail "bench: no arguments must exit 2 (got $RC)"; expect_out "--repo OWNER/NAME is required"
+bash "$BENCH" --repo me/x > "$OUT" 2>&1;                               RC=$?
+[[ "$RC" == 2 ]] || fail "bench: a missing --model must exit 2 (got $RC)"; expect_out "--model is required"
+bash "$BENCH" --repo nonsense --model m1 > "$OUT" 2>&1;                RC=$?
+[[ "$RC" == 2 ]] || fail "bench: a bad --repo must exit 2 (got $RC)"
+bash "$BENCH" --repo me/x --model m1 --items abc > "$OUT" 2>&1;        RC=$?
+[[ "$RC" == 2 ]] || fail "bench: a bad --items must exit 2 (got $RC)"
+bash "$BENCH" --bogus > "$OUT" 2>&1;                                   RC=$?
+[[ "$RC" == 2 ]] || fail "bench: an unknown option must exit 2 (got $RC)"
+bash "$BENCH" --dry-run --repo me/x --model vendor/m1 --small-model vendor/s1 --engine opencode --items 3 --dir "$TMP/bench-scratch" > "$OUT" 2>&1; RC=$?
+set -e
+[[ "$RC" == 0 ]] || fail "bench dry run: exited $RC"
+expect_out "(dry run: nothing below is executed)"
+expect_out "would run: git clone https://github.com/me/x.git $TMP/bench-scratch"
+expect_out "--save MODEL='vendor/m1'"
+expect_out "--save SMALL_MODEL='vendor/s1'"
+expect_out "--save ENGINE='opencode'"
+expect_out "--save VERIFY_CMD='uv run ruff check . && uv run pytest -q'"
+expect_out "./run.sh -n '3'"
+[[ ! -e "$TMP/bench-scratch" ]] || fail "bench dry run: created the scratch directory"
+[[ ! -s "$FAKE_STATE/docker_calls" && ! -s "$FAKE_STATE/gh_calls" ]] || fail "bench dry run: touched docker or gh"
+[[ "$(grep -c '^- \[ \]' "$ROOT/tests/bench/taskbox/PLAN.md")" == 11 ]] || fail "bench fixture: the plan must keep eleven open items"
+[[ "$(grep -c '^- \[x\]' "$ROOT/tests/bench/taskbox/PLAN.md")" == 0 ]] || fail "bench fixture: no item may be ticked"
+grep -q -- '-->' "$ROOT/tests/bench/taskbox/PLAN.md" || fail "bench fixture: the header comment lost its closing marker"
+# the table: latest outcome per item, time/tokens/sessions/fixes summed over attempts, non-items ignored
+H="$TMP/bench-history.tsv"
+{
+  printf 'ts\tmode\tengine\tmodel\toutcome\tpr\tfixes\tsessions\ttokens\tcost\tsecs\tgraph\titem\n'
+  printf '2026-01-01T00:00:00Z\tinit\topencode\tm\tplan-pr\t1\t0\t1\t50\t0\t30\t0\tdraft\n'
+  printf '2026-01-01T00:01:00Z\titem\topencode\tvendor/m1\tmerged\t2\t0\t1\t1000\t0\t120\t0\tItem A\n'
+  printf '2026-01-01T00:02:00Z\titem\topencode\tvendor/m1\tblocked\t3\t0\t1\t500\t0\t60\t0\tItem B\n'
+  printf '2026-01-01T00:03:00Z\titem\topencode\tvendor/m1\tmerged\t3\t1\t2\t700\t0\t120\t0\tItem B\n'
+  printf '2026-01-01T00:04:00Z\titem\topencode\tvendor/m1\tblocked\t4\t0\t1\t100\t0\t60\t0\tItem C\n'
+} > "$H"
+bash "$BENCH" --table "$H" > "$OUT" 2>&1 || fail "bench table: exited $?"
+expect_out "bench: opencode · vendor/m1"
+grep -q '^ *2  merged  *#3  *3.0 *1200 *3 *1  Item B' "$OUT" || fail "bench table: Item B row wrong: $(grep 'Item B' "$OUT")"
+grep -q '^ *3  blocked  *#4  *1.0 *100 *1 *0  Item C' "$OUT" || fail "bench table: Item C row wrong"
+expect_out "3 items: 2 merged, 1 not merged · 6.0 min in all, 2.0 min per item · 2300 tokens · 5 sessions, 1 CI fix sessions"
+expect_out "| 2 of 3 merged | 2.0 min per item | 2300 tokens | 1 CI fixes |"
+reject_out "draft" "bench table: a non-item row was counted"
+set +e; bash "$BENCH" --table "$TMP/nope.tsv" > "$OUT" 2>&1; RC=$?; set -e
+[[ "$RC" == 1 ]] || fail "bench table: a missing history must exit 1 (got $RC)"
+
 echo "loop-test OK"

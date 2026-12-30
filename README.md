@@ -290,6 +290,9 @@ docs/ENGINES.md     the engine contract — what a third engine must satisfy
 docs/product-spec-template.md   the spec both platform repos copy
 tests/              installer tests + the end-to-end loop test (stubbed
                     docker/gh/engine, real git) — both run in CI
+tests/bench/        the benchmark fixture (the plan of the first real run) and
+scripts/bench.sh    the script that runs it and prints a result table (needs a
+                    key and an empty GitHub repo; never runs in CI)
 PLAN.md             this repo's own roadmap — agentloop develops itself
 version.txt         current version (managed by release-please)
 ```
