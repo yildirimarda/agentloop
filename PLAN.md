@@ -196,7 +196,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits without running anything; make `--set` say "this run only" in --help
   - the run showed that `--set` is easy to mistake for a saving command: it applies the value and then starts the loop; --save validates the key against the known keys, replaces an existing line, creates the file if needed, and never touches the plan or git
   - test in tests/loop-test.sh: new key, replaced key, unknown key (error), value with spaces and `=`, and that no docker, gh or engine call happens
-- [ ] Let `install.sh --model` and `--small-model` accept a full provider-qualified id without adding `openrouter/`
+- [x] Let `install.sh --model` and `--small-model` accept a full provider-qualified id without adding `openrouter/`
   - today `--model nvidia-nim/nvidia/x` produced `openrouter/nvidia-nim/nvidia/x`; leave an id alone when its first segment is a provider declared in opencode.json (`provider` keys) or is `openrouter`; keep adding the prefix only for plain `vendor/model`; stay bash 3.2 compatible
   - test in tests/install-test.sh for plain, `openrouter/...` and a declared custom provider; update the header comment of install.sh
 - [ ] Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia-nim/`, call `GET https://integrate.api.nvidia.com/v1/models` with the NVIDIA key and report whether the model id is listed

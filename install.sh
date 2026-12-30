@@ -14,9 +14,11 @@
 #   --update             refresh an existing install (requires the .agentloop
 #                        stamp; managed files are replaced, yours are not)
 #   --force              skip the already-installed and not-a-git-repo guards
-#   --model ID           set opencode.json "model" (openrouter/ prefix added
-#                        if missing)
-#   --small-model ID     set opencode.json "small_model"
+#   --model ID           set opencode.json "model". A plain vendor/model id gets
+#                        the openrouter/ prefix; an id that already starts with
+#                        openrouter, nvidia-nim or a provider declared in
+#                        opencode.json is kept as given
+#   --small-model ID     set opencode.json "small_model" (same rule)
 #   --dry-run            print what would happen, change nothing
 #   --check              report installed version vs the newest release tag,
 #                        change nothing
@@ -587,8 +589,11 @@ if (( ! DRY )); then
     python3 - "$TARGET/opencode.json" "$MODEL" "$SMALL_MODEL" <<'PY'
 import json, sys
 path, model, small = sys.argv[1], sys.argv[2], sys.argv[3]
-def norm(m): return m if m.startswith("openrouter/") else "openrouter/" + m
 d = json.load(open(path))
+# an id whose first segment names a provider is already qualified; only a plain
+# vendor/model id is an OpenRouter id and gets the prefix
+known = {"openrouter", "nvidia-nim"} | set((d.get("provider") or {}).keys())
+def norm(m): return m if m.split("/")[0] in known else "openrouter/" + m
 if model: d["model"] = norm(model)
 if small: d["small_model"] = norm(small)
 open(path, "w").write(json.dumps(d, indent=2) + "\n")
