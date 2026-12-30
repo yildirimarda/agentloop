@@ -2483,4 +2483,13 @@ run_sh -n 1 --set MAX_PR_LINES=abc
 [[ "$RC" == 1 ]] || fail "size guard: a non-number must be refused (exit $RC)"
 unset FAKE_BIG_FILE
 
+# ── 70. MAX_ITEM_TOKENS: validated; a run under the cap is unaffected ────────
+new_project token-cap
+run_sh -n 1 --set MAX_ITEM_TOKENS=abc
+[[ "$RC" == 1 ]] || fail "token cap: a non-number must be refused (exit $RC)"
+run_sh -n 1 --set MAX_ITEM_TOKENS=100000000
+[[ "$RC" == 0 ]] || fail "token cap: a run far under the cap exited $RC"
+grep -q 'merged' "$PROJ/logs/history.tsv" || fail "token cap: the item did not merge"
+reject_out "item token cap"
+
 echo "loop-test OK"

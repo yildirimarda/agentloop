@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+MAX_ITEM_TOKENS=0         # >0: end a session whose item has used more tokens than this
 MAX_PR_LINES=0           # >0: a PR with more added plus deleted lines is held for a human
 HUMAN_PATHS=""           # space-separated globs: a PR touching one is not labelled automated
 KEEP_AWAKE=1            # macOS: hold off idle sleep while a run is going (caffeinate)
@@ -106,7 +107,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS MAX_PR_LINES MAX_ITEM_TOKENS HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -219,6 +220,9 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --set MAX_ITEM_TOKENS=N  end a session once the item (all its sessions) has
+                            used more than N tokens (checked every 30 s; 0 = off);
+                            the item is kept for --resume, history says token-cap
       --set MAX_PR_LINES=N  hold a PR with more than N added plus deleted lines
                             (lockfiles and linguist-generated files not
                             counted) for a human, like HUMAN_PATHS (0 = off)
@@ -621,6 +625,7 @@ skills_present() {
 # written when its outcome is known — or by the EXIT trap when the run stops
 # on it. Sessions add their tokens/cost/time to the open row.
 ITEM_OPEN=0 ITEM_MODE="" ITEM_TEXT="" ITEM_PR="" ITEM_OUTCOME=""
+TOKEN_CAP_HIT=0 LAST_WD_MSG=""   # MAX_ITEM_TOKENS ended a session of the current item
 ITEM_SESSIONS=0 ITEM_TOKENS=0 ITEM_COST=0 ITEM_GRAPH=0 ITEM_START=0
 RUN_COST=0 STOP_REASON="" DONE_NOTE="" SESSIONS_RUN=0
 KEPT_BRANCH=""   # work branch a failed run left behind (see keep_branch_and_return)
@@ -630,6 +635,7 @@ add_cost() { awk -v a="${1:-0}" -v b="${2:-0}" 'BEGIN { printf "%.4f", a + b }';
 
 item_begin() {   # $1 = mode (item|task|init|replan|issue|review), $2 = text
   ITEM_OPEN=1; ITEM_MODE="$1"; ITEM_TEXT="$2"; ITEM_PR=""; ITEM_OUTCOME="interrupted"
+  TOKEN_CAP_HIT=0; LAST_WD_MSG=""
   ITEM_SESSIONS=0; ITEM_TOKENS=0; ITEM_COST=0; ITEM_GRAPH=0; ITEM_START="$(date +%s)"
   AWAIT_FIXES=0   # the "fixes" column must not inherit the previous item's count
   ERR_TRIES=0     # provider-error retries are budgeted per task, not per run
@@ -776,7 +782,7 @@ fi
 # Settings come from flags and from .agentloop.local; validate them up front,
 # or a typo surfaces as an arithmetic error in the middle of a run — after a
 # PR is already open. Booleans also accept true/false, yes/no, on/off.
-for _v in COUNT MAX_PR_LINES NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
+for _v in COUNT MAX_PR_LINES MAX_ITEM_TOKENS NEED_DISK_GB CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH GRAPH_BUDGET WATCH_MIN RPM RPD TPM TPD ITPM OTPM RETRY_ERR RETRY_WAIT; do
   # no leading zeros: bash arithmetic reads 08 as a (broken) octal number
   [[ "${!_v}" =~ ^(0|[1-9][0-9]*)$ ]] || die "$_v must be a whole number (got '${!_v}')"
 done
@@ -983,6 +989,7 @@ if [[ "$MODE" == "report" ]]; then
         if (o[i] == "blocked") what = "labelled blocked: read the PR, fix or answer it"
         else if (o[i] == "ci-failed") what = "CI still red: fix on the PR branch or ./run.sh --resume"
         else if (o[i] == "not-merged") what = "not merged within --timeout: check the PR"
+        else if (o[i] == "token-cap") what = "stopped at MAX_ITEM_TOKENS: split the item or raise the cap, then ./run.sh --resume"
         if (what != "") { found = 1; printf "  %-6s %s\n         -> %s\n", (pr[i] == "-" ? "" : "#" pr[i]), substr(it[i], 1, 70), what }
       }
       if (!found) print "  (nothing)"
@@ -2014,13 +2021,27 @@ stream_view() {
   fi
 }
 
-# Background guard for one agent session: kills the container when the log has
-# been silent for STALL_MIN (a hung API call — the 504 stalls that otherwise
-# burn hours). Total session length is deliberately NOT capped: a healthy long
-# session keeps emitting events. The reason goes to $3; run_agent reads it
-# after the pipeline ends.
+# Running token total of a session from its JSON log, for MAX_ITEM_TOKENS.
+# Same units as the history column: OpenCode's per-step totals, Codex's
+# turn usage, and for Claude Code the assistant messages' usage (the final
+# "result" event carries the same tokens again, so it is not counted here).
+session_tokens() {   # $1 log
+  command -v jq >/dev/null 2>&1 || { echo 0; return 0; }
+  jq -Rnr '[inputs | fromjson? | objects] |
+    ( [ .[] | select(.type=="step_finish") | .part.tokens.total // 0 ]
+      + [ .[] | select(.type=="turn.completed") | (.usage.input_tokens // 0) + (.usage.output_tokens // 0) ]
+      + [ .[] | select(.type=="assistant") | (.message.usage.input_tokens // 0) + (.message.usage.output_tokens // 0) ]
+      | add // 0 | floor )' "$1" 2>/dev/null || echo 0
+}
+
+# Background guard for one agent session. Kills its container when the log has
+# been silent for STALL_MIN minutes (a hung API call — the 504 stalls that
+# otherwise burn hours) or, with MAX_ITEM_TOKENS set, when the item's tokens
+# (earlier sessions of the item, as of the fork, plus this one's log so far)
+# pass the cap. Both write the reason to the flag file. Total session length
+# is deliberately not limited here; TIMEOUT_MIN covers the merge wait.
 agent_watchdog() {
-  local name="$1" log="$2" flag="$3" now m
+  local name="$1" log="$2" flag="$3" now m tok
   while sleep 30; do
     docker inspect -f '{{.State.Running}}' "$name" >/dev/null 2>&1 || continue
     now="$(date +%s)"
@@ -2028,6 +2049,15 @@ agent_watchdog() {
     if (( STALL_MIN > 0 )) && (( now - m > STALL_MIN * 60 )); then
       echo "no output for ${STALL_MIN}m — model/API looks hung (--stall-timeout)" > "$flag"
       docker kill "$name" >/dev/null 2>&1; return 0
+    fi
+    if (( MAX_ITEM_TOKENS > 0 )); then
+      tok="$(session_tokens "$log")"
+      [[ "$tok" =~ ^[0-9]+$ ]] || tok=0
+      tok=$(( ITEM_TOKENS + tok ))
+      if (( tok > MAX_ITEM_TOKENS )); then
+        echo "item token cap reached: $tok tokens used, over MAX_ITEM_TOKENS=$MAX_ITEM_TOKENS" > "$flag"
+        docker kill "$name" >/dev/null 2>&1; return 0
+      fi
     fi
   done
 }
@@ -2183,7 +2213,7 @@ run_agent_once() {
   CONTAINER_NAME="agentloop-$RUN_ID-$AGENT_SEQ"
   wdflag="$(mktemp "${TMPDIR:-/tmp}/agentloop-wd.XXXXXX")"; : > "$wdflag"
   : > "$log"
-  if (( STALL_MIN > 0 )); then
+  if (( STALL_MIN > 0 || MAX_ITEM_TOKENS > 0 )); then
     agent_watchdog "$CONTAINER_NAME" "$log" "$wdflag" &
     WD_PID=$!
   fi
@@ -2239,6 +2269,8 @@ run_agent_once() {
   if [[ -s "$wdflag" ]]; then
     echo
     echo "  ✖ agent stopped by watchdog: $(cat "$wdflag")"
+    LAST_WD_MSG="$(cat "$wdflag")"
+    case "$LAST_WD_MSG" in "item token cap"*) TOKEN_CAP_HIT=1 ;; esac
     rc=124
   fi
   rm -f "$wdflag"
@@ -2872,6 +2904,7 @@ cleanup_exit() {
     if (( rc == 130 )); then echo "interrupted during $TASK_POS"; else echo "✖ stopped during $TASK_POS"; fi
     echo "  item:   $TASK_ITEM"
     if (( rc != 130 )) && [[ -n "$STOP_REASON" ]]; then echo "  reason: $STOP_REASON"; fi
+    if (( TOKEN_CAP_HIT )); then echo "  cap:    $LAST_WD_MSG (split the item, or raise MAX_ITEM_TOKENS)"; fi
     if [[ -n "$KEPT_BRANCH" && "$MODE" == plan ]]; then
       echo "  resume: ./run.sh --resume $KEPT_BRANCH        (this item, picking up where it stopped)"
       echo "          ./run.sh --resume $KEPT_BRANCH all    (and then the rest of the plan; or a number)"
@@ -2880,6 +2913,7 @@ cleanup_exit() {
   fi
   [[ -n "$SNAP" ]] && rm -f "$SNAP"
   [[ -n "$SKILLSNAP" ]] && rm -f "$SKILLSNAP"
+  if (( TOKEN_CAP_HIT )) && (( rc != 0 )); then ITEM_OUTCOME="token-cap"; fi
   item_end "$ITEM_OUTCOME"
   notify_exit "$rc"
   return 0
@@ -3937,6 +3971,7 @@ $(graph_section "$graphctx")"
     # Fallback models only on a branch the loop created — never abandon a
     # branch you were on when you started.
     (( on_main )) || break
+    (( TOKEN_CAP_HIT )) && break   # the cap is per item: another model would be cut off at once
     use_fallback_model || break
     abandon_work_branch
   done
@@ -4374,6 +4409,7 @@ for (( i = 1; i <= COUNT; i++ )); do
       fi
       break
     fi
+    (( TOKEN_CAP_HIT )) && break   # the cap is per item: another model would be cut off at once
     use_fallback_model || break
     abandon_work_branch
   done
