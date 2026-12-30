@@ -2170,6 +2170,23 @@ What the run taught, each with the plan item that fixes it (Milestone 12):
 
 Practical notes from the same run: a plan file that opens with an HTML comment must keep its closing `-->`, otherwise GitHub renders nothing of it (the loop reads the file line by line and is unaffected); give the agent image time on the first `--build` (it is shared by all projects on the machine); run the loop as a tracked background job when something else is waiting for its end.
 
+### Second real run: the Milestone 12 to 15 features
+
+Same repository and model, 2026-12-30, after the features the first run called for. Settings: `ESCALATE_MODEL` (NVIDIA NIM `nemotron-3-ultra-550b-a55b`), `MAX_ITEM_TOKENS=3000000`, `HUMAN_PATHS=README.md`, `MAX_PR_LINES=600`, `LOOP_REPEAT` at its default 8, run with `--continue-on-blocked`; a milestone of seven items (one vague, one `approve: human`, one `depends:` on it, one that documents in the README, one with a `verify:` line).
+
+| What was exercised | Result |
+|---|---|
+| `--save` | wrote four settings to `.agentloop.local`, nothing else ran |
+| `--doctor` NIM check | `nvidia/nemotron-3.5-super-vl-120b-a12b: listed on NVIDIA NIM` against the live endpoint (the escalation model was not checked yet: fixed afterwards) |
+| `--lint-plan` | on the small NIM model it flagged exactly the vague item ("Improve the CLI.") with a concrete rewrite; it also added a summary sentence and repeated its line (the prompt now forbids both) |
+| `--coverage SPEC.md` | listed the spec ids that no plan item or test mentioned |
+| Conventional PR titles | every PR the loop labelled got a `feat:`, `fix:` or `test:` title; PRs held for a human kept the branch name (fixed afterwards: they now get the title too) |
+| `approve: human` and `HUMAN_PATHS` | the migration PR and the README PR were not labelled `automated`, each got one comment naming the reason, CI went green and they waited |
+| `--continue-on-blocked` and `depends:` | the loop went on past both held PRs, skipped the item that depended on the migration, did the remaining item and a follow-up the agent discovered, then listed the held PRs and exited 1; after the held PRs were approved by hand (label added) a second run did the dependent item |
+| Escalation, token cap, loop detector, size guard | configured but not triggered: no verify or CI failure, no session over 3 million tokens, no repeated call, no PR over 600 lines |
+
+What it taught beyond the fixes: `HUMAN_PATHS=README.md` holds *every* item that documents a feature, which is the policy working but is a lot of waiting; a discovered plan item can duplicate work another PR already did (the second README PR conflicted and was closed by hand).
+
 ### Measuring a change: the benchmark
 
 `scripts/bench.sh` runs the same plan every time, so a change to a prompt, a
