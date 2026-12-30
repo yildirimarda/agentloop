@@ -227,6 +227,10 @@ The loop is bash plus Docker, so the host only has to provide those two.
 | Linux | The whole loop is tested on Ubuntu in CI (`tests/loop-test.sh` stubs only Docker, gh and the engine; git and `run.sh` are real). Real runs use the same Docker image; the author has not run a long session on a Linux desktop. |
 | Windows | Use **WSL2** with Docker (Docker Desktop's WSL integration, or Docker Engine inside WSL) and keep the project inside the WSL filesystem, not under `/mnt/c`. WSL2 is Linux, so it should behave like the Linux row, but it is **untested**. Native Windows (PowerShell, cmd, Git Bash) is not supported: `run.sh` is bash and the container mounts POSIX paths. |
 
+No machine of your own, or one that sleeps? `ci-proposals/agentloop-run.yml` is a
+proposal for running the loop on a GitHub-hosted runner (you apply it with `git mv`;
+[guide](docs/SETUP.md#running-the-loop-on-a-github-hosted-runner)).
+
 Secrets: the macOS keychain is tried first; everywhere else every secret comes
 from an environment variable ([how](docs/SETUP.md#error-secret-x-not-found)).
 The only other host-specific parts are the optional `--notify` banner (macOS)

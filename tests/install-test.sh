@@ -25,7 +25,7 @@ EXPECTED=(
   run.sh setup-github.sh CLAUDE.md .mcp.json .claude/settings.json
   .github/workflows/automerge.yml .github/workflows/release.yml
   PLAN.md AGENTS.md opencode.json Dockerfile.agent .github/workflows/ci.yml
-  .agentloop .gitignore
+  .agentloop .gitignore ci-proposals/agentloop-run.yml
   .agents/roles/developer.md .agents/roles/tester.md .agents/roles/analyst.md .agents/roles/reviewer.md .agents/roles/security.md
   .agents/roles/debugger.md .agents/roles/refactorer.md .agents/roles/docs.md .agents/roles/architect.md .agents/roles/devops.md
   .agents/skills/agentloop-ci-fix/SKILL.md
@@ -53,6 +53,39 @@ grep -q "^version=" .agentloop         || fail ".agentloop stamp malformed"
 
 # run.sh --next works pre-docker (exits before any docker/keychain check)
 ./run.sh --next >/dev/null || fail "run.sh --next failed on fresh install"
+
+# ── The cloud-run proposal: a user file, valid YAML, never a live workflow, not re-added once applied ─
+grep -q '^  ci-proposals/agentloop-run.yml$' "$ROOT/install.sh" || fail "agentloop-run.yml is not listed in USER_FILES"
+[[ ! -e .github/workflows/agentloop-run.yml ]] || fail "the installer must never write the cloud-run workflow itself"
+_y="ci-proposals/agentloop-run.yml"
+grep -q '^name: agentloop-run$' "$_y" && grep -q '^on:' "$_y" && grep -q '^jobs:' "$_y" || fail "agentloop-run.yml lacks name, on or jobs"
+grep -q "$(printf '\t')" "$_y" && fail "agentloop-run.yml contains a tab (invalid YAML)"
+grep -q 'persist-credentials: false' "$_y" || fail "agentloop-run.yml must not leave GITHUB_TOKEN credentials in the checkout"
+if python3 -c "import yaml" 2>/dev/null; then
+  python3 - "$_y" <<'PY' || fail "agentloop-run.yml does not parse as the expected workflow"
+import sys, yaml
+d = yaml.safe_load(open(sys.argv[1]))
+on = d.get("on", d.get(True))          # YAML 1.1 reads the key "on" as True
+assert "workflow_dispatch" in on, on
+steps = d["jobs"]["loop"]["steps"]
+assert any("run.sh -n" in (s.get("run") or "") for s in steps), "no loop step"
+PY
+elif command -v ruby >/dev/null 2>&1 && ruby -ryaml -e 'exit 0' 2>/dev/null; then
+  ruby -ryaml -e 'd = YAML.load_file(ARGV[0]); abort "no jobs" unless d["jobs"] && d["jobs"]["loop"]' "$_y" \
+    || fail "agentloop-run.yml does not parse (ruby)"
+fi
+# once a human moved it into .github/workflows/, --update must not bring the proposal back
+_ap="$TMP/applied"
+git init -q "$_ap" && ( cd "$_ap" && git commit --allow-empty -q -m init && "$ROOT/install.sh" . >/dev/null )
+[[ -f "$_ap/ci-proposals/agentloop-run.yml" ]] || fail "fresh install did not add the cloud-run proposal"
+( cd "$_ap" && mkdir -p .github/workflows && git mv -f ci-proposals/agentloop-run.yml .github/workflows/agentloop-run.yml 2>/dev/null || mv ci-proposals/agentloop-run.yml .github/workflows/agentloop-run.yml )
+( cd "$_ap" && "$ROOT/install.sh" . --update > "$TMP/applied.out" 2>&1 )
+[[ ! -e "$_ap/ci-proposals/agentloop-run.yml" ]] || fail "--update re-added a proposal that was already applied"
+grep -q 'applied    ci-proposals/agentloop-run.yml' "$TMP/applied.out" || fail "--update did not say the proposal was already applied"
+# a proposal that was removed without being applied comes back (it is still on offer)
+rm -rf "$_ap/.github/workflows/agentloop-run.yml"
+( cd "$_ap" && "$ROOT/install.sh" . --update >/dev/null )
+[[ -f "$_ap/ci-proposals/agentloop-run.yml" ]] || fail "--update did not restore a proposal that was never applied"
 
 # ── Every role shipped in template/.agents/roles is installed (listed in USER_FILES)
 for _r in "$ROOT"/template/.agents/roles/*.md; do
