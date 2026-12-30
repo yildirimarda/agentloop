@@ -287,3 +287,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - README: engines paragraph (NVIDIA NIM), the "stays in bounds" and unattended bullets, the install and update tables (roles, cloud proposal), per-item lines as a list with ten roles, the roadmap (it still stopped at Milestone 11)
   - SETUP: file tree, quick reference and health check, Phase 7 and 8 practices, three new stop messages, the profile settings keys, `--stall-timeout`; ENGINES: the token and tool-call readers added to the engine checklist; the spec template mentions `--coverage`
   - guards in tests/install-test.sh: every setting key of run.sh and every flag the quick start shows must be documented or exist
+- [x] Document recurring maintenance as scheduled one-off tasks (log of the work, one pull request)
+  - decision: no "recurring item" feature in the plan; `./run.sh --task` from a scheduler already gives one reviewable PR per run, and the `agentloop-dependencies` skill covers dependency updates
+  - docs/SETUP.md: task texts, the `HUMAN_PATHS` and `MAX_PR_LINES` guards for chore PRs, a lock-and-pull wrapper script, and cron, launchd and systemd pointers, with the caveats (Docker running at that hour, keychain access from cron, untested on a scheduler)
+  - noted for later: `run.sh` has no lock against two runs in one working tree
