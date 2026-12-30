@@ -1740,7 +1740,7 @@ if [[ "$MODE" == "doctor" ]]; then
         nvidia-nim/*) _nim_ids="$_nim_ids ${_mm#nvidia-nim/}" ;;
         *) d_info "$_mm — not an OpenRouter or NVIDIA NIM model, not checked" ;;
       esac
-    done <<< "$(printf '%s' "$_m,$FALLBACK_MODELS" | tr ',' '\n')"
+    done <<< "$(printf '%s' "$_m,$FALLBACK_MODELS,$ESCALATE_MODEL,$REVIEW_MODEL" | tr ',' '\n' | awk 'NF && !seen[$0]++')"
     if (( ! _image_ok )); then
       d_info "skipped (needs docker and the image)"
     elif [[ -n "$_ids" ]]; then
@@ -2720,10 +2720,13 @@ ensure_automerge_label() {
   local pr="$1" labels
   labels="$(pr_labels "$pr")"
   PR_FLAG=""
-  if grep -qx 'blocked' <<<"$labels"; then PR_FLAG="blocked"; return 1; fi
+  # a PR a human will merge later (blocked, or held by the risk policy) still gets
+  # a Conventional Commit title: the squash merge would use the branch name
+  if grep -qx 'blocked' <<<"$labels"; then PR_FLAG="blocked"; pr_title_and_body "$pr" || true; return 1; fi
   if grep -qx 'plan' <<<"$labels";    then PR_FLAG="plan";    return 1; fi
   if risk_hold "$pr"; then
     PR_FLAG="human"
+    pr_title_and_body "$pr" || true
     # the label is what makes GitHub merge, so a held PR must not carry it
     if grep -qx 'automated' <<<"$labels"; then gh_c pr edit "$pr" --remove-label automated >/dev/null 2>&1 || true; fi
     gh_c pr comment "$pr" --body "agentloop did not label this PR 'automated', so it will not auto-merge: $PR_HOLD_WHY. Review it, then add the 'automated' label to let it merge." >/dev/null 2>&1 || true
@@ -3993,7 +3996,8 @@ Output rules:
   LINT <first 60 characters of the item> | <the problem in one sentence> | <a better item text in one sentence>
 - say nothing about items that are fine
 - if every open item is fine, print exactly: LINT-OK
-- at most 40 lines, no preface and no summary.
+- at most 40 lines, no preface and no summary: do not add a sentence about the
+  items that are fine, do not repeat a line, and do not run commands to print it.
 EOF
 }
 
