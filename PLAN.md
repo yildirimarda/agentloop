@@ -211,7 +211,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `KEEP_AWAKE=0` (`--no-keep-awake`)
   - a sleeping laptop pauses colima and the loop; no effect on Linux; started only when `caffeinate` exists; the process ends with the loop (also on --stop and Ctrl+C); document launchd and systemd examples for a long-running host in docs/SETUP.md
   - test with a stub `caffeinate` on PATH in tests/loop-test.sh: started once for a run, not started for --doctor or --report
-- [ ] Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `approve: human` detail line; a PR that touches a matching path, or whose item has the line, is not labelled `automated`
+- [x] Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `approve: human` detail line; a PR that touches a matching path, or whose item has the line, is not labelled `automated`
   - the loop opens the PR as usual, posts one comment naming the matching files, treats it as waiting for a human (same as `blocked` for stopping and --report purposes, but with its own wording) and does not merge it
   - the globs match changed file paths from `git diff --name-only BASE...HEAD`; examples in docs/SETUP.md: migrations, auth, infrastructure, lockfiles
   - test in tests/loop-test.sh: matching path, non-matching path, `approve: human`, empty setting (unchanged)

@@ -35,7 +35,8 @@ decides whether that session takes 8 turns or 40 and breaks halfway.
   fake: `- verify: COMMAND` (a check for this one item, run in the container
   after the session; write one that fails before the work and passes after)
   and `- role: tester` (loads `.agents/roles/tester.md`). `- depends: TEXT`
-  holds the item back while another open item contains TEXT. `engine:` and
+  holds the item back while another open item contains TEXT; `- approve: human`
+  keeps its PR from auto-merging (use it for risky changes). `engine:` and
   `model:` route the item to another engine or model. Do not add them to
   ordinary items.
 - Never write a checkbox-shaped line inside an HTML comment in PLAN.md: the
