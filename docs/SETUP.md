@@ -2027,7 +2027,7 @@ What the run taught, each with the plan item that fixes it (Milestone 12):
 - **A fix session committed but did not push.** After the verify gate failed, the one fix session repaired the code and committed, but the PR was already open and the model did not push, so CI stayed red while the local gate was green. Fix: the loop pushes after every fix session.
 - **`--set` is for one run.** `./run.sh --set KEY=VALUE` applies the value and then starts the loop; nothing is saved. Fix: `--save` (done).
 - **`install.sh --model nvidia-nim/...` produced `openrouter/nvidia-nim/...`.** The installer assumed every id is an OpenRouter id. Fix: leave provider-qualified ids alone.
-- **`--doctor` could not check a NIM model** (it printed "not an OpenRouter model, not checked"). Fix: ask NIM's model list.
+- **`--doctor` could not check a NIM model** (it printed "not an OpenRouter model, not checked"). Fix: ask NIM's model list. (done)
 - **One `blocked` PR stopped the loop** with seven items waiting. Fix: `--continue-on-blocked`.
 
 Practical notes from the same run: a plan file that opens with an HTML comment must keep its closing `-->`, otherwise GitHub renders nothing of it (the loop reads the file line by line and is unaffected); give the agent image time on the first `--build` (it is shared by all projects on the machine); run the loop as a tracked background job when something else is waiting for its end.

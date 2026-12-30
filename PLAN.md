@@ -199,7 +199,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Let `install.sh --model` and `--small-model` accept a full provider-qualified id without adding `openrouter/`
   - today `--model nvidia-nim/nvidia/x` produced `openrouter/nvidia-nim/nvidia/x`; leave an id alone when its first segment is a provider declared in opencode.json (`provider` keys) or is `openrouter`; keep adding the prefix only for plain `vendor/model`; stay bash 3.2 compatible
   - test in tests/install-test.sh for plain, `openrouter/...` and a declared custom provider; update the header comment of install.sh
-- [ ] Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia-nim/`, call `GET https://integrate.api.nvidia.com/v1/models` with the NVIDIA key and report whether the model id is listed
+- [x] Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia-nim/`, call `GET https://integrate.api.nvidia.com/v1/models` with the NVIDIA key and report whether the model id is listed
   - today doctor prints "not an OpenRouter model, not checked"; offline or without a key it prints an info line and does not fail; the request sends only the key, nothing about the project
   - test with a stubbed curl in tests/loop-test.sh: listed, missing and unreachable
 - [ ] Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a `blocked` PR, record it and carry on with the next item instead of stopping the run

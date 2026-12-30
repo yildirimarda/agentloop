@@ -1580,15 +1580,16 @@ if [[ "$MODE" == "doctor" ]]; then
   fi
 
   if [[ "$ENGINE" == opencode ]]; then
-    d_head "models (OpenRouter)"
+    d_head "models"
     _m="${MODEL:-$(sed -n 's/^[[:space:]]*"model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' opencode.json 2>/dev/null | head -1)}"
-    _ids=""
+    _ids=""; _nim_ids=""
     while IFS= read -r _mm; do
       _mm="$(printf '%s' "$_mm" | tr -d ' ')"
       case "$_mm" in
         ""|openrouter/*CHANGE_ME*) : ;;
         openrouter/*) _ids="$_ids ${_mm#openrouter/}" ;;
-        *) d_info "$_mm — not an OpenRouter model, not checked" ;;
+        nvidia-nim/*) _nim_ids="$_nim_ids ${_mm#nvidia-nim/}" ;;
+        *) d_info "$_mm — not an OpenRouter or NVIDIA NIM model, not checked" ;;
       esac
     done <<< "$(printf '%s' "$_m,$FALLBACK_MODELS" | tr ',' '\n')"
     if (( ! _image_ok )); then
@@ -1638,6 +1639,38 @@ ORCHECK
           error) d_warn "could not query openrouter.ai ($_a)" ;;
         esac
       done <<< "$_or"
+    fi
+    # NVIDIA NIM: is the model id in the endpoint's model list? Only the key is
+    # sent (as the bearer token). No key, no image or no network = an info line.
+    if [[ -n "$_nim_ids" ]]; then
+      if [[ -z "$NVIDIA_KEY" ]]; then NVIDIA_KEY="$(secret_optional nvidia)"; fi
+      if (( ! _image_ok )); then
+        d_info "nvidia-nim models: skipped (needs docker and the image)"
+      elif [[ -z "$NVIDIA_KEY" ]]; then
+        d_info "nvidia-nim models not checked: no key (keychain entry 'nvidia' or NVIDIA_API_KEY)"
+      else
+        cat > logs/.doctor-nim.sh <<'NIMCHECK'
+#!/usr/bin/env bash
+# written by ./run.sh --doctor
+list="$(curl -fsS -m 20 -H "Authorization: Bearer ${NVIDIA_API_KEY:-}" https://integrate.api.nvidia.com/v1/models 2>/dev/null | jq -r '.data[].id' 2>/dev/null)" || list=""
+[[ -n "$list" ]] || { echo "error nim"; exit 0; }
+for id in "$@"; do
+  if grep -qxF "$id" <<< "$list"; then echo "nim $id ok"; else echo "nim $id missing"; fi
+done
+NIMCHECK
+        # shellcheck disable=SC2086
+        _nim="$(in_container bash logs/.doctor-nim.sh $_nim_ids 2>/dev/null || true)"
+        rm -f logs/.doctor-nim.sh
+        if [[ -z "$_nim" || "$_nim" == "error nim" ]]; then
+          d_info "nvidia-nim models not checked: no usable answer from integrate.api.nvidia.com (offline, or the key is wrong)"
+        else
+          while read -r _kind _a _b; do
+            [[ "$_kind" == nim ]] || continue
+            if [[ "$_b" == ok ]]; then d_ok "$_a: listed on NVIDIA NIM"
+            else d_fail "$_a is not in NVIDIA NIM's model list — check the id (integrate.api.nvidia.com/v1/models)"; fi
+          done <<< "$_nim"
+        fi
+      fi
     fi
   fi
 
