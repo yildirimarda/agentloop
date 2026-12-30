@@ -447,6 +447,12 @@ if grep -q "IN PROGRESS in the working" <<<"$prompt"; then   # the loop's confli
   tool "git push"; finish 450
   exit 0
 fi
+if grep -q "reviewing the OPEN items of PLAN.md" <<<"$prompt"; then
+  if [[ "${FAKE_LINT_EDIT:-0}" == 1 ]]; then echo "# edited by the lint session" >> PLAN.md; echo scratch > lint-scratch.txt; fi
+  printf '{"type":"text","part":{"text":"LINT Add the second feature | too vague | name the behaviour"}}\n'
+  tool "cat PLAN.md"; finish 120
+  exit 0
+fi
 if grep -q "CI failed on pull request" <<<"$prompt"; then
   echo "fixed" >> ci-fix.txt
   git add ci-fix.txt && git commit -qm "fix: make CI green" && git push -q origin HEAD 2>/dev/null
@@ -618,7 +624,7 @@ PLAN
     git add -A && git commit -qm "chore: install agentloop" && git push -q -u origin "$base" 2>/dev/null
     git remote set-head origin "$base" >/dev/null 2>&1 || true
   )
-  unset FAKE_BIG_FILE FAKE_LABEL_ONLY FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
+  unset FAKE_LINT_EDIT FAKE_BIG_FILE FAKE_LABEL_ONLY FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
         FAKE_STOP_DURING FAKE_REVIEW_REPLY FAKE_REVIEW_BLOCK FAKE_TOKENS_JSON FAKE_FORGET_COMMIT FAKE_IGNORE_NUDGE \
         FAKE_ERR_N FAKE_ERR_DIRTY FAKE_ERR_CODE FAKE_MAIN_MOVES FAKE_EARLY_PR FAKE_NO_RESOLVE
 }
@@ -2533,5 +2539,36 @@ run_sh -n 1 --set LOOP_REPEAT=abc
 run_sh -n 1 --set LOOP_REPEAT=50
 [[ "$RC" == 0 ]] || fail "loop repeat: a normal run with the detector on exited $RC"
 reject_out "loop detected"
+
+# ── 73. --lint-plan: read-only session over the open items; findings printed, nothing changed ─
+new_project lint-plan
+git -C "$PROJ" status --porcelain > "$FAKE_STATE/status_before"
+run_sh --lint-plan --small-model vendor/cheap
+[[ "$RC" == 0 ]] || fail "lint-plan: exited $RC"
+expect_out "LINT Add the second feature | too vague | name the behaviour"
+expect_out "session model: vendor/cheap"
+grep -q 'reviewing the OPEN items' "$FAKE_STATE/prompt_1.txt" || fail "lint-plan: the lint prompt did not reach the session"
+[[ "$(cat "$FAKE_STATE/engine_calls")" == "opencode default" || "$(cat "$FAKE_STATE/engine_calls")" == "opencode vendor/cheap" ]] || fail "lint-plan: unexpected session: $(cat "$FAKE_STATE/engine_calls")"
+[[ -z "$(git -C "$PROJ" status --porcelain)" ]] || fail "lint-plan: left changes behind"
+[[ "$(git -C "$PROJ" rev-parse --abbrev-ref HEAD)" == main ]] || fail "lint-plan: must not leave main"
+[[ ! -s "$FAKE_STATE/gh_calls" ]] || fail "lint-plan: made a GitHub call ($(head -1 "$FAKE_STATE/gh_calls"))"
+grep -q 'lint' "$PROJ/logs/history.tsv" || fail "lint-plan: no history row"
+export FAKE_LINT_EDIT=1
+run_sh --lint-plan
+[[ "$RC" == 0 ]] || fail "lint-plan (editing session): exited $RC"
+expect_out "changed files although it was told not to"
+[[ -z "$(git -C "$PROJ" status --porcelain)" ]] || fail "lint-plan: a session that edited files was not reverted"
+[[ ! -e "$PROJ/lint-scratch.txt" ]] || fail "lint-plan: an untracked file from the session was left behind"
+unset FAKE_LINT_EDIT
+echo "scratch" > "$PROJ/dirty.txt"
+run_sh --lint-plan
+[[ "$RC" == 1 ]] || fail "lint-plan: a dirty tree must be refused (exit $RC)"
+expect_out "working tree is not clean"
+rm -f "$PROJ/dirty.txt"
+sed -i.bak 's/^- \[ \]/- [x]/' "$PROJ/PLAN.md" && rm -f "$PROJ/PLAN.md.bak"
+git -C "$PROJ" commit -qam "plan done" && git -C "$PROJ" push -q origin main
+run_sh --lint-plan
+[[ "$RC" == 0 ]] || fail "lint-plan (no open items): exited $RC"
+expect_out "no open items — nothing to lint"
 
 echo "loop-test OK"

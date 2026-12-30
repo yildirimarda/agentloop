@@ -229,7 +229,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Detect a session that loops: end it early when the same tool call (same command or same file edit) repeats `LOOP_REPEAT` times in a row (default 8, 0 = off) and treat it like a stalled session
   - works from the stream events the live view already parses for all three engines; the message says which call repeated; the fallback model, when configured, takes over
   - test in tests/loop-test.sh with a scripted engine that repeats one call, and with one that repeats below the limit (unchanged)
-- [ ] Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open plan item for being self-contained, testable and small enough for one session, and prints findings
+- [x] Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open plan item for being self-contained, testable and small enough for one session, and prints findings
   - one prompt for the whole plan, JSON-free plain output, at most one line per weak item with the reason and a suggested rewrite; never edits PLAN.md; skipped with a clear message when no model key is available
   - test in tests/loop-test.sh with the scripted engine; list it in --help, README.md and docs/SETUP.md next to --report
 
