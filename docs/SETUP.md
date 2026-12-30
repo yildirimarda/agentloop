@@ -977,6 +977,7 @@ opt-in: an item without them runs exactly as before.
 | `model: vendor/model` | Run this item on another model: hard items to a stronger one, easy ones to a free one. |
 | `verify: COMMAND` | A check that proves **this** item. After the session, once the project gate (`VERIFY_CMD`) is green, the loop runs it **inside the container** (never on your machine). Red gets one fix session; still red labels the PR `blocked` with the output. If the project gate is red, the check is skipped and CI decides. |
 | `role: NAME` | Load `.agents/roles/NAME.md` and append it to this item's prompt. A first line `model: ID` in the role file also routes the item to that model (an item's own `model:` line wins). An unknown role is reported and ignored. |
+| `depends: TEXT` | Wait for another item: while any other open item contains TEXT, this one is skipped. Meant for `--continue-on-blocked`, where a blocked item stays open and everything that needs it must not run. The line is for the loop only and is not shown to the session. |
 
 Ten starter roles are installed as user files, so edit them freely (they are
 never overwritten):
@@ -1323,6 +1324,7 @@ keeps going empty is easy to spot and drop.
 | `--no-learn` | off | Sessions may not record project skills (see [Skills](#skills)) |
 | `--max-growth N` | 10 | Young project: raise it. Tight scope: lower it |
 | `--ci-retries N` | 1 | On a red PR, feed the failing CI log back to the agent on the same branch, up to N times (0 = off) |
+| `--continue-on-blocked` | off | A `blocked` PR does not stop the run: it is recorded, its work branch is kept (`--resume` picks it up later), the item stays open and the run goes on with the next item that does not depend on it. The closing box lists every blocked PR and the run exits 1. Items with a `depends: TEXT` line wait while an open item contains TEXT (see the per-item lines) |
 | `--auto-replan` | off | When the plan runs out mid-loop, run one replan session (plan PR for your review) instead of just stopping |
 | `--max-cost USD` | none | Paid engines: end the run (after the current item) once the engine-reported spend reaches this. Claude reports cost; OpenCode does on paid models; Codex doesn't (`MAX_COST=`) |
 | `--notify` | off | Long unattended runs: a macOS notification — and a webhook post if keychain entry `agentloop-notify` holds a Slack/Discord/ntfy URL — when the run finishes or stops, with the reason (`NOTIFY=1`) |
@@ -1344,12 +1346,12 @@ keeps going empty is easy to spot and drop.
 | `--retry-errors N` `--retry-wait SECS` | 3 / 60 | A 429, 5xx or timeout that ends a session is not the end: the loop waits (doubling from `--retry-wait`, a `retry-after` header wins, max 15 min) and continues the **same task on the same branch**. `N` is a budget **per task**, restarted for every task, so a long run survives a hiccup in each of them; `0` turns it off. Auth, billing and bad-request errors are never retried. See `docs/ENGINES.md` |
 | `--set KEY=VALUE` | | Any setting from the list below, repeatable, **for this run only** (the run then goes on): `--set VERIFY_CMD="make test" --set WATCH_MIN=10` |
 | `--save KEY=VALUE` | | Keep a setting: writes (or replaces) the line in `.agentloop.local` and exits; runs nothing, makes no docker, GitHub or engine call. Repeatable; an unknown key is an error and changes nothing |
-| `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
+| `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--continue-on-blocked`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
 
 **Per-machine defaults without touching git:** put `KEY=VALUE` lines in
 `.agentloop.local` (gitignored, created by you). Supported keys: `ENGINE`,
 `MODEL`, `SMALL_MODEL`, `FALLBACK_MODELS`, `CI_RETRIES`, `TIMEOUT_MIN`,
-`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `HEADROOM`, `AMBITIOUS`,
+`STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `HEADROOM`, `AMBITIOUS`,
 `WAIT`, `DISCOVER`, `LEARN`, `USE_GRAPH`, `GRAPH_CONTEXT`, `GRAPH_BUDGET`,
 `GIT_GUARD`, `BASE_BRANCH`, `MAX_COST`, `VERIFY_CMD`, `REVIEW_MODEL`,
 `WATCH_MIN`, `NOTIFY`, `RPM`, `RPD`, `TPM`, `TPD`, `ITPM`, `OTPM`, `RATE_CACHE`,
@@ -2028,7 +2030,7 @@ What the run taught, each with the plan item that fixes it (Milestone 12):
 - **`--set` is for one run.** `./run.sh --set KEY=VALUE` applies the value and then starts the loop; nothing is saved. Fix: `--save` (done).
 - **`install.sh --model nvidia-nim/...` produced `openrouter/nvidia-nim/...`.** The installer assumed every id is an OpenRouter id. Fix: leave provider-qualified ids alone.
 - **`--doctor` could not check a NIM model** (it printed "not an OpenRouter model, not checked"). Fix: ask NIM's model list. (done)
-- **One `blocked` PR stopped the loop** with seven items waiting. Fix: `--continue-on-blocked`.
+- **One `blocked` PR stopped the loop** with seven items waiting. Fix: `--continue-on-blocked` and `depends:` (done).
 
 Practical notes from the same run: a plan file that opens with an HTML comment must keep its closing `-->`, otherwise GitHub renders nothing of it (the loop reads the file line by line and is unaffected); give the agent image time on the first `--build` (it is shared by all projects on the machine); run the loop as a tracked background job when something else is waiting for its end.
 

@@ -202,7 +202,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia-nim/`, call `GET https://integrate.api.nvidia.com/v1/models` with the NVIDIA key and report whether the model id is listed
   - today doctor prints "not an OpenRouter model, not checked"; offline or without a key it prints an info line and does not fail; the request sends only the key, nothing about the project
   - test with a stubbed curl in tests/loop-test.sh: listed, missing and unreachable
-- [ ] Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a `blocked` PR, record it and carry on with the next item instead of stopping the run
+- [x] Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a `blocked` PR, record it and carry on with the next item instead of stopping the run
   - in the run, one blocked PR (a tester finding) stopped the loop with seven items waiting; later items may depend on the blocked one, so it stays opt-in and the final box lists every blocked PR and the items that were skipped over
   - an item whose detail lines contain `depends: <text of an earlier item>` is skipped while that item is unmerged; test in tests/loop-test.sh: continue, stop (default) and a `depends:` skip
 

@@ -245,7 +245,9 @@ Under any `PLAN.md` item, indented lines can steer that item alone; items
 without them run exactly as before: `engine:` and `model:` (route to another
 engine or model), `verify: COMMAND` (a check that proves this one item, run in
 the container, one fix session, red means the PR is `blocked`) and `role: NAME`
-(load `.agents/roles/NAME.md`; starter roles `tester` and `analyst`). Details in
+(load `.agents/roles/NAME.md`; starter roles `tester` and `analyst`) and
+`depends: TEXT` (wait while another open item contains TEXT; for
+`--continue-on-blocked`, which keeps the run going past a blocked PR). Details in
 [docs/SETUP.md](docs/SETUP.md#optional-lines-under-a-plan-item).
 
 ## Design in one paragraph

@@ -519,6 +519,7 @@ fi
 branch="$(git rev-parse --abbrev-ref HEAD)"
 slug="$(echo "$branch" | tr '/' '-')"
 label="${FAKE_LABEL-automated}"
+if [[ -n "${FAKE_LABEL_ONLY:-}" && "$prompt" != *"$FAKE_LABEL_ONLY"* ]]; then label=automated; fi   # FAKE_LABEL only for the item named here
 case "$prompt" in
   *"bootstrapping a new project"*|*"Audit the repository against PLAN.md"*)
     printf '%s\n' "- [ ] Item proposed by the planner" >> PLAN.md
@@ -607,7 +608,7 @@ PLAN
     git add -A && git commit -qm "chore: install agentloop" && git push -q -u origin "$base" 2>/dev/null
     git remote set-head origin "$base" >/dev/null 2>&1 || true
   )
-  unset FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
+  unset FAKE_LABEL_ONLY FAKE_COMMIT_MSG FAKE_PR_TITLE FAKE_FIX_NO_PUSH FAKE_LABEL FAKE_CI FAKE_MERGE FAKE_BAD_MODELS FAKE_DISCOVER FAKE_NO_PR FAKE_MISSING_SECRETS FAKE_LEARN \
         FAKE_STOP_DURING FAKE_REVIEW_REPLY FAKE_REVIEW_BLOCK FAKE_TOKENS_JSON FAKE_FORGET_COMMIT FAKE_IGNORE_NUDGE \
         FAKE_ERR_N FAKE_ERR_DIRTY FAKE_ERR_CODE FAKE_MAIN_MOVES FAKE_EARLY_PR FAKE_NO_RESOLVE
 }
@@ -2319,5 +2320,69 @@ if command -v jq >/dev/null 2>&1; then
   expect_out "nvidia-nim models not checked: no key"
   [[ -z "$(ls "$PROJ/logs"/.doctor-nim.sh 2>/dev/null)" ]] || fail "doctor nim: left its helper script behind"
 fi
+
+# ── 66. --continue-on-blocked and "depends:" ─────────────────────────────────
+set_plan() {   # set_plan: replace the project's plan with stdin, commit and push it
+  cat > "$PROJ/PLAN.md"
+  ( cd "$PROJ" && git add PLAN.md && git commit -qm "chore: test plan" && git push -q origin HEAD 2>/dev/null )
+}
+new_project continue-blocked
+set_plan <<'PLAN3'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] First thing
+- [ ] Blocked thing
+- [ ] Third thing
+  - depends: Blocked thing
+- [ ] Fourth thing
+PLAN3
+export FAKE_LABEL=blocked FAKE_LABEL_ONLY="Blocked thing"
+run_sh -n all --continue-on-blocked
+[[ "$RC" == 1 ]] || fail "continue-on-blocked: exited $RC, expected 1 (a PR still needs a human)"
+expect_out "continuing: --continue-on-blocked"
+expect_out "blocked:       these PRs need you"
+expect_out "Blocked thing"
+expect_out "No item can run: every open item is blocked or waits on one that is not merged."
+expect_out "waiting on a dependency (depends:):"
+_plan="$(remote_plan)"
+grep -q '^- \[x\] First thing' <<< "$_plan" || fail "continue-on-blocked: the item before the blocked one did not land"
+grep -q '^- \[x\] Fourth thing' <<< "$_plan" || fail "continue-on-blocked: the run did not carry on after the blocked item"
+grep -q '^- \[ \] Blocked thing' <<< "$_plan" || fail "continue-on-blocked: the blocked item must stay open"
+grep -q '^- \[ \] Third thing' <<< "$_plan" || fail "continue-on-blocked: an item depending on the blocked one must not run"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 3 ]] || fail "continue-on-blocked: expected exactly three sessions (First, Blocked, Fourth)"
+grep -q 'depends:' "$FAKE_STATE"/prompt_*.txt && fail "depends: line leaked into a session prompt"
+new_project stop-on-blocked
+set_plan <<'PLAN4'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] First thing
+- [ ] Blocked thing
+- [ ] Fourth thing
+PLAN4
+export FAKE_LABEL=blocked FAKE_LABEL_ONLY="Blocked thing"
+run_sh -n all
+[[ "$RC" == 1 ]] || fail "default: exited $RC, expected 1"
+expect_out "STOPPING: the agent labelled PR #2 'blocked'"
+[[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 2 ]] || fail "default: a blocked PR must still stop the run (sessions: $(wc -l < "$FAKE_STATE/engine_calls"))"
+new_project depends-order
+set_plan <<'PLAN5'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] Second thing
+  - depends: Third thing
+- [ ] Third thing
+PLAN5
+run_sh -n all
+[[ "$RC" == 0 ]] || fail "depends order: exited $RC"
+grep -q 'Third thing' "$FAKE_STATE/prompt_1.txt" || fail "depends: the needed item did not run first"
+grep -q 'Second thing' "$FAKE_STATE/prompt_2.txt" || fail "depends: the dependent item did not run second"
+_plan="$(remote_plan)"
+grep -q '^- \[x\] Second thing' <<< "$_plan" || fail "depends: the dependent item never landed"
 
 echo "loop-test OK"
