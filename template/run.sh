@@ -57,6 +57,7 @@ GRAPH_BUDGET=1200       # token budget of that excerpt (graphify query --budget)
 DISCOVER=1
 MAX_GROWTH=10
 AUTO_REPLAN=0
+HUMAN_PATHS=""           # space-separated globs: a PR touching one is not labelled automated
 KEEP_AWAKE=1            # macOS: hold off idle sleep while a run is going (caffeinate)
 CONTINUE_ON_BLOCKED=0   # 1: a blocked PR is recorded and the run goes on with the next item
 AMBITIOUS=0
@@ -104,7 +105,7 @@ SKILLS_MOUNT="" GUARD_MOUNT=""
 # Precedence: CLI > .agentloop.local > committed defaults (opencode.json).
 SETTING_KEYS=" ENGINE MODEL SMALL_MODEL FALLBACK_MODELS CI_RETRIES TIMEOUT_MIN STALL_MIN MAX_GROWTH IMAGE
   PLATFORM DOCKER_MEMORY DOCKER_CPUS CACHE_VOLUMES PROFILE NEED_CMDS NEED_DISK_GB TART_IMAGE TART_CPUS TART_MEMORY
-  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
+  AUTO_REPLAN CONTINUE_ON_BLOCKED KEEP_AWAKE HUMAN_PATHS HEADROOM AMBITIOUS WAIT DISCOVER LEARN USE_GRAPH GRAPH_CONTEXT GRAPH_BUDGET GIT_GUARD BASE_BRANCH
   MAX_COST VERIFY_CMD HOST_VERIFY_CMD REVIEW_MODEL WATCH_MIN NOTIFY RPM RPD TPM TPD ITPM OTPM RATE_CACHE RETRY_ERR RETRY_WAIT "
 SETTING_KEYS="${SETTING_KEYS//$'\n'/ }"
 SAVE_KVS=""   # --save KEY=VALUE pairs, one per line
@@ -213,6 +214,10 @@ Options
       --no-keep-awake       macOS: do not hold off idle sleep during a run (by
                             default the run is wrapped in `caffeinate -i -w`,
                             which ends with it; persist: KEEP_AWAKE=0)
+      --set HUMAN_PATHS="GLOB ..."  keep PRs that change a matching file from
+                            auto-merging (not labelled "automated", a comment says
+                            why); a plan item line "approve: human" does the same
+                            for that item. A * matches across directories.
       --continue-on-blocked  when an item ends with a blocked PR, record it and go
                             on with the next item instead of stopping (items
                             with "depends: TEXT" wait for TEXT's item to merge;
@@ -2432,7 +2437,7 @@ detail_value() {   # $1 key, $2 details text -> value of the first "key: value" 
     if (match(l, "^[ \t]*(-[ \t]+)?" k "[ \t]*:[ \t]*")) { v = substr($0, RLENGTH + 1); gsub(/[ \t\r]+$/, "", v); print v; exit }
   }'
 }
-strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model|role|depends)[[:space:]]*:' || true; }
+strip_route_lines() { printf '%s\n' "$1" | grep -viE '^[[:space:]]*(-[[:space:]]+)?(engine|model|role|depends|approve)[[:space:]]*:' || true; }
 ROUTED=0; ROUTE_ENGINE=""; ROUTE_MODEL=""
 engine_secrets() {   # make sure the credentials of an engine are loaded
   case "$1" in
@@ -2493,12 +2498,46 @@ route_restore() {
 # no-op when present; when it was missing, the "labeled" event starts the
 # automerge workflow right away).
 PR_FLAG=""
+# Risk policy. A PR is held for a human, and not labelled "automated", when its
+# item carries "approve: human" or it changes a file matching one of the
+# HUMAN_PATHS globs (a * also matches across directories, as in a shell case
+# pattern). PR_HOLD_WHY says which; PR_FLAG becomes "human".
+PR_HOLD_WHY=""
+risk_hold() {   # $1 pr number
+  PR_HOLD_WHY=""
+  if [[ "$ITEM_APPROVE" == human ]]; then PR_HOLD_WHY="the plan item says approve: human"; return 0; fi
+  [[ -n "$HUMAN_PATHS" ]] || return 1
+  local f g hit="" globs
+  read -r -a globs <<< "$HUMAN_PATHS"   # read, not for-in: no pathname expansion of the globs
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    for g in "${globs[@]}"; do
+      # shellcheck disable=SC2254
+      case "$f" in $g) hit="$hit $f"; break ;; esac
+    done
+  done <<< "$(gh_c pr view "$pr" --json files -q '.files[].path' 2>/dev/null || true)"
+  [[ -n "$hit" ]] || return 1
+  PR_HOLD_WHY="it changes$(printf '%s' "$hit" | cut -c1-160) (HUMAN_PATHS)"
+  return 0
+}
+# How a flagged PR is named in messages.
+pr_flag_phrase() {
+  if [[ "$PR_FLAG" == human ]]; then echo "held for a human ($PR_HOLD_WHY)"; else echo "labelled '$PR_FLAG'"; fi
+}
+
 ensure_automerge_label() {
   local pr="$1" labels
   labels="$(pr_labels "$pr")"
   PR_FLAG=""
   if grep -qx 'blocked' <<<"$labels"; then PR_FLAG="blocked"; return 1; fi
   if grep -qx 'plan' <<<"$labels";    then PR_FLAG="plan";    return 1; fi
+  if risk_hold "$pr"; then
+    PR_FLAG="human"
+    # the label is what makes GitHub merge, so a held PR must not carry it
+    if grep -qx 'automated' <<<"$labels"; then gh_c pr edit "$pr" --remove-label automated >/dev/null 2>&1 || true; fi
+    gh_c pr comment "$pr" --body "agentloop did not label this PR 'automated', so it will not auto-merge: $PR_HOLD_WHY. Review it, then add the 'automated' label to let it merge." >/dev/null 2>&1 || true
+    return 1
+  fi
   if ! grep -qx 'automated' <<<"$labels"; then
     if gh_c pr edit "$pr" --add-label automated >/dev/null 2>&1; then
       info "labelled PR #$pr 'automated' (the agent left the label off)"
@@ -2559,6 +2598,8 @@ stop_for_flagged_pr() {
   echo
   if [[ "$PR_FLAG" == "blocked" ]]; then
     echo "STOPPING: the agent labelled PR #$pr 'blocked' — it got stuck and needs you."
+  elif [[ "$PR_FLAG" == "human" ]]; then
+    echo "STOPPING: PR #$pr is $(pr_flag_phrase) — it was not labelled 'automated' and will not merge on its own."
   else
     echo "STOPPING: the agent labelled PR #$pr '$PR_FLAG' — it asked for a human review."
   fi
@@ -3275,6 +3316,7 @@ EOF
 # budget of one fix session. Still red = the PR is flagged blocked by the
 # caller. No line = nothing happens.
 ITEM_VERIFY=""; ITEM_VERIFY_FAILED=0
+ITEM_APPROVE=""   # "human" (an approve: human detail line) keeps this item's PR from auto-merging
 item_verify_gate() {
   ITEM_VERIFY_FAILED=0
   [[ -n "$ITEM_VERIFY" ]] || return 0
@@ -3937,9 +3979,9 @@ $(graph_section "$graphctx")"
     fi
   fi
   if (( flagged )); then
-    ITEM_OUTCOME="blocked"; STOP_REASON="PR #$pr is labelled '$PR_FLAG' — it needs you"
+    ITEM_OUTCOME="blocked"; STOP_REASON="PR #$pr is $(pr_flag_phrase) — it needs you"
     if (( WAIT )); then stop_for_flagged_pr "$pr"; exit 1; fi
-    info "PR #$pr is labelled '$PR_FLAG' — it needs a human"
+    info "PR #$pr is $(pr_flag_phrase) — it needs a human"
     item_end blocked
     exit 0
   fi
@@ -4266,6 +4308,7 @@ for (( i = 1; i <= COUNT; i++ )); do
   role_load "$details"
   route_apply "$details"
   ITEM_VERIFY="$(detail_value verify "$details")"
+  ITEM_APPROVE="$(detail_value approve "$details")"
   details="$(strip_route_lines "$details")"
   echo
   rule
@@ -4344,15 +4387,15 @@ for (( i = 1; i <= COUNT; i++ )); do
   ITEM_PR="$pr"
   review_session "$pr" "$item"
   if ! ensure_automerge_label "$pr"; then
-    ITEM_OUTCOME="blocked"; STOP_REASON="PR #$pr is labelled '$PR_FLAG' — it needs you"
+    ITEM_OUTCOME="blocked"; STOP_REASON="PR #$pr is $(pr_flag_phrase) — it needs you"
     if (( WAIT && ! CONTINUE_ON_BLOCKED )); then stop_for_flagged_pr "$pr"; exit 1; fi
     SKIP_ITEMS="$SKIP_ITEMS$item"$'\n'
     BLOCKED_LIST="$BLOCKED_LIST#$pr ($PR_FLAG): $item"$'\n'
     if (( WAIT )); then
-      info "PR #$pr is labelled '$PR_FLAG' — it needs a human (continuing: --continue-on-blocked)"
+      info "PR #$pr is $(pr_flag_phrase) — it needs a human (continuing: --continue-on-blocked)"
       keep_branch_and_return "PR needs a human" "$pr"
     else
-      info "PR #$pr is labelled '$PR_FLAG' — it needs a human (continuing: --no-wait)"
+      info "PR #$pr is $(pr_flag_phrase) — it needs a human (continuing: --no-wait)"
     fi
     item_end blocked
     task_banner stop "PR #$pr needs a human ($PR_FLAG)"

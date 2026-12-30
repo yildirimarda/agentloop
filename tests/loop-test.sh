@@ -288,6 +288,7 @@ case "${1:-}" in
           *"json number"*) echo "$n" ;;
           *"json url"*)  echo "https://github.com/test/repo/pull/$n" ;;
           *"json labels"*) cat "$S/pr/$n/labels" ;;
+          *"json files"*) git --git-dir="$FAKE_REMOTE" diff --name-only "refs/heads/${FAKE_BASE:-main}...refs/heads/$b" ;;
           *"json state"*) cat "$S/pr/$n/state" ;;
           *"json body"*) cat "$S/pr/$n/body" 2>/dev/null ;;
           *"json title"*) cat "$S/pr/$n/title" 2>/dev/null || echo "Title of PR $n" ;;
@@ -2409,5 +2410,49 @@ run_sh --doctor
 run_sh --report
 run_sh --stats
 [[ ! -s "$FAKE_STATE/caffeinate_calls" ]] || fail "keep awake: a read-only mode started caffeinate"
+
+# ── 68. Risk policy: HUMAN_PATHS and "approve: human" keep a PR from auto-merging ─
+new_project risk-paths
+run_sh -n 1 --set HUMAN_PATHS="migrations/* work-*"
+[[ "$RC" == 1 ]] || fail "risk paths: exited $RC, expected 1 (the PR waits for a human)"
+expect_out "held for a human (it changes work-agent-add-the-first-feature"
+expect_out "STOPPING: PR #1 is held for a human"
+expect_out "not labelled 'automated'"
+grep -qx automated "$FAKE_STATE/gh/pr/1/labels" && fail "risk paths: a held PR still carries the automated label"
+grep -q "gh pr comment 1" "$FAKE_STATE/gh_calls" || fail "risk paths: no comment explains the hold"
+[[ "$(git --git-dir="$FAKE_REMOTE" show main:PLAN.md | grep -c '^- \[x\]')" == 0 ]] || fail "risk paths: a held PR must not merge"
+new_project risk-paths-clear
+run_sh -n 1 --set HUMAN_PATHS="migrations/* infra/*"
+[[ "$RC" == 0 ]] || fail "risk paths (no match): exited $RC"
+reject_out "held for a human"
+grep -qx automated "$FAKE_STATE/gh/pr/1/labels" || fail "risk paths (no match): the PR lost its automated label"
+new_project risk-approve
+set_plan <<'PLAN6'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] Risky change
+  - approve: human
+PLAN6
+run_sh -n 1
+[[ "$RC" == 1 ]] || fail "approve: human: exited $RC, expected 1"
+expect_out "the plan item says approve: human"
+grep -q 'approve:' "$FAKE_STATE"/prompt_*.txt && fail "approve: line leaked into the session prompt"
+grep -qx automated "$FAKE_STATE/gh/pr/1/labels" && fail "approve: human: the PR is labelled automated"
+new_project risk-continue
+set_plan <<'PLAN7'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] Risky change
+  - approve: human
+- [ ] Plain change
+PLAN7
+run_sh -n all --continue-on-blocked
+[[ "$RC" == 1 ]] || fail "approve + continue: exited $RC, expected 1"
+grep -q '^- \[x\] Plain change' <<< "$(remote_plan)" || fail "approve + continue: the run did not carry on to the next item"
+expect_out "(human): Risky change"
 
 echo "loop-test OK"
