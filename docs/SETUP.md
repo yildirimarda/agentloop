@@ -2090,6 +2090,29 @@ What the run taught, each with the plan item that fixes it (Milestone 12):
 
 Practical notes from the same run: a plan file that opens with an HTML comment must keep its closing `-->`, otherwise GitHub renders nothing of it (the loop reads the file line by line and is unaffected); give the agent image time on the first `--build` (it is shared by all projects on the machine); run the loop as a tracked background job when something else is waiting for its end.
 
+### Measuring a change: the benchmark
+
+`scripts/bench.sh` runs the same plan every time, so a change to a prompt, a
+loop setting or a model can be compared. The fixture is `tests/bench/taskbox`:
+the eleven-item plan of the first real run above (a small Python command-line
+task manager; two items with a `verify:` line, three with a role).
+
+```
+scripts/bench.sh --dry-run --repo OWNER/NAME --model ID     # show the steps, do nothing
+scripts/bench.sh --repo OWNER/NAME --model ID [--engine NAME] [--small-model ID] [--items N]
+scripts/bench.sh --table logs/history.tsv                   # the table of a finished run
+```
+
+`--repo` must be an **empty** repository you made for this (private is best): the
+script clones it, installs agentloop from the checkout, saves the settings with
+`--save`, pushes the fixture to `main`, runs `./run.sh --github-setup` and then the
+plan, and prints per item the result, PR, minutes, tokens, sessions and CI fix
+sessions (an item tried more than once is one row: its latest result, the sum of
+its effort), a summary line and a line to paste by hand into Recorded results. It
+needs the model key and the Docker image like any run, uses real pull requests in
+that repository and never runs in CI. `--table` also reads the `history.tsv` of any
+other run (only plan items count).
+
 ### One command: `--selftest`
 
 `./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. `--selftest android --emulator` also records GO or NO-GO for the Android emulator (it never fails the selftest). It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.

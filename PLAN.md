@@ -235,7 +235,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ## Milestone 15: Evidence and product direction
 
-- [ ] Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a fixture and `scripts/bench.sh`, which installs agentloop into a scratch directory, runs the plan against a chosen engine and model and prints a table
+- [x] Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a fixture and `scripts/bench.sh`, which installs agentloop into a scratch directory, runs the plan against a chosen engine and model and prints a table
   - table: items merged or blocked, minutes and tokens per item, fix sessions; appends one line per run to docs/SETUP.md Recorded results by hand (the script prints the line, a human pastes it); never runs in CI, needs a key
   - purpose: measure whether a prompt or loop change helps; the fixture project has a verify: line on two items and uses one role
   - test the script's argument handling and table output with a stub engine in tests/loop-test.sh
