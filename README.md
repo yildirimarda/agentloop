@@ -62,7 +62,8 @@ same loop — see [the engine contract](docs/ENGINES.md).
 - **It is operable.** `--doctor` checks every precondition (models and free
   quota included), `--stats` shows per-model results, `--report` tells what
   the loop did (cost, retries, what waits for you), `--lint-plan` has a cheap
-  model point out weak plan items before they cost a run, `--notify` pings you,
+  model point out weak plan items before they cost a run, `--coverage SPEC.md`
+  lists the spec ids no plan item or test mentions, `--notify` pings you,
   `--stop` ends a run cleanly, `--max-cost` caps paid engines.
 - **It builds apps, not just services.** Platform profiles add Android
   (Kotlin, Compose) and Apple (Swift, SwiftUI for iOS and macOS): a matching

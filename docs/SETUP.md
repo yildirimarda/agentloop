@@ -1355,6 +1355,7 @@ keeps going empty is easy to spot and drop.
 | `./run.sh --next` | Dry run: print the next item. No API calls |
 | `./run.sh --skills` | List the skills sessions can load, flag malformed ones. No API calls |
 | `./run.sh --stats` | Per engine/model results from `logs/history.tsv`: merged, merged on first CI, empty sessions, tokens, cost. No API calls |
+| `./run.sh --coverage SPEC.md [--against OTHER/PLAN.md] [--tests DIR]…` | Which ids of a product spec (`F-01` features, `API-01` endpoints, `T-name` design tokens — the ids of `docs/product-spec-template.md`) appear in no plan item and in no test file. Deterministic (grep), read-only, no docker, GitHub or engine call, exit 0 whatever the result (a missing spec file is the one error). Test directories default to `tests`, `test`, `Tests`, `app/src/test` and `app/src/androidTest` when they exist. With `--against`, also the ids planned in only one of the two plans, for the Android and Apple repositories of one app: `./run.sh --coverage SPEC.md --against ../app-ios/PLAN.md` |
 | `./run.sh --lint-plan` | A read-only review of the open plan items: one session (on `SMALL_MODEL` when set, else the normal model) reads `PLAN.md` and prints one `LINT <item> \| <problem> \| <better item text>` line per weak item — not self-contained, not testable, too big for one session or vague — or `LINT-OK`. It needs a clean working tree, changes nothing (anything the session touches anyway is put back), opens no branch or PR, and makes no GitHub call. A bad plan becomes many bad pull requests; use it before a long run, then fix the items yourself or run `--replan` for a plan PR |
 | `./run.sh --report [html]` | The same history read as a story: result counts, tokens, cost and time, the last 20 items, the most expensive and most retried ones, and what still waits for a human (latest state per item). Read-only: no API, Docker or GitHub call; `html` also writes `logs/report.html` (item text escaped). For live PR state use `gh pr list` |
 | `./run.sh --stop` | From another terminal: the running loop ends cleanly after its current item |
@@ -2118,6 +2119,8 @@ other run (only plan items count).
 `./run.sh --selftest NAME` checks an installed profile on this machine: the host tools in its `NEED_CMDS`, a throwaway `docker build` (with the profile's `PLATFORM`), a smoke `docker run`, and `tart list` when the profile needs `tart`. `--selftest android --emulator` also records GO or NO-GO for the Android emulator (it never fails the selftest). It prints PASS/FAIL per step and writes `logs/selftest-NAME.txt`; `--doctor` warns when a profile was never verified or its last run failed. `--selftest all` checks every installed profile and skips the rest, so `HOST_VERIFY_CMD=./run.sh --selftest all` is safe to enable early.
 
 ## Deriving a PLAN.md from a product spec (Android and Apple)
+
+When both plans exist, `./run.sh --coverage SPEC.md --against ../other-repo/PLAN.md` lists the spec ids that no plan item or test mentions and the ids planned on one platform only.
 
 An app for two platforms lives in two repositories, each with its own `PLAN.md`. Both come from one product spec (`docs/product-spec-template.md`, copied into each repo as `SPEC.md`): the spec says **what** the app does, each plan says **how and in which order** that platform builds it.
 

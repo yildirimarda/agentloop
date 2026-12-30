@@ -239,7 +239,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - table: items merged or blocked, minutes and tokens per item, fix sessions; appends one line per run to docs/SETUP.md Recorded results by hand (the script prints the line, a human pastes it); never runs in CI, needs a key
   - purpose: measure whether a prompt or loop change helps; the fixture project has a verify: line on two items and uses one role
   - test the script's argument handling and table output with a stub engine in tests/loop-test.sh
-- [ ] Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a product spec that appear in no plan item and in no test file
+- [x] Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a product spec that appear in no plan item and in no test file
   - read-only, deterministic (grep of the ids in PLAN.md and the tests directory); exit code 0 always, the listing is the result; with two repos, `--coverage SPEC.md --against ../other-repo/PLAN.md` also lists ids planned on one side only
   - test in tests/loop-test.sh with a fixture spec; document next to the spec template in docs/SETUP.md
 - [ ] Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop on a GitHub-hosted runner, started by hand or on a schedule, for hosts that cannot run it (Windows) or laptops that sleep

@@ -92,6 +92,7 @@ ARG_TEXT=""
 SELFTEST_NAME=""
 SELFTEST_XCODE=0
 REPORT_HTML=0
+COVERAGE_SPEC="" COVERAGE_AGAINST="" COVERAGE_TESTS=""
 SELFTEST_EMULATOR=0
 SKILLS_DIR=".agents/skills"
 # Everything in_container reads, defined up front: under `set -u` an unset one
@@ -222,6 +223,10 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+      --coverage SPEC.md    list the spec ids (F-01, API-01, T-name) that appear in
+                            no plan item and no test file; --against OTHER/PLAN.md
+                            also lists ids planned on one side only; --tests DIR
+                            (repeatable) names the test directories. Read-only.
       --lint-plan           a read-only session (SMALL_MODEL when set) scores every
                             open plan item for being self-contained, testable and
                             small enough for one session; prints findings only,
@@ -392,6 +397,9 @@ while (( $# )); do
     --next)         MODE="next"; shift ;;
     --skills)       MODE="skills"; shift ;;
     --stats)        MODE="stats"; shift ;;
+    --coverage)     MODE="coverage"; COVERAGE_SPEC="${2:?--coverage needs a spec file, e.g. SPEC.md}"; shift 2 ;;
+    --against)      COVERAGE_AGAINST="${2:?--against needs the PLAN.md of the other repository}"; shift 2 ;;
+    --tests)        COVERAGE_TESTS="$COVERAGE_TESTS${2:?--tests needs a directory}"$'\n'; shift 2 ;;
     --report)       MODE="report"; if [[ "${2:-}" == html ]]; then REPORT_HTML=1; shift; fi; shift ;;
     --stop)         MODE="stop"; shift ;;
     --doctor)       MODE="doctor"; shift ;;
@@ -1029,6 +1037,59 @@ if [[ "$MODE" == "report" ]]; then
     } > logs/report.html
     echo
     echo "wrote logs/report.html"
+  fi
+  exit 0
+fi
+
+# ── Coverage: which spec ids the plan and the tests mention ────────────────
+# Read-only and deterministic (grep): the ids of a product spec are F-NN
+# (features), API-NN (endpoints) and T-name (design tokens). Makes no docker,
+# GitHub or engine call.
+if [[ "$MODE" == "coverage" ]]; then
+  SPEC_ID_RE='(^|[^A-Za-z0-9-])((F|API)-[0-9]+|T-[a-z][A-Za-z0-9_-]*)'
+  spec_ids() { grep -Eo "$SPEC_ID_RE" "$@" 2>/dev/null | sed -E 's/^[^A-Za-z0-9]//' | sort -u || true; }
+  [[ -f "$COVERAGE_SPEC" ]] || { echo "error: spec file not found: $COVERAGE_SPEC" >&2; exit 1; }
+  _spec="$(spec_ids "$COVERAGE_SPEC")"
+  [[ -n "$_spec" ]] || { echo "no spec ids (F-01, API-01, T-name) found in $COVERAGE_SPEC"; exit 0; }
+  _planned="$(comm -12 <(printf '%s\n' "$_spec") <(spec_ids "$PLAN"))"
+  _tdirs=""
+  if [[ -n "$COVERAGE_TESTS" ]]; then
+    while IFS= read -r _d; do [[ -n "$_d" ]] && _tdirs="$_tdirs$_d"$'\n'; done <<< "$COVERAGE_TESTS"
+  else
+    _seen=""
+    for _d in tests test Tests app/src/test app/src/androidTest; do
+      [[ -d "$_d" ]] || continue
+      _real="$(cd "$_d" && pwd -P)"   # tests and Tests are one directory on a case-insensitive disk
+      case "$_seen" in *"|$_real|"*) continue ;; esac
+      _seen="$_seen|$_real|"; _tdirs="$_tdirs$_d"$'\n'
+    done
+  fi
+  _tested=""
+  while IFS= read -r _d; do
+    [[ -n "$_d" ]] || continue
+    [[ -d "$_d" ]] || { echo "warning: test directory not found: $_d" >&2; continue; }
+    _tested="$_tested$(grep -rIEoh "$SPEC_ID_RE" "$_d" 2>/dev/null | sed -E 's/^[^A-Za-z0-9]//')"$'\n'
+  done <<< "$_tdirs"
+  _tested="$(comm -12 <(printf '%s\n' "$_spec") <(printf '%s\n' "$_tested" | sed '/^$/d' | sort -u))"
+  _n="$(printf '%s\n' "$_spec" | wc -l | tr -d ' ')"
+  echo "coverage of $COVERAGE_SPEC: $_n spec id(s); plan file: $PLAN; test dirs: $(printf '%s' "$_tdirs" | tr '\n' ' ' | sed 's/ $//')"
+  echo
+  _np="$(comm -23 <(printf '%s\n' "$_spec") <(printf '%s\n' "$_planned"))"
+  _nt="$(comm -23 <(printf '%s\n' "$_spec") <(printf '%s\n' "$_tested"))"
+  echo "in no plan item ($(printf '%s' "$_np" | grep -c . || true) of $_n):"
+  if [[ -n "$_np" ]]; then printf '%s\n' "$_np" | sed 's/^/  /'; else echo "  (none)"; fi
+  echo "in no test file ($(printf '%s' "$_nt" | grep -c . || true) of $_n):"
+  if [[ -n "$_nt" ]]; then printf '%s\n' "$_nt" | sed 's/^/  /'; else echo "  (none)"; fi
+  if [[ -n "$COVERAGE_AGAINST" ]]; then
+    [[ -f "$COVERAGE_AGAINST" ]] || { echo "error: --against file not found: $COVERAGE_AGAINST" >&2; exit 1; }
+    _other="$(comm -12 <(printf '%s\n' "$_spec") <(spec_ids "$COVERAGE_AGAINST"))"
+    echo
+    echo "planned here but not in $COVERAGE_AGAINST:"
+    _d1="$(comm -23 <(printf '%s\n' "$_planned") <(printf '%s\n' "$_other"))"
+    if [[ -n "$_d1" ]]; then printf '%s\n' "$_d1" | sed 's/^/  /'; else echo "  (none)"; fi
+    echo "planned in $COVERAGE_AGAINST but not here:"
+    _d2="$(comm -13 <(printf '%s\n' "$_planned") <(printf '%s\n' "$_other"))"
+    if [[ -n "$_d2" ]]; then printf '%s\n' "$_d2" | sed 's/^/  /'; else echo "  (none)"; fi
   fi
   exit 0
 fi
