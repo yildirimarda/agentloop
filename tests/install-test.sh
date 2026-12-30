@@ -461,6 +461,42 @@ cd "$TMP/proj"
   exit 0
 ) || exit 1
 
+# ── 13d. MAX_ITEM_TOKENS: token totals per engine; the watchdog kills at the cap ─
+if command -v jq >/dev/null 2>&1; then
+# the settings below are read by the functions eval'd out of run.sh
+# shellcheck disable=SC2034
+(
+  eval "$(sed -n '/^session_tokens()/,/^}$/p;/^agent_watchdog()/,/^}$/p' run.sh)"
+  log="$TMP/tok.jsonl"
+  printf '%s\n' '{"type":"step_finish","part":{"tokens":{"total":1000}}}' \
+    '{"type":"step_finish","part":{"tokens":{"total":2500}}}' 'not json {' > "$log"
+  [[ "$(session_tokens "$log")" == 3500 ]] || fail "session_tokens: opencode step totals wrong ($(session_tokens "$log"))"
+  printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":700,"output_tokens":300}}' > "$log"
+  [[ "$(session_tokens "$log")" == 1000 ]] || fail "session_tokens: codex usage wrong"
+  printf '%s\n' '{"type":"assistant","message":{"usage":{"input_tokens":400,"output_tokens":100},"content":[]}}' \
+    '{"type":"result","usage":{"input_tokens":400,"output_tokens":100}}' > "$log"
+  [[ "$(session_tokens "$log")" == 500 ]] || fail "session_tokens: claude usage wrong (the result event must not count twice)"
+  : > "$log"
+  [[ "$(session_tokens "$log")" == 0 ]] || fail "session_tokens: an empty log is not 0"
+  # the watchdog: three loop turns, then the stubbed sleep ends the loop
+  docker() { case "$1" in kill) echo "$2" >> "$TMP/killed" ;; esac; return 0; }
+  _turns=0; sleep() { _turns=$(( _turns + 1 )); (( _turns <= 3 )); }
+  flag="$TMP/wdflag"; : > "$flag"; rm -f "$TMP/killed"
+  printf '%s\n' '{"type":"step_finish","part":{"tokens":{"total":3000}}}' > "$log"
+  STALL_MIN=0; ITEM_TOKENS=0; MAX_ITEM_TOKENS=4000
+  agent_watchdog box "$log" "$flag"
+  [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: killed a session under the cap"
+  _turns=0; ITEM_TOKENS=1500
+  agent_watchdog box "$log" "$flag"
+  grep -q 'item token cap reached: 4500 tokens used, over MAX_ITEM_TOKENS=4000' "$flag" || fail "watchdog: cap reason missing ($(cat "$flag"))"
+  grep -qx box "$TMP/killed" || fail "watchdog: the container was not killed at the cap"
+  : > "$flag"; rm -f "$TMP/killed"; _turns=0; MAX_ITEM_TOKENS=0
+  agent_watchdog box "$log" "$flag"
+  [[ ! -s "$flag" && ! -e "$TMP/killed" ]] || fail "watchdog: MAX_ITEM_TOKENS=0 must never kill"
+  exit 0
+) || exit 1
+fi
+
 # ── 13c. Skills: shipped, valid, listed, owned correctly ─────────────────────
 # Every template skill directory is registered in install.sh (and vice versa)
 # and passes the same checks the engines apply (name = dir, description).
