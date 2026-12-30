@@ -1311,20 +1311,20 @@ A held PR is not labelled `automated`; you read it and add the label (see
 "PRs held for a human" under the stop messages). On a paid engine add
 `--max-cost N`, and `--notify` to hear about a run that stopped.
 
-**One checkout, one run at a time.** `run.sh` has no lock of its own: a scheduled
-task that starts while a plan loop (or another task) is working in the same
-working tree would collide with it. A scheduler wrapper that refuses to start twice
-and only runs from an up-to-date `main` is enough (save it as `scripts/maintenance.sh`
-in your own project, `chmod +x`):
+**One checkout, one run at a time.** `run.sh` holds a lock while it works
+(`.git/agentloop.lock`, with the pid of the run). A scheduled task that starts while a plan
+loop or another task is working in the same working tree stops at once with "another run is
+already working in this directory" and exits non-zero; a lock left by a killed run is
+recognised (its pid is gone) and taken over. The lock is per working tree: a second clone
+runs independently. What the lock does not do is check the tree: a scheduler wrapper that
+only runs from a clean, up-to-date `main` is still worth having (save it as
+`scripts/maintenance.sh` in your own project, `chmod +x`):
 
 ```bash
 #!/usr/bin/env bash
 # usage: scripts/maintenance.sh "task text"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p logs
-mkdir logs/.maintenance.lock 2>/dev/null || { echo "a maintenance run is already active"; exit 0; }
-trap 'rmdir logs/.maintenance.lock' EXIT
 [[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean - not running"; exit 1; }
 git switch main --quiet && git pull --ff-only --quiet
 ./run.sh --task "$1" --notify

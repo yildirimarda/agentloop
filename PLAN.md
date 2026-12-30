@@ -291,3 +291,5 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - decision: no "recurring item" feature in the plan; `./run.sh --task` from a scheduler already gives one reviewable PR per run, and the `agentloop-dependencies` skill covers dependency updates
   - docs/SETUP.md: task texts, the `HUMAN_PATHS` and `MAX_PR_LINES` guards for chore PRs, a lock-and-pull wrapper script, and cron, launchd and systemd pointers, with the caveats (Docker running at that hour, keychain access from cron, untested on a scheduler)
   - noted for later: `run.sh` has no lock against two runs in one working tree
+- [x] Add a run lock so two runs cannot share one working tree (log of the work, one pull request)
+  - `run.sh` holds `.git/agentloop.lock` (mkdir, pid inside); a second run refuses, a stale lock is taken over, `--watch-issues` children inherit it; loop-test scenario 77; docs/SETUP.md wrapper no longer needs its own lock
