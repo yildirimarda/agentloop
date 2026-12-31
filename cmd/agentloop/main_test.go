@@ -5,12 +5,21 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/yildirimarda/agentloop/internal/cli"
 )
 
 func call(args ...string) (int, string, string) {
 	var out, errw bytes.Buffer
 	rc := run(args, &out, &errw)
 	return rc, out.String(), errw.String()
+}
+
+func inTempDir(t *testing.T) {
+	t.Helper()
+	old, _ := os.Getwd()
+	os.Chdir(t.TempDir())
+	t.Cleanup(func() { os.Chdir(old) })
 }
 
 func TestVersion(t *testing.T) {
@@ -31,21 +40,30 @@ func TestCapabilitiesAreListedOnePerLine(t *testing.T) {
 }
 
 func TestHandlesOnlyWhatItServes(t *testing.T) {
-	if rc, _, _ := call("--handles", "--save", "MODEL=x"); rc != 0 {
-		t.Fatal("--save with a known key must be handled")
+	for _, a := range [][]string{{"--save", "MODEL=x"}, {"--save", "NOPE=1"}, {"--help"}, {"--model", "m", "-h"}, {"--save", "A=1", "--next"}, {"-n", "x", "--save", "RPM=1"}} { // --save acts before any value is checked, as in bash
+
+		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 0 {
+			t.Errorf("%v must be handled, rc=%d", a, rc)
+		}
 	}
-	for _, a := range [][]string{{"--save", "NOPE=1"}, {"--next"}, {}, {"--save", "MODEL=x", "--next"}} {
+	// malformed input and modes not ported yet stay on bash
+	for _, a := range [][]string{{"--next"}, {}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 1 {
-			t.Fatalf("%v must stay on bash, rc=%d", a, rc)
+			t.Errorf("%v must stay on bash, rc=%d", a, rc)
 		}
 	}
 }
 
+func TestHelpIsTheRunShUsage(t *testing.T) {
+	inTempDir(t)
+	rc, out, _ := call("--help")
+	if rc != 0 || out != cli.Usage {
+		t.Fatalf("rc=%d, help differs from the embedded usage", rc)
+	}
+}
+
 func TestSaveWritesTheLocalFile(t *testing.T) {
-	dir := t.TempDir()
-	old, _ := os.Getwd()
-	os.Chdir(dir)
-	defer os.Chdir(old)
+	inTempDir(t)
 	rc, out, _ := call("--save", "MODEL=m1")
 	b, _ := os.ReadFile(".agentloop.local")
 	if rc != 0 || string(b) != "MODEL=m1\n" || out != "saved MODEL=m1 to .agentloop.local\n" {
@@ -53,21 +71,27 @@ func TestSaveWritesTheLocalFile(t *testing.T) {
 	}
 }
 
-func TestUnknownModeFails(t *testing.T) {
-	rc, _, errw := call("--task")
-	if rc != 2 || !strings.Contains(errw, "not implemented") {
-		t.Fatalf("got rc=%d err=%q", rc, errw)
+func TestSaveUnknownKeyFails(t *testing.T) {
+	inTempDir(t)
+	rc, _, errw := call("--save", "NOPE=1")
+	if rc != 1 || !strings.HasPrefix(errw, "error: unknown setting 'NOPE' (known: ENGINE MODEL") {
+		t.Fatalf("rc=%d err=%q", rc, errw)
 	}
 }
 
-// The help text is a golden file: change it on purpose, with -update-golden semantics by hand.
-func TestHelpGolden(t *testing.T) {
-	want, err := os.ReadFile("testdata/help.golden")
-	if err != nil {
-		t.Fatal(err)
+func TestSaveWarnsAboutUnknownLocalKeysLikeBash(t *testing.T) {
+	inTempDir(t)
+	os.WriteFile(".agentloop.local", []byte("BOGUS=1\n"), 0o644)
+	_, _, errw := call("--save", "RPM=2")
+	if errw != "warning: ignoring unknown setting 'BOGUS' in .agentloop.local\n" {
+		t.Fatalf("err=%q", errw)
 	}
-	_, out, _ := call("--help")
-	if out != string(want) {
-		t.Fatalf("help text differs from testdata/help.golden:\n%s", out)
+}
+
+func TestOtherModesAreNotImplementedYet(t *testing.T) {
+	inTempDir(t)
+	rc, _, errw := call("--next")
+	if rc != 2 || !strings.Contains(errw, "not implemented") {
+		t.Fatalf("rc=%d err=%q", rc, errw)
 	}
 }

@@ -43,25 +43,14 @@ func TestParseLocal(t *testing.T) {
 	}
 }
 
-func TestParseSaveArgs(t *testing.T) {
-	cases := []struct {
-		args []string
-		ok   bool
-	}{
-		{[]string{"--save", "MODEL=x"}, true},
-		{[]string{"--save", "MODEL=x", "--save", "RPM=3"}, true},
-		{[]string{"--save", "MODEL="}, true},
-		{[]string{"--save", "NOPE=x"}, false},
-		{[]string{"--save", "MODEL"}, false},
-		{[]string{"--save"}, false},
-		{[]string{"--save", "MODEL=x", "--next"}, false},
-		{[]string{"--next"}, false},
-		{nil, false},
+func TestSaveRejectsAnUnknownKeyAfterSavingTheEarlierOnes(t *testing.T) {
+	dir := t.TempDir()
+	err := Save(dir, []KV{{"RPM", "4"}, {"NOPE", "1"}, {"MODEL", "x"}}, &bytes.Buffer{})
+	if err == nil || !strings.HasPrefix(err.Error(), "unknown setting 'NOPE' (known: ENGINE MODEL") {
+		t.Fatalf("got %v", err)
 	}
-	for _, c := range cases {
-		if _, ok := ParseSaveArgs(c.args); ok != c.ok {
-			t.Errorf("%v: got %v want %v", c.args, ok, c.ok)
-		}
+	if b, _ := os.ReadFile(filepath.Join(dir, LocalFile)); string(b) != "RPM=4\n" {
+		t.Fatalf("file: %q", b)
 	}
 }
 

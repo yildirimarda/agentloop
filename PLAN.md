@@ -278,7 +278,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 - [x] Port settings: `internal/config` reads `.agentloop.local` (quotes, no trailing newline, unknown-key warning, the `profile=` fallback), environment overrides, per-run `--set KEY=VALUE`, `--save`, profile defaults and the `profile=` stamp fallback, validation of every value and every default of `SETTING_KEYS` (the flag forms of the settings, the on/off pairs and `--set` on the command line, move with the argument parsing item)
   - table tests built from INVENTORY; `--save` and `--set` scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
-- [ ] Port argument parsing and `--help`: every flag of the INVENTORY with the same exit codes and error text; help text identical to bash (golden file)
+- [x] Port argument parsing and `--help`: every flag of the INVENTORY with the same exit codes and error text; help text identical to bash (`internal/cli/usage.txt`, kept equal to the heredoc by a test)
   - the progress table shows every parse-only scenario green
 - [ ] Port the plan parser: `internal/plan` with items, indented details, `depends:`, `verify:`, `role:`, `engine:`, `model:`, `approve:`, milestone headings, `plan_pick`, `plan_next`, `plan_details`, `--dry-run`
   - fixtures from `tests/` and the real PLAN.md files (this repo, taskbox, trial); property test: parse then print returns the file

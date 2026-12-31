@@ -58,7 +58,8 @@ takes minutes inside Docker and the host side takes milliseconds in either langu
 ```
 go.mod                      module github.com/yildirimarda/agentloop
 cmd/agentloop/main.go       flag parsing and mode dispatch only
-internal/config             settings, .agentloop.local, profiles, flags
+internal/config             settings, .agentloop.local, profiles, validation
+internal/cli                the command line of run.sh and its --help text
 internal/plan               PLAN.md parser, details, depends, pick
 internal/history            logs/history.tsv, stats, report
 internal/execx              os/exec wrapper, env, timeouts, the fake used by tests

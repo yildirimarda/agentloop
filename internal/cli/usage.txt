@@ -1,0 +1,229 @@
+Usage: ./run.sh [mode] [options]
+
+Modes
+  (default)                 do the next unchecked item in PLAN.md
+  -n, --tasks N             do the next N items, then stop ("all" = until done)
+      --init "description"  bootstrap: draft PLAN.md for a new project
+      --init -f brief.md    same, reading the description from a file
+      --replan              audit the code against PLAN.md and correct it
+      --task "text"         one-off task, ignores PLAN.md
+      --issue N             one-off task from GitHub issue #N (its text and the
+                            maintainers' comments); the PR gets "Closes #N"
+      --address-review N    the agent works through the review comments on
+                            PR #N, on that PR's branch (plan PRs too: "split
+                            item 3"); an automated PR then goes on to CI and
+                            auto-merge, any other comes back to you
+      --trust-input         let --issue / --address-review use text from people
+                            who are not maintainers (off by default: prompt
+                            injection into an agent that can push)
+      --resume [BRANCH] [N|all]
+                            continue an item on the work branch a failed run kept
+                            (default: the branch checked out now, else the newest
+                            agent/ branch). Restores stashed leftovers, tells the
+                            session to pick up where the last one stopped, then
+                            opens/updates the PR and waits for the merge as usual.
+                            N|all (or -n N): go on to later items afterwards;
+                            N counts the resumed item too (--resume 5 = it + 4)
+      --next                dry run: print the next item. No API calls
+      --skills              list the skills sessions can load (.agents/skills/)
+                            and flag malformed ones. No API calls
+      --stats               per engine/model results from logs/history.tsv:
+                            merged, first-try CI, empty sessions, tokens, cost
+      --report [html]       what the loop did, from logs/history.tsv: results,
+                            totals, the last items, the most expensive and
+                            most retried ones, and what waits for a human.
+                            Read-only. "html" also writes logs/report.html
+      --stop                ask the run in progress (another terminal) to stop
+                            cleanly after its current item
+      --doctor              check everything a run needs — docker, image (and
+                            whether it is stale), tools, secrets, token access,
+                            labels, model availability and free quota, plan
+                            and skill format. Changes nothing
+      --build               build the agent image, stamped with the hash of
+                            Dockerfile.agent so runs notice when it is stale
+      --reindex             rebuild the Graphify knowledge graph from scratch
+      --github-setup        run setup-github.sh inside the container using the
+                            "gh-admin" keychain token (no host gh login needed)
+      --list-checks         with --github-setup's token: show the checks main
+                            requires, and those that report but are not required
+      --add-check "a,b"     require more checks (touches nothing else; the name
+                            must have reported on main, as in `--list-checks`)
+      --remove-check "a,b"  stop requiring them
+
+Options
+  -e, --engine NAME         opencode (default; OpenRouter or NVIDIA NIM models),
+                            claude (paid; Claude Code + Anthropic API key),
+                            or codex (paid; OpenAI Codex CLI + CODEX_API_KEY)
+      --no-discover         forbid the agent from adding items to PLAN.md
+      --no-learn            forbid the agent from recording project skills
+                            (persist: LEARN=0 in .agentloop.local)
+      --max-growth N        abort if the plan grows by more than N items
+                            over this run (default 10)
+      --no-wait             don't wait for the PR to merge before the next item
+      --timeout N           minutes to wait for a merge (default 45)
+      --stall-timeout N     kill a session that produced no output for N
+                            minutes — a hung model/API (default 45; 0 = off)
+      --ci-retries N        when a PR's CI fails, automatically feed the
+                            failing log back to the agent on the same branch
+                            and let it fix, up to N times (default 1; 0 = off)
+      --max-cost USD        stop the run (after the current item) once the
+                            engines report this much spent — claude, and
+                            opencode on paid models; codex reports no cost
+      --notify              macOS notification (and the webhook in keychain
+                            entry "agentloop-notify", if set) when the run
+                            stops or finishes (persist: NOTIFY=1)
+      --no-keep-awake       macOS: do not hold off idle sleep during a run (by
+                            default the run is wrapped in `caffeinate -i -w`,
+                            which ends with it; persist: KEEP_AWAKE=0)
+      --set HUMAN_PATHS="GLOB ..."  keep PRs that change a matching file from
+                            auto-merging (not labelled "automated", a comment says
+                            why); a plan item line "approve: human" does the same
+                            for that item. A * matches across directories.
+      --watch-issues LABEL  poll open issues carrying LABEL and run "--issue N" for
+                            each, one at a time: maintainers only (--trust-input
+                            lifts that), skipped when a loop PR for the issue is
+                            open or the issue was handled before (see
+                            logs/.watch-issues-done); the issue gets a comment
+                            with the PR link. Interval: --watch MIN (default 10)
+      --coverage SPEC.md    list the spec ids (F-01, API-01, T-name) that appear in
+                            no plan item and no test file; --against OTHER/PLAN.md
+                            also lists ids planned on one side only; --tests DIR
+                            (repeatable) names the test directories. Read-only.
+      --lint-plan           a read-only session (SMALL_MODEL when set) scores every
+                            open plan item for being self-contained, testable and
+                            small enough for one session; prints findings only,
+                            never edits PLAN.md
+      --escalate-model ID   run fix sessions (CI, verify, conflicts) on this model
+                            once the item's first attempt failed; same engine;
+                            an item with its own model/role keeps it
+                            (persist: ESCALATE_MODEL=ID)
+      --set LOOP_REPEAT=N   end a session that repeats the same tool call N times
+                            in a row (default 8; 0 = off): the model looks stuck
+      --set MAX_ITEM_TOKENS=N  end a session once the item (all its sessions) has
+                            used more than N tokens (checked every 30 s; 0 = off);
+                            the item is kept for --resume, history says token-cap
+      --set MAX_PR_LINES=N  hold a PR with more than N added plus deleted lines
+                            (lockfiles and linguist-generated files not
+                            counted) for a human, like HUMAN_PATHS (0 = off)
+      --continue-on-blocked  when an item ends with a blocked PR, record it and go
+                            on with the next item instead of stopping (items
+                            with "depends: TEXT" wait for TEXT's item to merge;
+                            persist: CONTINUE_ON_BLOCKED=1)
+      --auto-replan         when the plan runs out mid-loop, run one replan
+                            session so the agent proposes the next wave (as a
+                            plan-labelled PR you review), then stop
+      --ambitious           with --replan: besides auditing, propose real NEW
+                            features from a product perspective, under a
+                            "Proposed Features (vision)" milestone
+      --headroom            (opencode engine only) route the session through a
+                            local Headroom proxy in the container: compresses
+                            old tool outputs before they reach the model,
+                            delaying context compaction. Persist with
+                            HEADROOM=1 in .agentloop.local
+      --profile NAME        platform profile: defaults from profiles/NAME.env
+                            (persist: PROFILE=NAME in .agentloop.local; a profile
+                            installed with install.sh --profile is picked up from
+                            the .agentloop stamp, PROFILE= switches it off)
+      --selftest NAME       verify a profile on this machine: host tools, image
+                            build, image smoke run (and Tart when the profile
+                            needs it); PASS/FAIL per step, result in
+                            logs/selftest-NAME.txt. NAME=all checks every
+                            installed profile and skips the rest
+      --xcode               with --selftest: also run the profile's Xcode sample
+                            (iOS simulator and macOS tests in a Tart VM; heavier)
+      --emulator            with --selftest android: check whether the Android
+                            emulator can run (/dev/kvm, emulator package) and
+                            record GO or NO-GO; never fails the selftest
+  -m, --model ID            override the model from opencode.json
+                            (OpenRouter: openrouter/vendor/model; NVIDIA NIM:
+                            nvidia-nim/vendor/model, keychain entry "nvidia")
+      --fallback-models A,B when a session yields nothing (no commits, no PR:
+                            a model failing at tool calls, a dead free
+                            endpoint, a stall), redo the item with the next
+                            model and keep it for the rest of the run
+                            (persist: FALLBACK_MODELS=... in .agentloop.local)
+      --verify CMD          local gate: after each session CMD runs in the
+                            container; red gets ONE fix session (output
+                            clipped like CI logs) before the PR goes to CI
+                            (persist: VERIFY_CMD=... in .agentloop.local)
+      --set HOST_VERIFY_CMD=CMD
+                            second gate, run ON THIS MACHINE (outside Docker)
+                            after VERIFY_CMD is green: for what a Linux
+                            container cannot check (image builds, Tart, Xcode).
+                            One fix session on red; still red = PR blocked.
+                            Trust: it runs repo code on your Mac, so only
+                            .agentloop.local / --set can set it (never a
+                            profile) and only plan items reach it
+      --review MODEL        a second model reviews each PR's diff, may push
+                            fixes or flag it "blocked", before the PR is
+                            labelled for auto-merge (persist: REVIEW_MODEL)
+      --watch MIN           when the plan is empty, poll the default branch
+                            every MIN minutes and continue as soon as new
+                            items land; --stop ends it (persist: WATCH_MIN)
+      --no-graph            skip the Graphify index step (and graph context)
+      --no-graph-context    don't seed item prompts with the knowledge graph's
+                            answer for the item (persist: GRAPH_CONTEXT=0)
+      --image NAME          container image (default "agent")
+  -h, --help                this
+
+Models
+      --small-model ID      cheap model for titles and summaries (opencode:
+                            small_model; claude: the haiku slot; codex: n/a)
+                            (persist: SMALL_MODEL=... in .agentloop.local)
+
+Rate limits — stay under a free endpoint's quotas (default 0 = unlimited)
+      --rpm N  --rpd N      requests per minute / per day
+      --tpm N  --tpd N      tokens (input + output) per minute / per day
+      --itpm N --otpm N     input / output tokens per minute
+                            Cached prompt tokens count as input (providers meter
+                            the whole prompt); --no-rate-cache / RATE_CACHE=0
+                            ignores them, for APIs where cache reads are free
+                            The loop pauses the session container just before
+                            the next request would break a limit and resumes
+                            when the window allows; daily limits can wait for
+                            hours (Ctrl+C ends it). Usage is kept in
+                            logs/.rate-usage, so limits hold across runs.
+
+Provider errors — a 429 / 5xx / timeout that ends a session is not the end
+      --retry-errors N      retries per TASK after a transient provider error
+                            (default 3, 0 = off). The counter restarts for every
+                            task, so a long run can survive many hiccups. The
+                            session is resumed on the same branch — work already
+                            done is kept — after a wait.
+      --retry-wait SECS     first wait (default 60); doubles per retry, a
+                            retry-after header wins, never more than 15 minutes
+                            Auth, billing and bad-request errors are NOT retried.
+
+Switches (each has an on and an off form, so a CLI flag can undo
+.agentloop.local in either direction)
+      --learn / --no-learn            --discover / --no-discover
+      --graph / --no-graph            --graph-context / --no-graph-context
+      --git-guard / --no-git-guard    --headroom / --no-headroom
+      --wait / --no-wait              --notify / --no-notify
+      --rate-cache / --no-rate-cache
+      --auto-replan / --no-auto-replan  --ambitious / --no-ambitious
+      --graph-budget N  --base-branch NAME
+
+Any setting: --set KEY=VALUE (repeatable), e.g. --set VERIFY_CMD="make test"
+--set WATCH_MIN=10. Known keys: see the list in docs/SETUP.md. --set applies to
+THIS RUN ONLY and then the run goes on. To keep a setting, use
+--save KEY=VALUE (repeatable): it writes .agentloop.local and exits without
+running anything.
+
+Per-machine defaults (no git involved): put KEY=VALUE lines in
+.agentloop.local (gitignored) — e.g. MODEL=openrouter/vendor/model,
+SMALL_MODEL=openrouter/vendor/cheap, ENGINE=claude, CI_RETRIES=5, RPM=20.
+Precedence: CLI flags > .agentloop.local > committed defaults.
+
+Examples
+  ./run.sh --doctor                          # can a run start? fix what it flags
+  ./run.sh --init "A CLI that validates CSV exports and loads them to Postgres"
+  ./run.sh --next
+  ./run.sh -n 5
+  ./run.sh -n all --notify --fallback-models openrouter/a/b,openrouter/c/d
+  ./run.sh --task "the rate limiter leaks memory under load, fix it"
+  ./run.sh --issue 42                        # an issue becomes a PR that closes it
+  ./run.sh --address-review 17               # the agent works through your review
+  ./run.sh --engine claude --init "..."      # plan with the strong paid model
+  ./run.sh --engine claude -n 3 --max-cost 5 # paid items, capped at $5
+  ./run.sh --stats                           # which model is actually working?

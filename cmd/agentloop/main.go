@@ -7,64 +7,78 @@ import (
 	"io"
 	"os"
 
+	"github.com/yildirimarda/agentloop/internal/cli"
 	"github.com/yildirimarda/agentloop/internal/config"
 )
 
 // version is stamped by the release build (-ldflags "-X main.version=...").
 var version = "dev"
 
-// modes lists what this binary implements. The bash shim hands a mode over only
-// when it is listed here (docs/GO-MIGRATION.md, rule 3).
-var modes = []string{"--save"}
+// modes lists what this binary implements, for humans and for the progress table
+// of the test suite. The shim in run.sh relies on --handles, not on this list.
+var modes = []string{"--help", "--save"}
 
-const usage = `agentloop (Go port, in progress)
+// parse reads a run.sh command line against fresh settings (the environment and
+// .agentloop.local are applied by the caller that needs them).
+func parse(args []string, s *config.Settings) (*cli.Options, error) {
+	o, err := cli.Parse(args, s, nil)
+	if err != nil {
+		return nil, err
+	}
+	return o, o.Finish()
+}
 
-  agentloop --version        print the version
-  agentloop --capabilities   list the modes this binary implements, one per line
-  agentloop --handles ARGS   exit 0 when this binary serves exactly that command line
-
-Everything else still runs through ./run.sh.
-`
+// served says whether this binary implements what the parsed command line asks for.
+func served(o *cli.Options) bool { return o.Help || len(o.SaveKVs) > 0 }
 
 // handles says whether this binary serves exactly this command line. The shim in
 // run.sh asks first and keeps anything else, malformed input included, on the bash
 // code, so error messages stay where they are until the port is complete.
 func handles(args []string) bool {
-	_, ok := config.ParseSaveArgs(args)
-	return ok
+	o, err := parse(args, config.New(nil))
+	return err == nil && served(o)
 }
 
 func run(args []string, out, errw io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprint(errw, usage)
-		return 2
-	}
-	switch args[0] {
-	case "--version":
-		fmt.Fprintf(out, "agentloop %s\n", version)
-		return 0
-	case "--capabilities":
-		for _, m := range modes {
-			fmt.Fprintln(out, m)
-		}
-		return 0
-	case "--handles":
-		if handles(args[1:]) {
+	if len(args) > 0 {
+		switch args[0] {
+		case "--version":
+			fmt.Fprintf(out, "agentloop %s\n", version)
 			return 0
+		case "--capabilities":
+			for _, m := range modes {
+				fmt.Fprintln(out, m)
+			}
+			return 0
+		case "--handles":
+			if handles(args[1:]) {
+				return 0
+			}
+			return 1
 		}
-		return 1
-	case "--help", "-h":
-		fmt.Fprint(out, usage)
-		return 0
 	}
-	if kvs, ok := config.ParseSaveArgs(args); ok {
-		if err := config.Save(".", kvs, out); err != nil {
+	s := config.New(os.Getenv)
+	if err := s.LoadLocal(".", errw); err != nil {
+		fmt.Fprintf(errw, "error: %v\n", err)
+		return 1
+	}
+	o, err := parse(args, s)
+	if err != nil {
+		fmt.Fprintf(errw, "error: %v\n", err)
+		return 1
+	}
+	switch {
+	case o.Help:
+		fmt.Fprint(out, cli.Usage)
+		return 0
+	case len(o.SaveKVs) > 0:
+		if err := config.Save(".", o.SaveKVs, out); err != nil {
 			fmt.Fprintf(errw, "error: %v\n", err)
 			return 1
 		}
 		return 0
 	}
-	fmt.Fprintf(errw, "agentloop: %s is not implemented in the Go port yet; use ./run.sh\n", args[0])
+	fmt.Fprintf(errw, "agentloop: mode %q is not implemented in the Go port yet; use ./run.sh\n", o.Mode)
 	return 2
 }
 
