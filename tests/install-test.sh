@@ -925,6 +925,15 @@ _y="$ROOT/.github/workflows/release-binaries.yml"
 for _k in "release:" "published" "CGO_ENABLED" "sha256sums.txt" "attest-build-provenance" "darwin" "linux" "arm64" "amd64" "-trimpath" "main.version" "gh release upload"; do
   grep -qF -- "$_k" "$_y" || fail "release proposal lacks '$_k'"
 done
+# the assets install.sh downloads, least-privilege permissions, and no floating action tags
+grep -qF 'agentloop-${GOOS}-${GOARCH}' "$_y" || fail "release workflow: the asset name is not agentloop-<os>-<arch>"
+grep -qE 'uses: [^@]+@v[0-9]' "$_y" && fail "release workflow: an action is pinned by a mutable tag, not a SHA"
+python3 - "$_y" <<'PY' || fail "release workflow: the build job must not get write permissions"
+import re, sys
+t = open(sys.argv[1]).read()
+top = t.split("jobs:")[0]
+assert "contents: read" in top and "write" not in top, "top-level permissions must be read-only"
+PY
 if python3 -c "import yaml" 2>/dev/null; then
   python3 -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert 'build' in d['jobs'] and 'publish' in d['jobs']" "$_y" || fail "release proposal is not valid YAML with build and publish jobs"
 fi
