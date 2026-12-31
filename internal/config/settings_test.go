@@ -172,3 +172,18 @@ func TestOptionLikeValuesAreRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestNumberBounds(t *testing.T) {
+	cases := []struct {
+		k, v string
+		ok   bool
+	}{{"TIMEOUT_MIN", "1000000", true}, {"TIMEOUT_MIN", "1000001", false}, {"RETRY_WAIT", "1000001", false},
+		{"TPD", "1000000000", true}, {"MAX_ITEM_TOKENS", "5000000000", true}, {"TPD", "1000000000000000", false}}
+	for _, c := range cases {
+		s := New(func(string) string { return "" })
+		s.Set(c.k, c.v)
+		if err := s.Validate(); (err == nil) != c.ok {
+			t.Errorf("%s=%s: err=%v want ok=%v", c.k, c.v, err, c.ok)
+		}
+	}
+}

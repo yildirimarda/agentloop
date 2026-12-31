@@ -318,6 +318,8 @@ template/profiles/  platform profiles (android, apple): image, defaults, scripts
                     skills, AGENTS.md section, selftest samples
 docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference,
                     private repos, manual verification, writing a profile
+docs/GO-MIGRATION.md, docs/PARITY.md, docs/INVENTORY.md   the Go port: rules and layout, the parity checklist, the generated inventory
+docs/pending-workflow-changes.patch   edits to .github/workflows that wait for a human (git apply)
 docs/ENGINES.md     the engine contract — what a third engine must satisfy
 docs/product-spec-template.md   the spec both platform repos copy
 tests/              installer tests + the end-to-end loop test (stubbed

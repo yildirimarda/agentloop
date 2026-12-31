@@ -20,7 +20,7 @@ a pull request, and stop.
    delete, reorder or reword existing items.
 7. Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
    feat/fix drive release-please version bumps — use them accurately.
-8. `git push -u origin HEAD` then `gh pr create --fill --label automated`
+8. `git push -u origin HEAD` then `gh pr create --fill --label automated` (this repo's own rule; in a project the loop adds the label)
 9. **STOP.** No waiting for CI, no merging, no releases.
 
 ## Rules specific to this repo

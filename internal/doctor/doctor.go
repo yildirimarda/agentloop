@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"os"
 	"os/exec"
@@ -695,7 +696,7 @@ func (d *Doctor) openrouterModels(ids []string) {
 	d.docker2()
 	d.cfg.OpenRouterKey = d.Store.Optional("openrouter")
 	script := filepath.Join(d.Dir, "logs/.doctor-openrouter.sh")
-	_ = os.WriteFile(script, []byte(openrouterCheck), 0o644)
+	_ = safefs.WriteFile(script, []byte(openrouterCheck), 0o644)
 	defer os.Remove(script)
 	out := d.docker2().InContainer(append([]string{"bash", "logs/.doctor-openrouter.sh"}, ids...)...).Stdout
 	if strings.TrimSpace(out) == "" {
@@ -755,7 +756,7 @@ func (d *Doctor) nimModels(ids []string, imageOK bool) {
 		d.cfg.NvidiaKey = key
 	}
 	script := filepath.Join(d.Dir, "logs/.doctor-nim.sh")
-	_ = os.WriteFile(script, []byte(nimCheck), 0o644)
+	_ = safefs.WriteFile(script, []byte(nimCheck), 0o644)
 	defer os.Remove(script)
 	out := strings.TrimSpace(d.docker2().InContainer(append([]string{"bash", "logs/.doctor-nim.sh"}, ids...)...).Stdout)
 	if out == "" || out == "error nim" {

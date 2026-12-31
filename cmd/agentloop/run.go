@@ -290,6 +290,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		FailLog: func(pr string) string {
 			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
+	repo.ConfigBaseline()
 	l.G.Check = loop.CheckInterrupt
 	l.G.Recheck = func(pr string) bool {
 		if !l.PR.RiskHold(pr) {

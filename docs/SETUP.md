@@ -155,7 +155,7 @@ fetches the binary that belongs to the release you install, verifies it, and kee
   `dist/agentloop` through Docker, no Go on your machine needed).
 
 The binary is the loop: `run.sh` is a small shim that starts it. Without a binary `run.sh` stops and says how to get one
-(`./install.sh . --update`). To go back to an older release install its tag: `install.sh . --update --ref vX.Y.Z`.
+(`curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh | bash -s -- --update`, or `/path/to/agentloop/install.sh . --update` from a clone). To go back to an older release install its tag: `install.sh . --update --ref vX.Y.Z`.
 
 To check a download by hand:
 
@@ -776,7 +776,7 @@ Go to **github.com/settings/personal-access-tokens/new** and set:
 | Permissions → Issues | **Read-only** — optional, only for `./run.sh --issue N` on private repos |
 | Everything else | leave alone |
 
-Do **not** grant: Administration, Actions, Workflows, Secrets, or any
+Do **not** grant: Administration, Workflows, Secrets, or any
 organisation permission.
 
 **Why not just reuse your own token:** if this one leaks, the blast radius is one
@@ -2039,9 +2039,9 @@ loop switch by itself next time: `--fallback-models vendor/a,vendor/b` (it
 redoes the item with the next model instead of stopping). Some entries but it
 gave up → the item is probably too big; split it in `PLAN.md`.
 
-### `STOPPING: commits exist but no pull request was opened.`
+### `STOPPING: commits exist but no pull request was opened (and pushing from here failed).`
 
-Code was written but `gh pr create` failed. Usually the token.
+Code was written, the session opened no PR, and the loop's own push also failed. Usually the token.
 
 ```
 $ docker run --rm -e GH_TOKEN="$(security find-generic-password -s gh-agent -w)" agent gh auth status
@@ -2260,7 +2260,6 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 | Tart base image | the first `./run.sh --selftest apple` clones `ghcr.io/cirruslabs/macos-tahoe-xcode:latest` as `agentloop-base` (large download, progress shown); by hand: `tart clone ghcr.io/cirruslabs/macos-tahoe-xcode:latest agentloop-base` | `tart list --source local` shows `agentloop-base` | Recorded results |
 | Tart verify run | `./run.sh --selftest apple`, or by hand `scripts/tart-verify.sh` in a SwiftPM project | `PASS tart sample`, `PASS no leftover VM`; `tart list --source local -q` shows only `agentloop-base` | Recorded results |
 | Xcode build and UI tests | `./run.sh --selftest apple --xcode` | `PASS xcode sample`: iOS simulator and macOS unit + UI tests pass | Recorded results |
-| Android emulator (optional) | **not run yet**; Robolectric/Roborazzi is the only UI feedback until a go is recorded here |
 | Interruption cleanup | start `scripts/tart-verify.sh -- sleep 300`, press Ctrl-C | exit code 130 and `tart list --source local -q` shows no `agentloop-run-*` VM | none (covered by loop-test) |
 | Docker disk warning | `./run.sh --doctor` | `docker disk N% full`; warning from 85%, failure from 95% (free space: `docker builder prune -f`, `docker image prune -f`) | none |
 | Android emulator (optional) | `colima stop && colima start --vm-type vz --nested-virtualization --arch aarch64`, then `./run.sh --selftest android --emulator` (or by hand `docker run --rm --privileged agent-android ls -l /dev/kvm`) | `/dev/kvm` exists and an arm64 emulator image boots (`adb wait-for-device shell getprop sys.boot_completed` returns 1) | Recorded results: go or no-go, Mac model, macOS version |

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -225,7 +226,16 @@ func readCapped(rd *bufio.Reader, max int) (string, error) {
 // (the container may write it): hooks come from .git/hooks only (mounted read-only for the agent) and no
 // fsmonitor command runs. Needs git 2.31; older versions ignore the variables.
 func TrustedGitEnv(dir string) []string {
-	return []string{"GIT_CONFIG_COUNT=2",
-		"GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=" + dir + "/.git/hooks",
-		"GIT_CONFIG_KEY_1=core.fsmonitor", "GIT_CONFIG_VALUE_1=false"}
+	// entries the caller already exports (safe.directory, url.insteadOf) stay: ours are numbered after them
+	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT"))
+	env := []string{}
+	add := func(k, v string) {
+		env = append(env, "GIT_CONFIG_KEY_"+strconv.Itoa(n)+"="+k, "GIT_CONFIG_VALUE_"+strconv.Itoa(n)+"="+v)
+		n++
+	}
+	if st, err := os.Stat(dir + "/.git/hooks"); err == nil && st.IsDir() { // a worktree or submodule has no such directory
+		add("core.hooksPath", dir+"/.git/hooks")
+	}
+	add("core.fsmonitor", "false")
+	return append(env, "GIT_CONFIG_COUNT="+strconv.Itoa(n))
 }

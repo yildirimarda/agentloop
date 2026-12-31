@@ -155,7 +155,7 @@ Pacing prevents most 429s, not all (free endpoints throttle on their own
 terms, and 5xx/timeouts are nobody's fault). When a session's **last** event is
 a transient error that outlived the engine's own retries — HTTP 408/409/425/429,
 500/502/503/504/520-524/529, `isRetryable: true`, or a message such as "too many
-requests", "overloaded", "timed out", "cannot connect" — `loop.RunAgent` (`internal/session`) waits and
+requests", "overloaded", "timed out", "cannot connect" — `(*Loop).RunAgent` (`internal/loop/session.go`, using `internal/session/retry.go`) waits and
 runs the same prompt again on the same branch, prefixed with a "you were cut off,
 look at `git status`/`git log`/`git diff` and continue" note. Finished work is
 kept; a clean tree simply redoes the task.
