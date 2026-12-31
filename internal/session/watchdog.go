@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -23,6 +24,9 @@ type Watchdog struct {
 	Now                                 func() time.Time
 	Interval                            time.Duration // 30 s; tests shorten it
 	Sleep                               func(time.Duration)
+
+	off  int64       // how much of the log was read already
+	tail engine.Tail // what it said so far
 }
 
 func (w *Watchdog) now() time.Time {
@@ -51,20 +55,18 @@ func (w *Watchdog) Step() bool {
 		w.kill(fmt.Sprintf("no output for %dm — model/API looks hung (--stall-timeout)", w.StallMin))
 		return true
 	}
-	var logText string
 	if w.MaxItemTokens > 0 || w.LoopRepeat > 0 {
-		b, _ := os.ReadFile(w.Log)
-		logText = string(b)
+		w.readNew()
 	}
 	if w.MaxItemTokens > 0 {
-		tok := w.ItemTokens + engine.SessionTokens(logText)
+		tok := w.ItemTokens + w.tail.Tokens()
 		if tok > w.MaxItemTokens {
 			w.kill(fmt.Sprintf("item token cap reached: %d tokens used, over MAX_ITEM_TOKENS=%d", tok, w.MaxItemTokens))
 			return true
 		}
 	}
 	if w.LoopRepeat > 0 {
-		if n, call := engine.RepeatTail(logText); n >= w.LoopRepeat {
+		if n, call := w.tail.Repeat(); n >= w.LoopRepeat {
 			w.kill(fmt.Sprintf("loop detected: the same tool call %d times in a row (%s) — LOOP_REPEAT=%d", n, call, w.LoopRepeat))
 			return true
 		}
@@ -99,4 +101,19 @@ func (w *Watchdog) Loop(done <-chan struct{}) {
 			return
 		}
 	}
+}
+
+// readNew feeds the tail with what the transcript gained since the last step.
+func (w *Watchdog) readNew() {
+	f, err := os.Open(w.Log)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if _, err := f.Seek(w.off, 0); err != nil {
+		return
+	}
+	b, _ := io.ReadAll(f)
+	w.off += int64(len(b))
+	w.tail.Feed(string(b))
 }

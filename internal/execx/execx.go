@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -70,6 +71,7 @@ func (OS) Run(c Cmd) Result {
 		cmd.Stderr = &out
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.WaitDelay = 5 * time.Second // a grandchild that keeps the pipes open must not hang the wait
 	if err := cmd.Start(); err != nil {
 		return Result{Code: -1, Err: err}
 	}
@@ -123,6 +125,14 @@ func (OS) Stream(c Cmd, line func(string)) Result {
 	if err := cmd.Start(); err != nil {
 		return Result{Code: -1, Err: err}
 	}
+	var timedOut atomic.Bool
+	if c.Timeout > 0 {
+		t := time.AfterFunc(c.Timeout, func() {
+			timedOut.Store(true)
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		})
+		defer t.Stop()
+	}
 	rd := bufio.NewReaderSize(pipe, 1<<20)
 	for {
 		l, rerr := rd.ReadString('\n')
@@ -133,7 +143,11 @@ func (OS) Stream(c Cmd, line func(string)) Result {
 			break
 		}
 	}
-	return finish("", "", cmd.Wait(), nil)
+	err = cmd.Wait()
+	if timedOut.Load() {
+		return Result{Code: -1, Err: ErrTimeout}
+	}
+	return finish("", "", err, nil)
 }
 
 // Fake records calls and answers them from a handler; it is the test double of every package.

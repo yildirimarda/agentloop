@@ -72,15 +72,15 @@ Reference shapes already handled:
 {"type":"turn.failed","error":{"message":"…"}}
 ```
 
-Adding an engine means extending the jq programs in `run.sh`: `stream_view`
-(live view), and in `run_agent` the tools-used summary plus the session
+Adding an engine means extending the stream readers in `internal/engine`
+(`stream.go`: live view, tools-used summary) and the session
 metrics (tokens, cost, knowledge-graph queries) that feed `logs/history.tsv`,
 `--stats` and `--max-cost`. Two more readers work on the same log while a session
-runs (the watchdog, every 30 seconds): `session_tokens` sums the engine's token
-fields for `MAX_ITEM_TOKENS`, and `repeat_tail` reads each tool call as a tool name
-plus its input for `LOOP_REPEAT`. `tests/install-test.sh` §11 pins the parsers
-against recorded fixture lines — add fixtures for the new engine there, from a
-real session log.
+runs (the watchdog, every 30 seconds, through `engine.Tail`, which reads only the
+new bytes): `SessionTokens` sums the engine's token fields for `MAX_ITEM_TOKENS`,
+and `RepeatTail` reads each tool call as a tool name plus its input for
+`LOOP_REPEAT`. `internal/engine/stream_test.go` pins the parsers against recorded
+fixture lines — add fixtures for the new engine there, from a real session log.
 
 ## Providers inside the opencode engine
 
@@ -135,7 +135,7 @@ tokens) and, when one more request of the same size would break a limit,
 only has to emit a usage-bearing event per request: opencode `step_finish`
 (`.part.tokens.input/output`), codex `turn.completed` (`.usage`), claude
 `assistant` messages (`.message.usage`, once per `.message.id`). A new engine
-extends the jq program in `rate_gate`.
+extends the rate-limit reader in `internal/session`.
 
 Cached prompt tokens count as input by default (`RATE_CACHE=1`; providers meter
 the whole prompt, and a long agent session is mostly cache reads). Engines
@@ -176,7 +176,6 @@ kept; a clean tree simply redoes the task.
   session recovered from (events that follow it).
 - When the budget is spent the usual handling applies (fallback models, then the
   kept branch with resume instructions).
-- Detection reads the transcript with `jq`; `--doctor` warns when it is missing.
   opencode `error` events, claude `result` with `is_error`, and codex
   `turn.failed`/`error` are understood.
 
@@ -200,7 +199,7 @@ Three things the loop now handles itself:
   `<branch>-next`, cut from the default branch, and a follow-up PR is opened
   (not flagged `blocked`). Without this, a second PR from the same branch
   conflicts with the squash commit of the first.
-- **A PR that falls behind or conflicts while waiting.** `wait_for_merge` reads
+- **A PR that falls behind or conflicts while waiting.** the merge wait reads
   `mergeStateStatus`. `DIRTY`/`CONFLICTING`, or `BEHIND` for three polls (branch
   protection wants it up to date), returns code 4. `sync_pr_branch` first merges
   `origin/<base>` itself and pushes; only a real conflict starts a session, which
@@ -237,7 +236,7 @@ untouched: opencode gets `OPENCODE_CONFIG_CONTENT={"small_model": ...}`, claude
 - Ctrl+C (or `kill`) stops every container of the run. Containers carry a
   per-run label (and the repo path), so only this run's containers are stopped
   and other projects are never touched. A container left by a run that died
-  uncleanly is cleaned up at the next start; if its run.sh is still alive, the
+  uncleanly is cleaned up at the next start; if its run is still alive (the lock holds its pid), the
   new run refuses to start instead.
 - On any failure the checkout returns to `main` and the work branch is KEPT;
   the message prints the commands to inspect or delete it. Uncommitted
@@ -305,11 +304,11 @@ readers with its jq programs on recorded streams (`internal/engine/stream_test.g
 ## Checklist for adding an engine
 
 1. Install its CLI in `Dockerfile.agent`.
-2. Add its invocation branch in `run_agent` (full-autonomy flag, JSON stream,
-   model flag passthrough).
-3. Extend `stream_view` + the summary jq with its event shapes, and `session_tokens`
-   and `repeat_tail` (the token cap and the loop detector); add recorded
-   fixtures to `tests/install-test.sh` §11.
+2. Add its invocation branch in `internal/engine/command.go` (full-autonomy flag,
+   JSON stream, model flag passthrough).
+3. Extend `internal/engine/stream.go` with its event shapes, `SessionTokens` and
+   `RepeatTail` (the token cap and the loop detector); add recorded fixtures to
+   `internal/engine/stream_test.go`.
 4. Ship its guardrail config in `template/` and register it in `install.sh`
    (managed or merged class), asserting it in the test suite.
 5. Bridge `AGENTS.md` into whatever rules file it reads, and make

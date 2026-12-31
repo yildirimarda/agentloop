@@ -53,7 +53,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 	}
 
 	// ── the base branch ──
-	repo := &gitx.Repo{Run: runner, Dir: repoDir, Mode: o.Mode, Plan: plan.File}
+	repo := &gitx.Repo{Run: runner, Dir: repoDir, Mode: o.Mode, Plan: plan.File, ResumeBranch: o.ResumeBranch}
 	base := s.Get("BASE_BRANCH")
 	if base == "" {
 		base = repo.DetectBaseBranch()

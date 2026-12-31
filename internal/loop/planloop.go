@@ -201,6 +201,7 @@ func (l *Loop) Plan() int {
 	}
 	for i := 1; i <= l.C.Count; i++ {
 		l.RouteRestore()
+		l.Repo.KeptBranch = "" // the closing box names only this item's kept branch
 		if i > 1 {
 			l.Repo.ResumeActive = false
 			// Between items: honour ./run.sh --stop and the --max-cost budget.
@@ -225,7 +226,11 @@ func (l *Loop) Plan() int {
 			beforeRemaining, beforeDone = sp.Remaining(), sp.DoneCount()
 			resumeDetails = sp.DetailsFor(resumeItem)
 		} else {
-			l.Repo.Git("switch", l.C.Base, "--quiet")
+			if r := l.Repo.Git("switch", l.C.Base, "--quiet"); !r.OK() {
+				// carrying on from the previous work branch would stack the next item on it
+				l.println("STOPPING: could not switch to " + l.C.Base + ": " + strings.TrimSpace(r.Stderr))
+				break
+			}
 			l.D.PullQuiet()
 			p := loadPlan(l.C.PlanFile)
 			beforeRemaining, beforeDone = p.Remaining(), p.DoneCount()
@@ -350,6 +355,7 @@ func (l *Loop) Plan() int {
 				break
 			}
 			l.Repo.AbandonWorkBranch()
+			l.Repo.ResumeActive = false // the resumed branch is gone: the retry starts from the base branch
 		}
 		if pr == "" {
 			if !l.Repo.MadeCommits() {
@@ -403,7 +409,8 @@ func (l *Loop) Plan() int {
 		}
 		if !l.C.Wait {
 			l.info("--no-wait: continuing without waiting for the merge")
-			l.info("note: PLAN.md on " + l.C.Base + " is stale, so the next item may repeat")
+			l.info("note: PLAN.md on " + l.C.Base + " is stale; this item is skipped for the rest of the run")
+			l.SkipItems = append(l.SkipItems, item)
 			l.ItemEnd("opened")
 			l.taskBanner("stop", fmt.Sprintf("PR #%s opened, not waiting (--no-wait)", pr))
 			continue

@@ -64,11 +64,11 @@ func (d *Doctor) num(k string) int    { n, _ := strconv.Atoi(d.S.Get(k)); return
 func (d *Doctor) has(name string) bool { _, err := exec.LookPath(name); return err == nil }
 
 func (d *Doctor) docker(args ...string) execx.Result {
-	return d.Run.Run(execx.Cmd{Name: "docker", Args: args})
+	return d.Run.Run(execx.Cmd{Name: "docker", Args: args, Timeout: 2 * time.Minute}) // a wedged daemon must not hang the diagnosis
 }
 
 func (d *Doctor) git(args ...string) execx.Result {
-	return d.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: d.Dir})
+	return d.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: d.Dir, Timeout: time.Minute})
 }
 
 // freeGB is `df -Pk PATH | awk 'NR==2 { printf "%d", $4 / 1048576 }'`; ok is false when df says nothing.

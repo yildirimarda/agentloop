@@ -43,8 +43,8 @@ func (c *Client) LabelsOK(pr string) ([]string, bool) {
 
 // FilesOK and FilePathsOK are Files and FilePaths with the success of the call.
 func (c *Client) FilesOK(pr string) ([]File, bool) {
-	_, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
-	return c.Files(pr), ok
+	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", filesQuery)
+	return parseFiles(s), ok
 }
 
 func (c *Client) FilePathsOK(pr string) ([]string, bool) {
@@ -83,8 +83,14 @@ type File struct {
 
 // Files lists the changed files with additions and deletions (what size_hold sums).
 func (c *Client) Files(pr string) []File {
+	return parseFiles(c.out("pr", "view", pr, "--json", "files", "-q", filesQuery))
+}
+
+const filesQuery = `.files[] | "\(.additions)\t\(.deletions)\t\(.path)"`
+
+func parseFiles(out string) []File {
 	var fs []File
-	for _, l := range lines(c.out("pr", "view", pr, "--json", "files", "-q", `.files[] | "\(.additions)\t\(.deletions)\t\(.path)"`)) {
+	for _, l := range lines(out) {
 		p := strings.SplitN(l, "\t", 3)
 		if len(p) != 3 {
 			continue
