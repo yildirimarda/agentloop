@@ -66,6 +66,11 @@ func (d *Docker) InContainer(args ...string) execx.Result {
 	return d.Run.Run(execx.Cmd{Name: "docker", Args: d.Cfg.RunArgs(args...)})
 }
 
+// InContainerCombined is in_container with `2>&1`: the program's standard error comes back in Stdout, in order.
+func (d *Docker) InContainerCombined(args ...string) execx.Result {
+	return d.Run.Run(execx.Cmd{Name: "docker", Args: d.Cfg.RunArgs(args...), Merge: true})
+}
+
 // GH is gh_c: all GitHub traffic goes through the container, which holds the token.
 func (d *Docker) GH(args ...string) execx.Result {
 	return d.InContainer(append([]string{"gh"}, args...)...)

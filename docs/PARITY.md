@@ -30,10 +30,10 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets | gitx.DetectBaseBranch (setup-github.sh stays shell) | ported |  |
-| plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates |  | open |  |
+| plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch |  | open |  |
 | plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan |  | open |  |
-| plan: Add an optional --review session: a second model reviews the PR diff and requests changes | behaviour | gates |  | open |  |
+| plan: Add an optional --review session: a second model reviews the PR diff and requests changes | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: When a session committed but opened no PR, push and open it from bash with the blocked lab | behaviour | loop | flow/pr_test.go | ported |  |
 | plan: Add Edit/Write deny rules for .agents/skills/agentloop-*/** to template/.claude/settings.j | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
@@ -51,7 +51,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config |  | open |  |
 | plan: Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md re | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor |  | open |  |
-| plan: Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after | behaviour | gates |  | open |  |
+| plan: Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor |  | open |  |
 | plan: Add a `windows` profile stub that only documents the extension point (no Dockerfile, no te | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, pl | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -81,7 +81,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Document the private-repo, GitHub Free setup: no required checks, the merge gate lives in | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Update README.md in detail for everything added in M8 to M11 | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked | docs | - |  | not-moving | documentation; rewritten by the documentation item |
-| plan: Push after every fix session: when a verify, item-verify or host-verify fix session commit | behaviour | gates |  | open |  |
+| plan: Push after every fix session: when a verify, item-verify or host-verify fix session commit | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config |  | open |  |
 | plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -433,21 +433,21 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: _ci_fail_log_once | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: ci_fail_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: prompt_ci_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: await_merge_and_autofix | behaviour | plan |  | open |  |
+| inv:Per-item routing: await_merge_and_autofix | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: prompt_conflict | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: sync_pr_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: sync_pr_branch | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: prompt_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: push_after_fix | behaviour | plan |  | open |  |
-| inv:Per-item routing: verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: push_after_fix | behaviour | plan | flow/gates_test.go, report | ported |  |
+| inv:Per-item routing: verify_gate | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: prompt_item_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: item_verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: item_verify_gate | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: prompt_host_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: host_verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: host_verify_gate | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: prompt_pr_review | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: review_session | behaviour | plan |  | open |  |
+| inv:Per-item routing: review_session | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Per-item routing: open_pr_from_bash | behaviour | plan | flow/pr_test.go | ported |  |
-| inv:Per-item routing: show_plan_additions | behaviour | plan |  | open |  |
-| inv:Per-item routing: show_new_skills | behaviour | plan |  | open |  |
+| inv:Per-item routing: show_plan_additions | behaviour | plan | flow/gates_test.go, report | ported |  |
+| inv:Per-item routing: show_new_skills | behaviour | plan | flow/gates_test.go, report | ported |  |
 | inv:Prompt fragments: skill_load_line | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: learn_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: discovery_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |

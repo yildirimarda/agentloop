@@ -26,6 +26,7 @@ type Cmd struct {
 	Stdin   io.Reader
 	Timeout time.Duration // 0 = none; the whole process group is killed when it passes
 	Stderr  io.Writer     // Stream only: where the program's stderr goes (nil = discarded)
+	Merge   bool          // Run only: stderr goes into Stdout, interleaved (2>&1)
 }
 
 // Result is what a finished command left behind. Code is -1 when the program could
@@ -65,6 +66,9 @@ func (OS) Run(c Cmd) Result {
 	cmd.Stdin = c.Stdin
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
+	if c.Merge {
+		cmd.Stderr = &out
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		return Result{Code: -1, Err: err}
