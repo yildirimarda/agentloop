@@ -8,16 +8,14 @@ set -uo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_DIR" || exit 1
 
-# The Go port (docs/GO-MIGRATION.md): with AGENTLOOP_IMPL=go the first argument is
-# handed to the Go binary when the binary lists it as a mode it implements
-# (agentloop --capabilities); everything else, and any run without the binary,
+# The Go port (docs/GO-MIGRATION.md): with AGENTLOOP_IMPL=go the command line is
+# handed to the Go binary when the binary says it serves exactly that command line
+# (agentloop --handles ARGS); everything else, and any run without the binary,
 # stays on this script. AGENTLOOP_BIN overrides the binary's path and
 # AGENTLOOP_IMPL_LOG appends one line per run saying who served it.
 if [[ "${AGENTLOOP_IMPL:-}" == go && $# -gt 0 ]]; then
   _bin="${AGENTLOOP_BIN:-$REPO_DIR/.agentloop-bin/agentloop}"
-  _caps=""
-  if [[ -x "$_bin" ]]; then _caps="$("$_bin" --capabilities 2>/dev/null || true)"; fi
-  if [[ -n "$_caps" ]] && grep -qxF -- "$1" <<< "$_caps"; then
+  if [[ -x "$_bin" ]] && "$_bin" --handles "$@" >/dev/null 2>&1; then
     if [[ -n "${AGENTLOOP_IMPL_LOG:-}" ]]; then echo "go $1" >> "$AGENTLOOP_IMPL_LOG"; fi
     exec "$_bin" "$@"
   fi
