@@ -8,12 +8,16 @@ import (
 
 	"github.com/yildirimarda/agentloop/internal/cli"
 	"github.com/yildirimarda/agentloop/internal/config"
+	"github.com/yildirimarda/agentloop/internal/engine"
 	"github.com/yildirimarda/agentloop/internal/plan"
 )
 
 // prepare does what run.sh does between its argument loop and its first mode:
 // the profile defaults, then the validation of every value.
 func prepare(o *cli.Options, s *config.Settings, errw io.Writer) error {
+	if !engine.Valid(s.Get("ENGINE")) {
+		return fmt.Errorf("unknown engine: '%s' (use opencode, claude or codex)", s.Get("ENGINE"))
+	}
 	if _, _, err := s.ApplyProfile(".", errw); err != nil {
 		return err
 	}

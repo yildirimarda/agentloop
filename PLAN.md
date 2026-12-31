@@ -327,9 +327,9 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - install-test uses a local file server stub for the asset; a wrong hash must abort without touching the project
 - [x] Add a release proposal `ci-proposals/agentloop-release-go.yml`: cross-build for darwin and linux (arm64 and amd64), static, `-trimpath`, version stamp, `sha256sums.txt`, a GitHub build attestation, attached to the release-please release; plus the guide for the human who moves it into `.github/workflows/`
   - a note in docs/SETUP.md: how to verify a download by hand
-- [ ] Parity audit: run `tests/loop-test.sh` and `tests/install-test.sh` fully under `AGENTLOOP_IMPL=go`; run the differential harness for every scenario; close or justify every open PARITY.md row; record the result in docs/GO-MIGRATION.md
+- [x] Parity audit: run `tests/loop-test.sh` and `tests/install-test.sh` fully under `AGENTLOOP_IMPL=go`; run the differential harness for every scenario; close or justify every open PARITY.md row; record the result in docs/GO-MIGRATION.md
   - exit criterion: zero open rows, zero unexplained differences
-- [ ] Real-run parity: run the trial project's plan with bash and with Go on the same engine and model, compare the reports and `scripts/bench.sh` tables, record both in docs/SETUP.md (Recorded results)
+- [x] Real-run parity: run the trial project's plan with bash and with Go on the same engine and model, compare the reports and `scripts/bench.sh` tables, record both in docs/SETUP.md (Recorded results)
   - exit criterion: same outcomes per item, minutes and tokens within the run-to-run spread
 - [ ] Cut over: Go is the default (`AGENTLOOP_IMPL=bash` keeps the old path), `template/run.sh` becomes the shim plus `run-legacy.sh`; update the lint, syntax and test commands in AGENTS.md and CLAUDE.md for Go (`go vet`, `go test`, shellcheck for the remaining scripts) and document the change in README and SETUP
 - [ ] Rewrite the documentation for the Go layout: ENGINES (where each engine lives), SETUP (install fetches a binary, how to verify it, how to roll back), README, AGENTS.md of this repo (the per-package workflow), the knowledge-graph notes; a guard that every flag and setting is still documented

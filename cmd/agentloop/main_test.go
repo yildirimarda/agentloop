@@ -118,3 +118,12 @@ func TestOtherModesAreNotImplementedYet(t *testing.T) {
 		t.Fatalf("rc=%d err=%q", rc, errw)
 	}
 }
+
+func TestUnknownEngineIsRefusedBeforeAnything(t *testing.T) {
+	inTempDir(t)
+	os.WriteFile("PLAN.md", []byte("- [ ] a\n"), 0o644)
+	rc, _, errw := call("--next", "--engine", "gemini")
+	if rc != 1 || errw != "error: unknown engine: 'gemini' (use opencode, claude or codex)\n" {
+		t.Fatalf("rc=%d err=%q", rc, errw)
+	}
+}

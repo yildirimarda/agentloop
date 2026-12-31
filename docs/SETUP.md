@@ -2246,6 +2246,27 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 
 If a check fails, paste the last 30 lines of its output into the pull request and leave the plan item unchecked.
 
+### Recorded results: the bash loop and the Go loop
+
+Parity run of 2026-12-31 on the trial project (private repository, taskbox, OpenCode with NVIDIA NIM `nemotron-3.5-super`),
+six small items of one milestone: the first three run by the bash loop, the other three by the Go binary on the same machine.
+
+| Loop | Item | Result | Minutes | Tokens | CI-fix sessions |
+|---|---|---|---|---|---|
+| bash | `clear-done` command | merged | 3.2 | 0.77 M | 0 |
+| bash | `rename ID TEXT` command | merged | 2.6 | 0.48 M | 0 |
+| bash | `count` command | merged | 2.3 | 0.45 M | 0 |
+| Go | `reopen ID` command | merged | 3.3 | 0.79 M | 0 |
+| Go | `first` command | merged | 2.5 | 0.48 M | 0 |
+| Go | `last` command | merged | 4.1 | 0.96 M | 0 |
+
+Same flow, same messages, same outcomes: 3 of 3 merged on each side, no stop, no fix session. The items differ, so minutes and
+tokens are not a benchmark, they show the same range. The checks behind the cutover: `tests/loop-test.sh` (76 scenarios) passes with the
+Go binary serving every mode it implements (`LOOPTEST_IMPL=go`), and `tests/parity/diff.sh`, which records every `run.sh` invocation
+of the suite under both implementations (arguments, exit code, output, history, `docker`, `gh` and engine call logs, git graph),
+reports **0 unexplained differences in 2802 files** (the Go binary served 205 of 272 invocations; the rest are modes that stay on
+bash: `--doctor`, `--build`, `--selftest`).
+
 ### Recorded results
 
 Mac mini or MacBook with **Apple M5, 32 GB, macOS 27.3**; Docker 29.10 on colima 0.10.3 (vz, no Rosetta); Tart 2.43.0. 2026-12-22.

@@ -12,6 +12,7 @@ import (
 // review; short is the one-line description; prompt the full text for the session. It returns the exit code.
 func (l *Loop) OneOff(kind, short, prompt string) int {
 	l.Repo.PruneMergedBranches()
+	prompt = strings.TrimRight(prompt, "\n") // bash hands it over as $(prompt_...)
 	var headBefore string
 	commentsBefore := 0
 	cur := l.Repo.CurrentBranch()
