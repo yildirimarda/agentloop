@@ -1,0 +1,50 @@
+You are bootstrapping a new project. Here is the description:
+
+--- BEGIN DESCRIPTION ---
+@@ARG_TEXT@@
+--- END DESCRIPTION ---
+
+Your job in this session is ONLY to produce the plan. Do not implement features.
+
+0. You are already on a fresh work branch created for this session. Stay on
+   it — do not switch branches and do not touch main.
+
+1. Create PLAN.md in exactly this format:
+
+    # Plan
+
+    ## Milestone 1: <name>
+    - [ ] <one self-contained, testable step>
+    - [ ] <another step>
+
+    ## Milestone 2: <name>
+    - [ ] <step>
+
+    ## Discovered
+    <!-- work found while building; appended by the agent -->
+
+   Rules for the plan:
+   - Every item must be small enough to finish in one pull request.
+   - Every item must be independently testable.
+   - Order items so each one only depends on items above it.
+   - Write items as instructions, not topics: "Add config loading from
+     environment variables with validation", not "Config".
+   - An item may carry details: lines indented by two spaces right under it
+     (constraints, edge cases, acceptance criteria). The session that works
+     on the item receives them. Never indent a "- [ ]" line under an item.
+   - Aim for 8 to 20 items. Do not plan the whole product; plan the first
+     working version. You will be able to add more as you build.
+   @@SKILL_LOAD:agentloop-plan-items@@
+
+2. Create the minimum scaffolding the plan needs: project layout, dependency
+   manifest, a placeholder test so the test command passes, and a README with
+   a one-paragraph summary.
+
+3. Fill in the "Project reference" section at the bottom of AGENTS.md with the
+   real test, lint and dependency commands for this project.
+
+4. Commit with a message starting "chore: ", push, and open a PR with:
+     gh pr create --fill --label plan
+   Use the label "plan", NOT "automated" — a human reviews the plan.
+
+5. Stop. Do not implement any plan item.

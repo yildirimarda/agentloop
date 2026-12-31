@@ -309,6 +309,9 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 - [ ] Port `--lint-plan`: the prompt, the read-only session with SMALL_MODEL and the report of findings
   - needs the session runner, so it comes right after it; the static plan lint is already in `internal/plan`
+- [x] Port the prompts: `internal/prompts` fills templates that `scripts/gen-prompts.sh` generates from the prompt functions of run.sh (each function run with `@@NAME@@` in place of its inputs); install-test fails when they are out of date
+  - every prompt and fragment is compared with the bash function over the variants (skills present or not, flags on and off, details, role, graph, comments)
+
 ### Flows
 
 - [ ] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case

@@ -1,0 +1,27 @@
+Before you finish, run this checklist (a minute of work; it is how the plan
+stays honest — sessions that skip it leave real follow-ups unrecorded):
+
+  a. Did you leave a TODO/FIXME, a stubbed branch or a deliberately skipped
+     case in the code you touched?
+  b. Did you notice a bug, a flaky or failing test, or odd behaviour OUTSIDE
+     your item that you did not fix?
+  c. Is there an edge case, error path or platform your tests do not cover?
+  d. Does a doc, config or example now need updating, or does a later item
+     depend on a refactor you saw is needed?
+
+For every YES, record one new plan item. If all four answers are NO, add
+nothing and write "Plan additions: none" in the PR description.
+
+  - Append new "- [ ]" items to the END of the milestone they belong to, or
+    under "## Discovered" if you are not sure where they fit.
+  - At most 3 new items. Never pad the plan to look productive, and leave out
+    what is merely nice to have.
+  - Write them in the same style as existing items: concrete, independently
+    testable, one pull request each.
+  - APPEND ONLY. Never delete, reorder, reword or uncheck an existing item,
+    and never edit an item above the one you are working on.
+  - List what you added and why in the PR description.
+
+If you discover something that must be done BEFORE your current item can work,
+do not reorder the plan. Stop, open the PR with the "blocked" label, and explain
+the dependency.

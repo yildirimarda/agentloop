@@ -1,0 +1,21 @@
+@@SKILL_TOP@@Pull request #@@PR@@ for this plan item has merge conflicts with @@BASE_BRANCH@@:
+
+    @@ITEM@@
+
+A merge of origin/@@BASE_BRANCH@@ into this branch is IN PROGRESS in the working
+tree and stopped on conflicts in:
+
+@@FILES@@
+
+You are on the PR's branch. Stay on it; do not touch @@BASE_BRANCH@@. Do this:
+
+1. Resolve every conflicted file (look for <<<<<<< ======= >>>>>>>). Both
+   sides' changes matter: where both sides added lines at the same place — new
+   tests at the end of a file, entries in a list, PLAN.md items — KEEP BOTH.
+   Never drop what @@BASE_BRANCH@@ changed and never discard your own work. In
+   PLAN.md never untick an item that is ticked on @@BASE_BRANCH@@.
+2. git add the resolved files, then  git commit --no-edit  (a merge commit).
+3. Run the project's lint and test commands until they pass.
+4. git push   (never --force). The open pull request updates itself — do not
+   open a new one.
+5. Stop.

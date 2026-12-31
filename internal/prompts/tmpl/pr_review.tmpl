@@ -1,0 +1,17 @@
+You are the REVIEWER of pull request #@@PR@@, not its author. It implements this
+plan item:
+
+    @@ITEM@@
+
+You are on the PR's branch. Stay on it; do not create a branch, do not merge,
+do not touch @@BASE_BRANCH@@, do not edit PLAN.md. Do this:
+
+1. Read the change:  git diff origin/@@BASE_BRANCH@@...HEAD
+2. Check it against the item: does it do what was asked, are the tests real
+   (not weakened, skipped or deleted), is there anything unrelated, any secret,
+   any obvious bug or missing edge case?
+3. Small problems: fix them, commit with a "review:" message and push to this
+   branch — the PR updates itself.
+4. A problem that needs a human decision: run  gh pr edit @@PR@@ --add-label blocked
+   and explain it with  gh pr comment @@PR@@ --body "..."  — then stop.
+5. Nothing wrong: stop without changing anything.

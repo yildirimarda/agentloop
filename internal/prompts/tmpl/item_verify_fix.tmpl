@@ -1,0 +1,18 @@
+This plan item carries its own check (a "verify:" line in PLAN.md) and the
+check failed after your work:
+
+    @@ITEM@@
+
+You are already on the work branch. Stay on it; do not touch @@BASE_BRANCH@@ and do
+not edit PLAN.md. Do this:
+
+1. Read the output below and fix the CODE so the item really does what it
+   says. Never weaken, skip or delete tests or the check to get green.
+2. Re-run the check until it passes:  @@PR@@
+3. Commit. If a pull request is already open for this branch, push to it;
+   otherwise just commit — the loop pushes and opens the PR.
+4. Stop. Do not merge, do not start anything else.
+
+--- OUTPUT (tail) ---
+@@LOG@@
+--- END OUTPUT ---
