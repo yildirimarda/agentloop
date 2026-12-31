@@ -70,7 +70,7 @@ internal/engine             opencode, claude, codex: command lines and stream pa
 internal/session            one agent session: watchdog, rate limits, retries, token cap
 internal/flow               one-off flow, verify gates, review, holds, wait for merge
 internal/loop               plan loop, resume, watch, replan, issue bot
-internal/doctor             preconditions
+internal/doctor             host preconditions (optional, after the cutover)
 internal/prompts/*.md       embedded prompt fragments
 tests/parity/               differential harness (bash against Go)
 ```
@@ -89,6 +89,14 @@ tests/parity/               differential harness (bash against Go)
 - **Layer 4, real:** the trial project runs the same plan with both
   implementations; `scripts/bench.sh` compares minutes, tokens and outcomes.
   Cutover needs this to match.
+
+## State (2026-12-31)
+
+Cutover is done: `template/run.sh` is the shim, `template/run-legacy.sh` the bash loop, Go the default when the
+binary is installed. Moved: settings, the command line, the plan, history, `--stats`, `--report`, `--skills`,
+`--coverage`, the Docker/GitHub/git layers, the engines, sessions and watchdogs, rate limits and retries, the prompts,
+the PR flow and gates, the one-off flows, the plan loop, `--init`, `--replan`, `--lint-plan`, `--watch-issues`,
+`--github-setup`. Not moved yet: `--doctor`, `--build`, `--selftest` (they run in `run-legacy.sh`).
 
 ## Cutover and retirement
 

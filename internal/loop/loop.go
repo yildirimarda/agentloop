@@ -1,5 +1,5 @@
 // Package loop is the run itself: the one-off flows (--task, --issue, --address-review) and the plan
-// loop, with the accounting around each unit of work. It ports the tail of template/run.sh. A bash
+// loop, with the accounting around each unit of work. It ports the tail of template/run-legacy.sh. A bash
 // `exit N` becomes a returned code: every flow ends in Main's finish, which does what cleanup_exit does
 // (the closing box, the history row, the notification).
 package loop

@@ -50,9 +50,9 @@ func TestRequireMessage(t *testing.T) {
 
 // The environment names and the message must be the ones run.sh uses.
 func TestAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run.sh")
+	src, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	var prelude strings.Builder
 	prelude.WriteString("die() { echo \"error: $*\" >&2; exit 1; }\n")

@@ -294,6 +294,15 @@ session needs a specific skill, the prompt names it with its path, which
 works in any engine — at worst as a plain file read. `run.sh` only names
 skills that are actually installed.
 
+## Where each engine lives in the code
+
+The host loop is Go (`docs/GO-MIGRATION.md`). Per engine, `internal/engine` holds the command line
+(`command.go`), the reader of the event stream — tool calls, tokens, cost, graph queries, the terminal view
+(`stream.go`) — and the provider-error detection (`transient.go`); `internal/session` runs a session, enforces
+the rate limits and the watchdogs, and retries after a transient error. The bash loop that preceded it
+(`template/run-legacy.sh`) holds the same logic until it is retired; the tests compare the two (`internal/engine/stream_test.go`
+runs the jq programs of the bash loop on recorded streams).
+
 ## Checklist for adding an engine
 
 1. Install its CLI in `Dockerfile.agent`.

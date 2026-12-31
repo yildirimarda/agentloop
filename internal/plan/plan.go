@@ -1,6 +1,6 @@
 // Package plan reads PLAN.md: the checkbox items, their indented detail lines,
 // "depends:" holds and the plan lint. It ports plan_count, plan_pick, plan_next,
-// plan_details, plan_details_for and plan_lint of template/run.sh, including the
+// plan_details, plan_details_for and plan_lint of template/run-legacy.sh, including the
 // awk program's exact reading rules.
 package plan
 

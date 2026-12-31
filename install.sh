@@ -23,7 +23,7 @@
 #   --check              report installed version vs the newest release tag,
 #                        change nothing
 #   --only GROUPS        install only a subset (comma-separated groups):
-#                          scripts    run.sh, setup-github.sh
+#                          scripts    run.sh, run-legacy.sh, setup-github.sh
 #                          workflows  automerge.yml, release.yml, ci.yml, ci-proposals/agentloop-run.yml
 #                          config     opencode.json, Dockerfile.agent, .agents/roles/*.md
 #                          plan       PLAN.md, AGENTS.md
@@ -48,7 +48,7 @@
 #   -h, --help           this
 #
 # File classes — nothing of yours is ever silently overwritten:
-#   managed  run.sh, setup-github.sh, workflows/automerge.yml, and the
+#   managed  run.sh, run-legacy.sh, setup-github.sh, workflows/automerge.yml, and the
 #            agentloop-* skills in .agents/skills/ (your own skills there
 #            are never touched)
 #            → replaced on --update. If a FOREIGN file with the same name
@@ -96,6 +96,7 @@ BIN_TMP=""
 
 MANAGED_FILES=(
   run.sh
+  run-legacy.sh
   setup-github.sh
   .github/workflows/automerge.yml
   .agents/skills/agentloop-ci-fix/SKILL.md
@@ -155,7 +156,7 @@ filehash() {
 # everything is selected.
 file_group() {
   case "$1" in
-    run.sh|setup-github.sh|scripts/*)         echo scripts ;;
+    run.sh|run-legacy.sh|setup-github.sh|scripts/*) echo scripts ;;
     .github/workflows/*|ci-proposals/*)       echo workflows ;;
     opencode.json|Dockerfile.agent|.agents/roles/*) echo config ;;
     PLAN.md|AGENTS.md)                        echo plan ;;
@@ -634,7 +635,7 @@ install_binary
 
 # ── Housekeeping ──────────────────────────────────────────────────────────────
 if (( ! DRY )); then
-  chmod +x "$TARGET/run.sh" "$TARGET/setup-github.sh" 2>/dev/null || true
+  chmod +x "$TARGET/run.sh" "$TARGET/run-legacy.sh" "$TARGET/setup-github.sh" 2>/dev/null || true
 
   touch "$TARGET/.gitignore"
   for line in "${GITIGNORE_LINES[@]}"; do

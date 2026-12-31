@@ -1,6 +1,6 @@
 // Package config reads and writes the loop's settings: the per-machine
 // .agentloop.local file, KEY=VALUE pairs from --set and --save, and the list of
-// known keys. It ports the "Settings" section of template/run.sh.
+// known keys. It ports the "Settings" section of template/run-legacy.sh.
 //
 // Precedence (unchanged): CLI > .agentloop.local > committed defaults.
 package config

@@ -194,9 +194,9 @@ func TestRebaseIfPRMerged(t *testing.T) {
 
 // The closing hints must be the ones run.sh prints.
 func TestKeepBranchAndReturnAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run.sh")
+	src, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^keep_branch_and_return\(\) \{.*?^\}`).FindString(string(src))
 	for _, c := range []struct {

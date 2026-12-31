@@ -1,4 +1,4 @@
-// Command agentloop is the host side of agentloop, ported from template/run.sh.
+// Command agentloop is the host side of agentloop, ported from template/run-legacy.sh.
 // main only parses the command line and dispatches; the work lives in internal/.
 package main
 

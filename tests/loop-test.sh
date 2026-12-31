@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of the loop in template/run.sh — no Docker, no GitHub, no
+# End-to-end test of the loop in template/run-legacy.sh — no Docker, no GitHub, no
 # model, no network. Run from anywhere: bash tests/loop-test.sh
 #
 # Everything run.sh talks to is replaced by a stub on PATH:
@@ -2765,7 +2765,7 @@ run_sh --task "lock check"
 expect_out "taking over a lock left by a run that is gone (pid 999999)"
 [[ ! -e "$LK" ]] || fail "lock: not released after the run"
 
-# ── 78. the Go shim: a command line the binary says it serves is handed over, any other stays in bash ─
+# ── 78. the shim: Go is the default; a command line the binary does not serve, AGENTLOOP_IMPL=bash and a missing binary go to run-legacy.sh ─
 new_project shim
 FAKEBIN="$TMP/fake-agentloop"
 cat > "$FAKEBIN" <<'BIN'
@@ -2776,20 +2776,20 @@ BIN
 chmod +x "$FAKEBIN"
 _saved_impl="${AGENTLOOP_IMPL:-}" _saved_bin="${AGENTLOOP_BIN:-}" _saved_log="${AGENTLOOP_IMPL_LOG:-}"
 export AGENTLOOP_BIN="$FAKEBIN" AGENTLOOP_IMPL_LOG="$TMP/shim.log"; : > "$AGENTLOOP_IMPL_LOG"
-unset AGENTLOOP_IMPL
+export AGENTLOOP_IMPL=bash
 run_sh --stats
-expect_out "no history yet" "shim: without AGENTLOOP_IMPL the bash code must run"
-[[ ! -s "$AGENTLOOP_IMPL_LOG" ]] || fail "shim: logged a run although AGENTLOOP_IMPL is unset"
-export AGENTLOOP_IMPL=go
+expect_out "no history yet" "shim: AGENTLOOP_IMPL=bash must run the bash loop"
+unset AGENTLOOP_IMPL
 run_sh --stats extra-arg
 [[ "$RC" == 0 ]] || fail "shim: exit $RC"
-expect_out "served by the go binary: --stats extra-arg" "shim: a listed mode must go to the binary with all its arguments"
+expect_out "served by the go binary: --stats extra-arg" "shim: Go is the default and a listed command line goes to the binary with all its arguments"
 run_sh --report
-expect_out "no history" "shim: a mode the binary does not list must stay in bash"
+expect_out "no history" "shim: a command line the binary does not serve must go to run-legacy.sh"
+grep -qx 'bash --stats' "$AGENTLOOP_IMPL_LOG" || fail "shim: the forced bash run was not logged"
 grep -qx 'go --stats' "$AGENTLOOP_IMPL_LOG" || fail "shim: the handover was not logged"
 grep -qx 'bash --report' "$AGENTLOOP_IMPL_LOG" || fail "shim: the fall-through was not logged"
 AGENTLOOP_BIN="$TMP/does-not-exist" run_sh --stats
-expect_out "no history yet" "shim: a missing binary must fall back to bash"
+expect_out "no history yet" "shim: a missing binary must fall back to run-legacy.sh"
 if [[ -n "$_saved_impl" ]]; then export AGENTLOOP_IMPL="$_saved_impl"; else unset AGENTLOOP_IMPL; fi
 if [[ -n "$_saved_bin" ]]; then export AGENTLOOP_BIN="$_saved_bin"; else unset AGENTLOOP_BIN; fi
 if [[ -n "$_saved_log" ]]; then export AGENTLOOP_IMPL_LOG="$_saved_log"; else unset AGENTLOOP_IMPL_LOG; fi

@@ -15,7 +15,7 @@ same loop — see [the engine contract](docs/ENGINES.md).
               ./run.sh -n 5
                    │
         ┌──────────▼───────────┐
-        │ bash picks the next  │   deterministic — the model never chooses
+        │ the loop picks next  │   deterministic — the model never chooses
         │ "- [ ]" from PLAN.md │   what to work on; branch, tick and graph
         └──────────┬───────────┘   context are prepared before it starts
         ┌──────────▼───────────┐
@@ -31,7 +31,7 @@ same loop — see [the engine contract](docs/ENGINES.md).
 
 ## What the loop does for you
 
-- **Deterministic work stays in bash.** Item selection, the work branch, the
+- **Deterministic work stays in the loop, never in the model.** Item selection, the work branch, the
   plan tick, the PR label, `Closes #N`, merge waiting, CI-log retrieval and
   plan accounting never depend on the model remembering a step.
 - **It heals itself.** A red PR gets its failing CI log handed back to the
@@ -235,7 +235,7 @@ the wrong one, because it never touches either.
 
 ### Which hosts and which platforms
 
-The loop is bash plus Docker, so the host only has to provide those two.
+The loop is one static Go binary (fetched and verified by `install.sh`; the bash loop it replaced stays as a fallback) plus Docker, so the host only has to provide Docker and git.
 
 | Host | Status |
 |---|---|
@@ -283,9 +283,9 @@ Details in [docs/SETUP.md](docs/SETUP.md#optional-lines-under-a-plan-item).
 
 ## Design in one paragraph
 
-Everything deterministic lives in bash or GitHub; the model only writes code
-and notices what else the project needs. Selection is deterministic (bash
-greps the first unchecked item), discovery is delegated (the agent may append
+Everything deterministic lives in the loop (Go) or GitHub; the model only writes code
+and notices what else the project needs. Selection is deterministic (the loop
+reads the first unchecked item), discovery is delegated (the agent may append
 up to 3 items per session, append-only, with a growth cap), verification is
 repo state (`git log`, PR existence, checkbox delta — never the model's word),
 and safety is layered (Docker boundary, permission deny rules, scoped
