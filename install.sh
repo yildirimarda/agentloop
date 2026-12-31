@@ -766,7 +766,7 @@ echo "       security add-generic-password -s openrouter -a \"\$USER\" -w 'sk-or
 echo "       security add-generic-password -s gh-agent   -a \"\$USER\" -w 'github_pat_...'"
 echo "       security add-generic-password -s anthropic  -a \"\$USER\" -w 'sk-ant-...'   # only for --engine claude"
 echo "       security add-generic-password -s codex      -a \"\$USER\" -w 'sk-...'       # only for --engine codex"
-echo "  6. ./setup-github.sh   (branch protection, auto-merge, labels)"
+echo "  6. ./run.sh --github-setup   (branch protection, auto-merge, labels; needs the gh-admin keychain entry, no host gh login)"
 echo "  7. ./run.sh --init \"<project description>\"   or write PLAN.md by hand"
 echo "  8. ./run.sh --doctor   checks all of the above (and the model) before a run"
 echo

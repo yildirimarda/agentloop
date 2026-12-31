@@ -14,13 +14,13 @@ inside the container, and (c) stream parseable events.
 
 | Input | How it's delivered |
 |---|---|
-| The prompt | Single argv string (item text wrapped by `prompt_item`, or raw `--task` text) |
+| The prompt | Single argv string (item text wrapped by `prompts.Item`, or raw `--task` text) |
 | Model override | `-m/--model` flag → forwarded to the engine's own model flag |
 | Credentials | Environment: `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `GH_TOKEN` |
 | Full autonomy | Engine-specific flag/config — the container is the safety boundary, so "never ask" must be on |
 | Working dir | `/work` (the repo, bind-mounted; already on a fresh work branch) |
 
-Current invocations (in `run_agent`):
+Current invocations (`internal/engine/command.go`, `Command`):
 
 ```bash
 opencode run --format json [-m MODEL] "$prompt"
@@ -38,8 +38,8 @@ Claude Code). Auth is `CODEX_API_KEY` (keychain entry `codex`).
 ## Output: NDJSON event stream on stdout
 
 The stream is tee'd verbatim to `logs/<ts>-<engine>.jsonl` and piped through
-`stream_view` for the terminal. A new engine must emit one JSON object per
-line; `stream_view` and the end-of-run summary need to recognise, at minimum:
+`engine.ViewLines` for the terminal. A new engine must emit one JSON object per
+line; `engine.ViewLines` and the end-of-run summary need to recognise, at minimum:
 
 - **tool calls** — name plus (ideally) the input, so the live view can show
   `→ bash: git status` and the summary can count per-tool usage
@@ -128,7 +128,7 @@ When the model id starts with `nvidia`, the OpenRouter key becomes optional.
 ## Rate limits and small models
 
 `RPM RPD TPM TPD ITPM OTPM` (default 0 = unlimited) make `run.sh` pace a
-session: `rate_gate` sits between the engine and the log, turns each completed
+session: `session.Limiter` sits between the engine and the log, turns each completed
 model request into a ledger line (`logs/.rate-usage`: epoch, input, output
 tokens) and, when one more request of the same size would break a limit,
 `docker pause`s the container until enough of the window has passed. An engine
@@ -139,7 +139,7 @@ extends the rate-limit reader in `internal/session`.
 
 Cached prompt tokens count as input by default (`RATE_CACHE=1`; providers meter
 the whole prompt, and a long agent session is mostly cache reads). Engines
-report them differently, and `rate_gate` normalises: opencode adds
+report them differently, and `session.Limiter` normalises: opencode adds
 `tokens.cache.read` + `.write` to `input`, claude adds `cache_read_input_tokens`
 + `cache_creation_input_tokens`, codex's `input_tokens` already contains
 `cached_input_tokens` (subtracted when `RATE_CACHE=0`). Turn it off for APIs
@@ -155,13 +155,13 @@ Pacing prevents most 429s, not all (free endpoints throttle on their own
 terms, and 5xx/timeouts are nobody's fault). When a session's **last** event is
 a transient error that outlived the engine's own retries — HTTP 408/409/425/429,
 500/502/503/504/520-524/529, `isRetryable: true`, or a message such as "too many
-requests", "overloaded", "timed out", "cannot connect" — `run_agent` waits and
+requests", "overloaded", "timed out", "cannot connect" — `loop.RunAgent` (`internal/session`) waits and
 runs the same prompt again on the same branch, prefixed with a "you were cut off,
 look at `git status`/`git log`/`git diff` and continue" note. Finished work is
 kept; a clean tree simply redoes the task.
 
 - `RETRY_ERR` (default 3, `--retry-errors N`, `0` = off) is a budget **per
-  task**: `item_begin` resets the counter, so in a 20-task run every task gets
+  task**: `loop.ItemBegin` resets the counter, so in a 20-task run every task gets
   its own 3 retries. Retries of CI-fix, review, verify and nudge sessions of the
   same task draw from the same budget.
 - `RETRY_WAIT` (default 60 s, `--retry-wait SECS`) is the first wait; it doubles
@@ -193,7 +193,7 @@ Three things the loop now handles itself:
   (`sed -i.bak 's/gh pr create --fill --label automated/gh pr create --fill/' AGENTS.md`);
   until then the more specific session prompt overrides it.
 - **A branch whose PR already merged.** Before a retry, a `--resume`, and after
-  every item session, `rebase_if_pr_merged` asks whether the branch's PR is
+  every item session, `gitx.RebaseIfPRMerged` asks whether the branch's PR is
   `MERGED` while the branch holds commits (or uncommitted changes) it did not
   contain. If so those move — cherry-pick plus stash, no model — onto
   `<branch>-next`, cut from the default branch, and a follow-up PR is opened
@@ -201,14 +201,14 @@ Three things the loop now handles itself:
   conflicts with the squash commit of the first.
 - **A PR that falls behind or conflicts while waiting.** the merge wait reads
   `mergeStateStatus`. `DIRTY`/`CONFLICTING`, or `BEHIND` for three polls (branch
-  protection wants it up to date), returns code 4. `sync_pr_branch` first merges
+  protection wants it up to date), returns code 4. `flow.SyncPRBranch` first merges
   `origin/<base>` itself and pushes; only a real conflict starts a session, which
-  finds the merge already in progress (`prompt_conflict`: resolve, keep both
+  finds the merge already in progress (`prompts.Conflict`: resolve, keep both
   sides, commit, push). Budget `CI_RETRIES` per task; when spent, the run
   stops and prints how to take over. Timeouts now say why (`mergeStateStatus`
   and its meaning, the checks still running or failed).
 
-Housekeeping: at the start of every run `prune_merged_branches` runs
+Housekeeping: at the start of every run `gitx.PruneMergedBranches` runs
 `git fetch --prune` and deletes each local branch whose upstream is gone **and**
 whose PR is `MERGED`. GitHub removes the remote branch on merge, but the local
 copy stays, and the loop's own post-merge cleanup is skipped whenever a run
@@ -268,7 +268,7 @@ protections are engine-config:
 | opencode | `opencode.json` → `permission` | glob deny rules (force push, push to main, terraform apply, workflow edits) |
 | claude | `.claude/settings.json` → `permissions.deny` | same rules, Claude Code syntax |
 | codex | — (no command-deny mechanism) | approval/sandbox modes only, no per-command globs. The git guard below and the GitHub-side layers (the PAT cannot push workflows, branch protection blocks main) carry the weight |
-| *(all)* | `logs/.git-guard`, written by `run.sh` | **git guard**: a `git` wrapper mounted read-only as `/usr/local/sbin/git` (ahead of the real git on PATH) in every container. It refuses force pushes, deletions, pushes to `main`/`master` (from the command line and from a `git push --dry-run --porcelain` of the same command, so config, wildcards and aliases are covered) and pushes whose unpushed commits contain the value of any secret in the container's environment — identically for every engine, and also on private Free-plan repos where branch protection is unavailable. `GIT_GUARD=0` disables it |
+| *(all)* | `logs/.git-guard`, written by the loop (`internal/gitx/guard.go`) | **git guard**: a `git` wrapper mounted read-only as `/usr/local/sbin/git` (ahead of the real git on PATH) in every container. It refuses force pushes, deletions, pushes to `main`/`master` (from the command line and from a `git push --dry-run --porcelain` of the same command, so config, wildcards and aliases are covered) and pushes whose unpushed commits contain the value of any secret in the container's environment — identically for every engine, and also on private Free-plan repos where branch protection is unavailable. `GIT_GUARD=0` disables it |
 | *(new)* | its own config file | must express the same deny set, or document why the outer layers suffice |
 
 The workflow contract reaches each engine differently: OpenCode and Codex
@@ -313,7 +313,7 @@ readers with its jq programs on recorded streams (`internal/engine/stream_test.g
    (managed or merged class), asserting it in the test suite.
 5. Bridge `AGENTS.md` into whatever rules file it reads, and make
    `.agents/skills/` visible to it (natively or by a read-only mount).
-6. Wire its credential: keychain entry → `in_container` env var, fetched only
+6. Wire its credential: keychain entry → `dockerx` `InContainer` env var, fetched only
    when that engine is selected.
 7. Document the keychain step in `docs/SETUP.md`.
 8. Add a `tests/loop-test.sh` scenario that runs the loop with

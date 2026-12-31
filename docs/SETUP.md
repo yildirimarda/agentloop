@@ -130,7 +130,7 @@ Two guardrails keep discovery from running away:
 - **Append-only.** The agent may tick its own box and add items at the end of a
   milestone or under `## Discovered`. It may not delete, reorder, reword, or
   touch anything above its current item. Only `--replan` may restructure.
-- **Growth cap.** `run.sh` computes how many items were added each iteration
+- **Growth cap.** the loop computes how many items were added each iteration
   from the done/remaining deltas, prints them, and aborts if the plan grows by
   more than `--max-growth` (default 10) in one run. A plan growing faster than
   it shrinks means the items are too broad or the model is padding — you want to
@@ -145,7 +145,10 @@ fetches the binary that belongs to the release you install, verifies it, and kee
 `.agentloop-bin/agentloop` (gitignored). `AGENTLOOP_BIN=PATH ./run.sh ...` runs another binary instead (for example a local `dist/agentloop`):
 
 - the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
-  release by `.github/workflows/release-binaries.yml` when release-please publishes it;
+  release by `.github/workflows/release-binaries.yml` when the release is published. A release that release-please
+  creates with the default `GITHUB_TOKEN` does not start that workflow (GitHub's recursion guard): publish or
+  re-publish the release by hand on GitHub, or run `gh workflow run release-binaries.yml -f tag=vX.Y.Z`. Until the
+  assets exist, `install.sh` prints "Go binary: none for OS/ARCH in release TAG" and `run.sh` refuses to start;
 - `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
 - no binary for your platform or release is not an error for the installer, but `run.sh` then stops and says how to get one;
 - `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
@@ -176,7 +179,7 @@ repo/
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
 ├── .mcp.json                      Claude Code: the same Graphify MCP
-├── Dockerfile.agent               the agent's container (both engines inside)
+├── Dockerfile.agent               the agent's container (all three engines inside)
 ├── run.sh                         the single entry point (--engine picks one)
 ├── setup-github.sh                one-time GitHub configuration
 ├── .agentloop                     version stamp written by the installer
@@ -343,7 +346,7 @@ $ cd /path/to/your/repo
 $ curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh | bash
     # or, from a local clone (works for private repos):
 $ /path/to/agentloop/install.sh .
-    # pin a release:  ... | bash -s -- --ref v0.1.0
+    # pin a release:  ... | bash -s -- --ref vX.Y.Z
 ```
 
 Stage and push **only** `ci.yml` for now — you want a green CI baseline before
@@ -459,7 +462,7 @@ had a `run.sh`) keeps your file and saves ours as `<file>.agentloop-new` with a
 warning — diff and merge those before continuing.
 
 The installer already copied everything, made the scripts executable, appended
-`.gitignore` entries (`logs/` for run transcripts, `graphify-out/` for the
+`.gitignore` entries (`.agentloop.local` for your per-machine settings, `.agentloop-bin/` for the Go binary, `logs/` for run transcripts, `graphify-out/` for the
 regenerated knowledge graph, `.opencode/` for session state, `*.agentloop-new`
 for update artifacts) and wrote a `.agentloop` version stamp. Nothing left to
 copy — just commit it after the two edits below (2.2 and 2.3).
@@ -1604,7 +1607,7 @@ a commit or push.
 
 ## Optional second engine: paid Claude Code
 
-The loop is engine-agnostic: `run.sh` picks the plan item, builds the prompt,
+The loop is engine-agnostic: the loop (Go) picks the plan item, builds the prompt,
 verifies the result and waits for the merge regardless of which CLI does the
 work in the middle. `--engine claude` swaps OpenCode for Claude Code with
 Anthropic models. Everything else — `PLAN.md`, the workflow contract, the
@@ -1756,7 +1759,7 @@ your model bothers to use the tools — which is why 6.3 has you check for
 
 Mechanics, all handled for you:
 
-- `run.sh` refreshes the index before every task (`graphify update`, incremental
+- the loop refreshes the index before every task (`graphify update`, incremental
   via per-file SHA256, fast after the first build).
 - Indexing uses `--code-only`: pure tree-sitter, **no LLM calls, no API key, no
   network**. Works in a sealed container.
@@ -1769,7 +1772,7 @@ Mechanics, all handled for you:
   entirely. It's an optimisation, never a dependency.
 - **Graph-seeded prompts.** Wiring the MCP server up is not enough — plenty of
   models never call it (a session log with zero `graphify_*` calls is common).
-  So before each session bash asks the graph itself: `graphify query "<item
+  So before each session the loop asks the graph itself: `graphify query "<item
   text>" --budget 1200` (local, no LLM) and puts the answer in the prompt
   under "Where to start". Every engine and every model gets the orientation,
   whether or not it would have asked. `--no-graph-context` (or
@@ -1876,7 +1879,7 @@ agent set on evading it. `GIT_GUARD=0` in `.agentloop.local` turns it off.
 ## Division of responsibility
 
 ```
-BASH (run.sh)                AGENT (container)          GITHUB
+THE LOOP (Go)               AGENT (container)          GITHUB
 ────────────────────         ──────────────────         ──────────────
 pick next item + details     load skills, query graph   run CI
 refresh graph, seed prompt   write code                 auto-merge if green
@@ -2083,6 +2086,21 @@ auto-merges a `blocked` PR, so the loop stops at once instead of waiting out
 the merge timeout. Read the description: what it tried, what happened, what it
 needs. Then fix the item in `PLAN.md`, or reply with review comments and run
 `./run.sh --address-review N`.
+
+### `STOPPING: PR #N is out of date with BASE and K automatic sync attempt(s) did not fix it.`
+
+Another PR merged first and the branch could not be synced (conflicts). Merge `origin/BASE` into the branch by
+hand, push, then `./run.sh --resume`.
+
+### `STOPPING: a plan was committed but no pull request was opened.`
+
+`--init` or `--replan` committed the plan but could not open its PR (usually a push or `gh` failure). Push the
+branch and open the PR by hand, or fix the cause and run the mode again.
+
+### `STOPPING: could not switch to BASE: …`
+
+The loop could not return to the default branch (an untracked file in the way, a failed stash). It stops instead of
+stacking the next item on the previous work branch. Fix the tree (`git status`), then start again.
 
 ### `STOPPING: PR #N is held for a human (…)`
 
@@ -2415,7 +2433,7 @@ To verify a profile on a machine, run `./run.sh --selftest NAME`. Set `NEED_CMDS
 There is no `windows` profile yet, on purpose: this section only marks the extension point. A Windows profile would follow the table above. The parts that need design first:
 
 - The agent runs in a Linux container, so a Windows build needs a Windows host step. That fits `HOST_VERIFY_CMD` and `NEED_CMDS` (the way the Apple profile uses Tart), not the container.
-- `run.sh` itself is bash and runs on macOS or Linux (the loop test runs on Ubuntu in CI); on a Windows host it means WSL2 with the project inside the WSL filesystem, which is untested. Native PowerShell is not supported.
+- `run.sh` is a bash shim that starts a Go binary built for macOS and Linux (arm64 and amd64; the loop test runs on Ubuntu in CI); on a Windows host it means WSL2 with the project inside the WSL filesystem, which is untested. Native PowerShell is not supported.
 
 Until someone builds it, `install.sh --profile windows` correctly fails with "no profile 'windows'".
 
@@ -2466,7 +2484,8 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 |---|---|
 | `run.sh` and `.agentloop-bin/agentloop` | A short shim and the verified Go binary; both replaced by `--update` |
 | `setup-github.sh` | Run once, done |
-| `automerge.yml`, `release.yml` | Work as-is |
+| `automerge.yml` | Works as-is |
+| `release.yml` | Yours: set `release-type` once |
 | `.agents/skills/agentloop-*` | Replaced on every update — copy one under a new name to customise it |
 
 ### Health check in one command
