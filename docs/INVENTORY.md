@@ -256,16 +256,16 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 ## Functions by section
 
 
-### Settings: .agentloop.local, --set and flags ──────────────────────────────
+### Settings: .agentloop.local, --set and flags
 
 - `apply_setting`
 - `usage`
 
-### Argument parsing ─────────────────────────────────────────────────────────
+### Argument parsing
 
 - `_gh_set_action`
 
-### Helpers ──────────────────────────────────────────────────────────────────
+### Helpers
 
 - `die`
 - `info`
@@ -279,14 +279,14 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `plan_details_for`
 - `plan_lint`
 
-### Skills (.agents/skills/<name>/SKILL.md — the portable location) ──────────
+### Skills (.agents/skills/<name>/SKILL.md — the portable location)
 
 - `skill_field`
 - `skill_problems`
 - `skills_list`
 - `skills_present`
 
-### Run accounting: logs/history.tsv, budget, notifications ─────────────────
+### Run accounting: logs/history.tsv, budget, notifications
 
 - `add_cost`
 - `item_begin`
@@ -300,54 +300,54 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `rate_enabled`
 - `detect_base_branch`
 
-### Dry run ──────────────────────────────────────────────────────────────────
+### Dry run
 
 
-### Skills listing ───────────────────────────────────────────────────────────
+### Skills listing
 
 
-### Graceful stop request ────────────────────────────────────────────────────
+### Graceful stop request
 
 
-### Stats from logs/history.tsv ──────────────────────────────────────────────
+### Stats from logs/history.tsv
 
 
-### Report: a read-only summary of logs/history.tsv ─────────────────────────
+### Report: a read-only summary of logs/history.tsv
 
 
-### Coverage: which spec ids the plan and the tests mention ────────────────
+### Coverage: which spec ids the plan and the tests mention
 
 
-### Docker wrappers ──────────────────────────────────────────────────────────
+### Docker wrappers
 
 - `in_container`
 - `gh_c`
 - `git_pull_c`
 - `git_pull_verified`
 
-### Git guard ────────────────────────────────────────────────────────────────
+### Git guard
 
 - `write_git_guard`
 - `block`
 
-### Image build: stamped, so runs can tell when the image is stale ──────────
+### Image build: stamped, so runs can tell when the image is stale
 
 - `dockerfile_hash`
 - `image_dockerfile_hash`
 
-### Selftest: verify a profile on the host, one PASS/FAIL line per step ────
+### Selftest: verify a profile on the host, one PASS/FAIL line per step
 
 - `selftest_env_file`
 - `selftest_env_get`
 - `selftest_one`
 
-### Doctor: every precondition of a run, checked without changing anything ──
+### Doctor: every precondition of a run, checked without changing anything
 
 
-### Cheap guards before any heavy checks ─────────────────────────────────────
+### Cheap guards before any heavy checks
 
 
-### Preflight ────────────────────────────────────────────────────────────────
+### Preflight
 
 - `graph_sync`
 - `graph_context`
@@ -358,7 +358,7 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `agent_watchdog`
 - `stop_watchdog`
 
-### Rate limits ───────────────────────────────────────────────────────────────
+### Rate limits
 
 - `rate_record`
 - `rate_prune`
@@ -370,7 +370,7 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `maybe_gate`
 - `run_agent_once`
 
-### Transient provider errors: wait, then continue where the session stopped ──
+### Transient provider errors: wait, then continue where the session stopped
 
 - `session_transient_error`
 - `prompt_error_retry`
@@ -380,7 +380,7 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `current_pr`
 - `pr_labels`
 
-### Per-item routing ──────────────────────────────────────────────────────────
+### Per-item routing
 
 - `detail_value`
 - `strip_route_lines`
@@ -430,7 +430,7 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `show_plan_additions`
 - `show_new_skills`
 
-### Prompt fragments ─────────────────────────────────────────────────────────
+### Prompt fragments
 
 - `skill_load_line`
 - `learn_clause`
@@ -444,7 +444,7 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `do_lint_plan`
 - `do_replan`
 
-### Text from GitHub (issues, reviews) ───────────────────────────────────────
+### Text from GitHub (issues, reviews)
 
 - `trusted_association`
 - `trusted_jq`
@@ -455,18 +455,18 @@ the Go port must keep (see GO-MIGRATION.md and PARITY.md).
 - `prompt_issue`
 - `prompt_review`
 
-### One-off flow shared by --task, --issue and --address-review ─────────────
+### One-off flow shared by --task, --issue and --address-review
 
 - `run_oneoff`
 - `prune_merged_branches`
 
-### One-shot modes ───────────────────────────────────────────────────────────
+### One-shot modes
 
 - `keep_awake_start`
 - `lock_acquire`
 - `lock_release`
 
-### Plan loop ────────────────────────────────────────────────────────────────
+### Plan loop
 
 - `budget_reached`
 - `watch_for_items`

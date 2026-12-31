@@ -861,6 +861,8 @@ cd "$TMP"
 # ── 13b. The inventory of run.sh is current (checklist of the Go move, docs/GO-MIGRATION.md) ──
 "$ROOT/scripts/inventory.sh" --check || fail "docs/INVENTORY.md is out of date (run scripts/inventory.sh and commit it)"
 
+"$ROOT/scripts/parity.sh" --check || fail "docs/PARITY.md is out of step (run scripts/parity.sh --sync and fix the new rows)"
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.

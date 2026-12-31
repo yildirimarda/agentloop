@@ -1,0 +1,474 @@
+# Parity of the Go port
+
+Generated and kept by `scripts/parity.sh` (see GO-MIGRATION.md). One row per ticked item of
+Milestones 1 to 15 and per line of INVENTORY.md. **Status:** `open` (not ported yet), `ported`
+(a Go test and the loop-test scenarios named under *Covered by* pass), `not-moving` (needs a
+reason). **Go item** is the Milestone 16 item that owns it: `config` = Port settings; `args` = Port argument parsing and --help; `plan` = Port the plan parser; `history` = Port history, --stats and --report; `modes` = Port --coverage, --skills, --lint-plan; `doctor` = Port the host preconditions; `exec` = Port process execution; `secrets` = Port secrets and the git guard install; `github` = Port the GitHub layer; `gitops` = Port git operations; `engines` = Port the engine command lines; `streams` = Port the stream parsers; `limits` = Port rate limits and transient errors; `session` = Port the session runner; `prflow` = Port the PR flow; `gates` = Port the verify gates and review; `oneoff` = Port the one-off modes; `loop` = Port the plan loop; `watch` = Port the long-running modes.
+
+| Key | Class | Go item | Covered by | Status | Notes |
+|---|---|---|---|---|---|
+| plan: Extend tests/install-test.sh with a --dry-run assertion suite covering every managed and u | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Raise shellcheck severity from error to warning in CI and fix every finding in install.sh, | bash-only | - |  | not-moving | specific to bash, nothing to port |
+| plan: Add an --uninstall flag to install.sh that removes managed files and the .agentloop stamp | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Document the engine contract in docs/ENGINES.md: required inputs (prompt, model override), | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Add Codex CLI as a third engine (--engine codex) implementing the documented contract (not | behaviour | engines |  | open |  |
+| plan: Add per-engine smoke tests that validate the tool-usage jq parsers against recorded fixtur | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add an --auto-replan option: when -n all exhausts the plan, run one replan session to prop | behaviour | oneoff |  | open |  |
+| plan: Add install.sh --check: report installed version vs newest release tag without changing an | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Print a unified diff summary for every *.agentloop-new file at the end of an --update run | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Support installing a template subset via --only (e.g. --only workflows,claude) for repos t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Ship portable Agent Skills in template/.agents/skills (agentloop-* managed) visible to all | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Let sessions record project skills, report new ones after each merge, list/validate them w | behaviour | modes |  | open |  |
+| plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan |  | open |  |
+| plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff |  | open |  |
+| plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets |  | open |  |
+| plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits |  | open |  |
+| plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history |  | open |  |
+| plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session |  | open |  |
+| plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
+| plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff |  | open |  |
+| plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets |  | open |  |
+| plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets |  | open |  |
+| plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates |  | open |  |
+| plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch |  | open |  |
+| plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan |  | open |  |
+| plan: Add an optional --review session: a second model reviews the PR diff and requests changes | behaviour | gates |  | open |  |
+| plan: When a session committed but opened no PR, push and open it from bash with the blocked lab | behaviour | loop |  | open |  |
+| plan: Add Edit/Write deny rules for .agents/skills/agentloop-*/** to template/.claude/settings.j | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
+| plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop |  | open |  |
+| plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config |  | open |  |
+| plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config |  | open |  |
+| plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
+| plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits |  | open |  |
+| plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits |  | open |  |
+| plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop |  | open |  |
+| plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop |  | open |  |
+| plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch |  | open |  |
+| plan: Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `do | behaviour | config |  | open |  |
+| plan: Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for the | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config |  | open |  |
+| plan: Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md re | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor |  | open |  |
+| plan: Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after | behaviour | gates |  | open |  |
+| plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor |  | open |  |
+| plan: Add a `windows` profile stub that only documents the extension point (no Dockerfile, no te | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, pl | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add scripts/gradle-quiet.sh: run Gradle with `--console=plain -q`, keep the last 60 lines | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Make Gradle builds fit the 2 minute shell timeout: pre-warm the daemon and dependency cach | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add skills agentloop-android (project layout, Kotlin and Compose conventions, test command | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add an Android scenario to tests/loop-test.sh using stubs only | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optio | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/pro | behaviour | doctor |  | open |  |
+| plan: Verify a Roborazzi screenshot test runs in the arm64 android image (Robolectric `GraphicsM | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add template/profiles/apple/Dockerfile.agent (Swift toolchain on Ubuntu, arm64) and verify | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the fir | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add scripts/tart-verify.sh: clone a base image, boot headless, copy the repo in, run the b | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the imag | behaviour | doctor |  | open |  |
+| plan: Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and clean | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a mac | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name | behaviour | doctor |  | open |  |
+| plan: Make an installed profile active without a manual step: when PROFILE is unset, run.sh fall | behaviour | config |  | open |  |
+| plan: Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Add a product-spec template (features, API contract, design tokens, acceptance criteria) t | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Add a PLAN.md derivation helper note in docs/SETUP.md: how to split one spec into an Andro | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Document the private-repo, GitHub Free setup: no required checks, the merge gate lives in | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Update README.md in detail for everything added in M8 to M11 | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| plan: Push after every fix session: when a verify, item-verify or host-verify fix session commit | behaviour | gates |  | open |  |
+| plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow |  | open |  |
+| plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config |  | open |  |
+| plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor |  | open |  |
+| plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop |  | open |  |
+| plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session |  | open |  |
+| plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow |  | open |  |
+| plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow |  | open |  |
+| plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session |  | open |  |
+| plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates |  | open |  |
+| plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session |  | open |  |
+| plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes |  | open |  |
+| plan: Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a | behaviour | modes |  | open |  |
+| plan: Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
+| plan: Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time | behaviour | watch |  | open |  |
+| plan: Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to | docs | - |  | not-moving | documentation; rewritten by the documentation item |
+| inv:Flags: --add-check | behaviour | args |  | open |  |
+| inv:Flags: --address-review | behaviour | args |  | open |  |
+| inv:Flags: --against | behaviour | args |  | open |  |
+| inv:Flags: --ambitious | behaviour | args |  | open |  |
+| inv:Flags: --auto-replan | behaviour | args |  | open |  |
+| inv:Flags: --base-branch | behaviour | args |  | open |  |
+| inv:Flags: --build | behaviour | args |  | open |  |
+| inv:Flags: --ci-retries | behaviour | args |  | open |  |
+| inv:Flags: --continue-on-blocked | behaviour | args |  | open |  |
+| inv:Flags: --coverage | behaviour | args |  | open |  |
+| inv:Flags: --discover | behaviour | args |  | open |  |
+| inv:Flags: --doctor | behaviour | args |  | open |  |
+| inv:Flags: --emulator | behaviour | args |  | open |  |
+| inv:Flags: --escalate-model | behaviour | args |  | open |  |
+| inv:Flags: --fallback-models | behaviour | args |  | open |  |
+| inv:Flags: --git-guard | behaviour | args |  | open |  |
+| inv:Flags: --github-setup | behaviour | args |  | open |  |
+| inv:Flags: --graph | behaviour | args |  | open |  |
+| inv:Flags: --graph-budget | behaviour | args |  | open |  |
+| inv:Flags: --graph-context | behaviour | args |  | open |  |
+| inv:Flags: --headroom | behaviour | args |  | open |  |
+| inv:Flags: --image | behaviour | args |  | open |  |
+| inv:Flags: --init | behaviour | args |  | open |  |
+| inv:Flags: --issue | behaviour | args |  | open |  |
+| inv:Flags: --itpm | behaviour | args |  | open |  |
+| inv:Flags: --keep-awake | behaviour | args |  | open |  |
+| inv:Flags: --learn | behaviour | args |  | open |  |
+| inv:Flags: --lint-plan | behaviour | args |  | open |  |
+| inv:Flags: --list-checks | behaviour | args |  | open |  |
+| inv:Flags: --max-cost | behaviour | args |  | open |  |
+| inv:Flags: --max-growth | behaviour | args |  | open |  |
+| inv:Flags: --next | behaviour | args |  | open |  |
+| inv:Flags: --no-ambitious | behaviour | args |  | open |  |
+| inv:Flags: --no-auto-replan | behaviour | args |  | open |  |
+| inv:Flags: --no-continue-on-blocked | behaviour | args |  | open |  |
+| inv:Flags: --no-discover | behaviour | args |  | open |  |
+| inv:Flags: --no-git-guard | behaviour | args |  | open |  |
+| inv:Flags: --no-graph | behaviour | args |  | open |  |
+| inv:Flags: --no-graph-context | behaviour | args |  | open |  |
+| inv:Flags: --no-headroom | behaviour | args |  | open |  |
+| inv:Flags: --no-keep-awake | behaviour | args |  | open |  |
+| inv:Flags: --no-learn | behaviour | args |  | open |  |
+| inv:Flags: --no-notify | behaviour | args |  | open |  |
+| inv:Flags: --no-rate-cache | behaviour | args |  | open |  |
+| inv:Flags: --no-wait | behaviour | args |  | open |  |
+| inv:Flags: --notify | behaviour | args |  | open |  |
+| inv:Flags: --otpm | behaviour | args |  | open |  |
+| inv:Flags: --profile | behaviour | args |  | open |  |
+| inv:Flags: --rate-cache | behaviour | args |  | open |  |
+| inv:Flags: --reindex | behaviour | args |  | open |  |
+| inv:Flags: --remove-check | behaviour | args |  | open |  |
+| inv:Flags: --replan | behaviour | args |  | open |  |
+| inv:Flags: --report | behaviour | args |  | open |  |
+| inv:Flags: --resume | behaviour | args |  | open |  |
+| inv:Flags: --retry-errors | behaviour | args |  | open |  |
+| inv:Flags: --retry-wait | behaviour | args |  | open |  |
+| inv:Flags: --review | behaviour | args |  | open |  |
+| inv:Flags: --rpd | behaviour | args |  | open |  |
+| inv:Flags: --rpm | behaviour | args |  | open |  |
+| inv:Flags: --save | behaviour | args |  | open |  |
+| inv:Flags: --selftest | behaviour | args |  | open |  |
+| inv:Flags: --set | behaviour | args |  | open |  |
+| inv:Flags: --skills | behaviour | args |  | open |  |
+| inv:Flags: --small-model | behaviour | args |  | open |  |
+| inv:Flags: --stall-timeout | behaviour | args |  | open |  |
+| inv:Flags: --stats | behaviour | args |  | open |  |
+| inv:Flags: --stop | behaviour | args |  | open |  |
+| inv:Flags: --task | behaviour | args |  | open |  |
+| inv:Flags: --tests | behaviour | args |  | open |  |
+| inv:Flags: --timeout | behaviour | args |  | open |  |
+| inv:Flags: --tpd | behaviour | args |  | open |  |
+| inv:Flags: --tpm | behaviour | args |  | open |  |
+| inv:Flags: --trust-input | behaviour | args |  | open |  |
+| inv:Flags: --verify | behaviour | args |  | open |  |
+| inv:Flags: --wait | behaviour | args |  | open |  |
+| inv:Flags: --watch | behaviour | args |  | open |  |
+| inv:Flags: --watch-issues | behaviour | args |  | open |  |
+| inv:Flags: --xcode | behaviour | args |  | open |  |
+| inv:Flags: -e/--engine | behaviour | args |  | open |  |
+| inv:Flags: -f/--file | behaviour | args |  | open |  |
+| inv:Flags: -h/--help | behaviour | args |  | open |  |
+| inv:Flags: -m/--model | behaviour | args |  | open |  |
+| inv:Flags: -n/--tasks | behaviour | args |  | open |  |
+| inv:Settings: AMBITIOUS = 0 | behaviour | config |  | open |  |
+| inv:Settings: AUTO_REPLAN = 0 | behaviour | config |  | open |  |
+| inv:Settings: BASE_BRANCH = "" | behaviour | config |  | open |  |
+| inv:Settings: CACHE_VOLUMES = "${CACHE_VOLUMES:-}" | behaviour | config |  | open |  |
+| inv:Settings: CI_RETRIES = 1 | behaviour | config |  | open |  |
+| inv:Settings: CONTINUE_ON_BLOCKED = 0 | behaviour | config |  | open |  |
+| inv:Settings: DISCOVER = 1 | behaviour | config |  | open |  |
+| inv:Settings: DOCKER_CPUS = "${DOCKER_CPUS:-}" | behaviour | config |  | open |  |
+| inv:Settings: DOCKER_MEMORY = "${DOCKER_MEMORY:-}" | behaviour | config |  | open |  |
+| inv:Settings: ENGINE = "${ENGINE:-opencode}" | behaviour | config |  | open |  |
+| inv:Settings: ESCALATE_MODEL = "" | behaviour | config |  | open |  |
+| inv:Settings: FALLBACK_MODELS = "" | behaviour | config |  | open |  |
+| inv:Settings: GIT_GUARD = 1 | behaviour | config |  | open |  |
+| inv:Settings: GRAPH_BUDGET = 1200 | behaviour | config |  | open |  |
+| inv:Settings: GRAPH_CONTEXT = 1 | behaviour | config |  | open |  |
+| inv:Settings: HEADROOM = 0 | behaviour | config |  | open |  |
+| inv:Settings: HOST_VERIFY_CMD = "" | behaviour | config |  | open |  |
+| inv:Settings: HUMAN_PATHS = "" | behaviour | config |  | open |  |
+| inv:Settings: IMAGE = "${IMAGE:-agent}" | behaviour | config |  | open |  |
+| inv:Settings: ITPM = (none) | behaviour | config |  | open |  |
+| inv:Settings: KEEP_AWAKE = 1 | behaviour | config |  | open |  |
+| inv:Settings: LEARN = 1 | behaviour | config |  | open |  |
+| inv:Settings: LOOP_REPEAT = "${AGENTLOOP_LOOP_REPEAT:-8}" | behaviour | config |  | open |  |
+| inv:Settings: MAX_COST = "" | behaviour | config |  | open |  |
+| inv:Settings: MAX_GROWTH = 10 | behaviour | config |  | open |  |
+| inv:Settings: MAX_ITEM_TOKENS = 0 | behaviour | config |  | open |  |
+| inv:Settings: MAX_PR_LINES = 0 | behaviour | config |  | open |  |
+| inv:Settings: MODEL = "" | behaviour | config |  | open |  |
+| inv:Settings: NEED_CMDS = "${NEED_CMDS:-}" | behaviour | config |  | open |  |
+| inv:Settings: NEED_DISK_GB = "${NEED_DISK_GB:-0}" | behaviour | config |  | open |  |
+| inv:Settings: NOTIFY = 0 | behaviour | config |  | open |  |
+| inv:Settings: OTPM = (none) | behaviour | config |  | open |  |
+| inv:Settings: PLATFORM = "${PLATFORM:-}" | behaviour | config |  | open |  |
+| inv:Settings: PROFILE = "${PROFILE:-}" | behaviour | config |  | open |  |
+| inv:Settings: RATE_CACHE = 1 | behaviour | config |  | open |  |
+| inv:Settings: RETRY_ERR = 3 | behaviour | config |  | open |  |
+| inv:Settings: RETRY_WAIT = 60 | behaviour | config |  | open |  |
+| inv:Settings: REVIEW_MODEL = "" | behaviour | config |  | open |  |
+| inv:Settings: RPD = (none) | behaviour | config |  | open |  |
+| inv:Settings: RPM = 0 RPD=0 TPM=0 TPD=0 ITPM=0 OTPM=0 | behaviour | config |  | open |  |
+| inv:Settings: SMALL_MODEL = "" | behaviour | config |  | open |  |
+| inv:Settings: STALL_MIN = 45 | behaviour | config |  | open |  |
+| inv:Settings: TART_CPUS = "${TART_CPUS:-}" | behaviour | config |  | open |  |
+| inv:Settings: TART_IMAGE = "${TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-xcode:latest}" | behaviour | config |  | open |  |
+| inv:Settings: TART_MEMORY = "${TART_MEMORY:-}" | behaviour | config |  | open |  |
+| inv:Settings: TIMEOUT_MIN = 45 | behaviour | config |  | open |  |
+| inv:Settings: TPD = (none) | behaviour | config |  | open |  |
+| inv:Settings: TPM = (none) | behaviour | config |  | open |  |
+| inv:Settings: USE_GRAPH = 1 | behaviour | config |  | open |  |
+| inv:Settings: VERIFY_CMD = "" | behaviour | config |  | open |  |
+| inv:Settings: WAIT = 1 | behaviour | config |  | open |  |
+| inv:Settings: WATCH_MIN = 0 | behaviour | config |  | open |  |
+| inv:Item outcomes: blocked | behaviour | prflow |  | open |  |
+| inv:Item outcomes: ci-failed | behaviour | prflow |  | open |  |
+| inv:Item outcomes: interrupted | behaviour | prflow |  | open |  |
+| inv:Item outcomes: linted | behaviour | prflow |  | open |  |
+| inv:Item outcomes: merged | behaviour | prflow |  | open |  |
+| inv:Item outcomes: no-pr | behaviour | prflow |  | open |  |
+| inv:Item outcomes: no-pr-commits | behaviour | prflow |  | open |  |
+| inv:Item outcomes: not-merged | behaviour | prflow |  | open |  |
+| inv:Item outcomes: opened | behaviour | prflow |  | open |  |
+| inv:Item outcomes: plan-pr | behaviour | prflow |  | open |  |
+| inv:Item outcomes: replied | behaviour | prflow |  | open |  |
+| inv:Item outcomes: token-cap | behaviour | prflow |  | open |  |
+| inv:Environment va: AGENTLOOP_GH_ADMIN_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_GH_AGENT_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_LOCK_OWNER | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_LOOP_REPEAT | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_NOTIFY_URL | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_SLEEP_UNIT | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_YES | behaviour | secrets |  | open |  |
+| inv:Environment va: ANTHROPIC_API_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: ANTHROPIC_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: CODEX_API_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: CODEX_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: GH_AGENT_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: GH_RUN_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: GH_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: NVIDIA_API_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: NVIDIA_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: OPENROUTER_API_KEY | behaviour | secrets |  | open |  |
+| inv:Environment va: OPENROUTER_KEY | behaviour | secrets |  | open |  |
+| inv:Messages: #$ISSUE_NUM is a pull request — use --address-review $ISSUE_NUM | behaviour | session |  | open |  |
+| inv:Messages: $PLAN already exists — refusing to overwrite it. | behaviour | session |  | open |  |
+| inv:Messages: $PLAN not found. Bootstrap it first:  ./run.sh --init \ | behaviour | session |  | open |  |
+| inv:Messages: $PLAN not found. Bootstrap it:  ./run.sh --init \ | behaviour | session |  | open |  |
+| inv:Messages: $_v must be 1 or 0 (got '${!_v}') | behaviour | session |  | open |  |
+| inv:Messages: $_v must be a whole number (got '${!_v}') | behaviour | session |  | open |  |
+| inv:Messages: --address-review needs a pull request number | behaviour | session |  | open |  |
+| inv:Messages: --init committed a plan but opened no PR | behaviour | session |  | open |  |
+| inv:Messages: --init needs a description (text or -f file) | behaviour | session |  | open |  |
+| inv:Messages: --init produced no plan | behaviour | session |  | open |  |
+| inv:Messages: --issue needs an issue number | behaviour | session |  | open |  |
+| inv:Messages: --resume needs a work branch, not $BASE_BRANCH | behaviour | session |  | open |  |
+| inv:Messages: --resume: $br has no plan item ticked that $BASE_BRANCH still shows open, so there is nothing to con | behaviour | session |  | open |  |
+| inv:Messages: --resume: could not re-apply the stashed leftovers ($stash) — resolve with:  git stash pop | behaviour | session |  | open |  |
+| inv:Messages: --resume: could not switch to $br — commit or stash your changes first | behaviour | session |  | open |  |
+| inv:Messages: --resume: no work branch to continue. Kept branches are listed by:  git branch --list 'agent/*' | behaviour | session |  | open |  |
+| inv:Messages: --resume: there is no local branch '$br' | behaviour | session |  | open |  |
+| inv:Messages: --task needs text | behaviour | session |  | open |  |
+| inv:Messages: BASE_BRANCH has odd characters (got '$BASE_BRANCH') | behaviour | session |  | open |  |
+| inv:Messages: CACHE_VOLUMES: unknown cache '$_c' (use gradle, swiftpm) | behaviour | session |  | open |  |
+| inv:Messages: CI is still failing on PR #$pr | behaviour | session |  | open |  |
+| inv:Messages: DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS') | behaviour | session |  | open |  |
+| inv:Messages: DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY') | behaviour | session |  | open |  |
+| inv:Messages: Docker is not running. Start it with 'colima start' or open Docker Desktop. | behaviour | session |  | open |  |
+| inv:Messages: Dockerfile.agent not found in $REPO_DIR | behaviour | session |  | open |  |
+| inv:Messages: MAX_COST / --max-cost needs an amount in USD, like 5 or 2.50 (got '$MAX_COST') | behaviour | session |  | open |  |
+| inv:Messages: PLATFORM must look like linux/amd64 (got '$PLATFORM') | behaviour | session |  | open |  |
+| inv:Messages: PR #$REVIEW_PR is $_state — only an open PR can take more commits | behaviour | session |  | open |  |
+| inv:Messages: PR #$pr conflicts with $BASE_BRANCH | behaviour | session |  | open |  |
+| inv:Messages: PR #$pr did not merge (${WAIT_WHY:-unknown}) | behaviour | session |  | open |  |
+| inv:Messages: PR #$pr is $(pr_flag_phrase) — it needs you | behaviour | session |  | open |  |
+| inv:Messages: PR #$pr reverted ticks of earlier items in PLAN.md | behaviour | session |  | open |  |
+| inv:Messages: PROFILE must be a plain name like android (got '$PROFILE') | behaviour | session |  | open |  |
+| inv:Messages: SMALL_MODEL has odd characters (got '$SMALL_MODEL') | behaviour | session |  | open |  |
+| inv:Messages: TART_CPUS must be a whole number (got '$TART_CPUS') | behaviour | session |  | open |  |
+| inv:Messages: TART_IMAGE must be an image reference like ghcr.io/cirruslabs/macos-tahoe-xcode:latest (got '$TART_I | behaviour | session |  | open |  |
+| inv:Messages: TART_MEMORY must be a whole number of megabytes like 8192 (got '$TART_MEMORY') | behaviour | session |  | open |  |
+| inv:Messages: a PR needs a human (--continue-on-blocked kept the run going) | behaviour | session |  | open |  |
+| inv:Messages: a session produced no commits and no PR ('$item') | behaviour | session |  | open |  |
+| inv:Messages: another run is already working in this directory (pid $pid). Wait for it, stop it with ./run.sh --st | behaviour | session |  | open |  |
+| inv:Messages: another run.sh (pid $_cpid) is already working in this checkout. | behaviour | session |  | open |  |
+| inv:Messages: commits but no pull request ('$item') | behaviour | session |  | open |  |
+| inv:Messages: could not check out the PR's branch '$_branch' | behaviour | session |  | open |  |
+| inv:Messages: could not create work branch $branch | behaviour | session |  | open |  |
+| inv:Messages: could not pull $BASE_BRANCH after PR #$pr merged | behaviour | session |  | open |  |
+| inv:Messages: could not read PR #$REVIEW_PR | behaviour | session |  | open |  |
+| inv:Messages: could not read issue #$ISSUE_NUM — does it exist? On private repos the | behaviour | session |  | open |  |
+| inv:Messages: could not take the run lock in $gd | behaviour | session |  | open |  |
+| inv:Messages: image '$IMAGE' not found. Build it:  ./run.sh --build | behaviour | session |  | open |  |
+| inv:Messages: issue #$ISSUE_NUM is $_state | behaviour | session |  | open |  |
+| inv:Messages: issue #$ISSUE_NUM was opened by @$_author ($_assoc), not by a maintainer. Text from | behaviour | session |  | open |  |
+| inv:Messages: no review feedback on PR #$REVIEW_PR$( (( TRUST_INPUT )) // echo ' from maintainers') — nothing to a | behaviour | session |  | open |  |
+| inv:Messages: profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env) | behaviour | session |  | open |  |
+| inv:Messages: rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or le | behaviour | session |  | open |  |
+| inv:Messages: secret '$2' not found. Add it to the macOS keychain: | behaviour | session |  | open |  |
+| inv:Messages: selftest name must be a plain profile name like android (got '$SELFTEST_NAME') | behaviour | session |  | open |  |
+| inv:Messages: setup-github.sh not found in $REPO_DIR | behaviour | session |  | open |  |
+| inv:Messages: the $kind session changed nothing on PR #$pr | behaviour | session |  | open |  |
+| inv:Messages: the $kind session committed but opened no PR | behaviour | session |  | open |  |
+| inv:Messages: the $kind session did not push to PR #$pr | behaviour | session |  | open |  |
+| inv:Messages: the $kind session produced no commits and no PR | behaviour | session |  | open |  |
+| inv:Messages: the item of PR #$pr was not ticked off in PLAN.md | behaviour | session |  | open |  |
+| inv:Messages: the plan grew by $total_added items (over --max-growth $MAX_GROWTH) | behaviour | session |  | open |  |
+| inv:Messages: the replan session opened no plan PR | behaviour | session |  | open |  |
+| inv:Messages: the replan session produced nothing | behaviour | session |  | open |  |
+| inv:Messages: unknown PROFILE '$PROFILE' (no profiles/$PROFILE.env; available: ${_avail:-none}) | behaviour | session |  | open |  |
+| inv:Messages: unknown engine: '$ENGINE' (use opencode, claude or codex) | behaviour | session |  | open |  |
+| inv:Messages: working tree is not clean — commit or stash before --resume switches to $br. | behaviour | session |  | open |  |
+| inv:Messages: working tree is not clean — commit or stash before starting a run. | behaviour | session |  | open |  |
+| inv:Messages: working tree is not clean — commit or stash first (the lint session must not mix with your changes). | behaviour | session |  | open |  |
+| inv:Settings: .agentloop.loc: apply_setting | behaviour | config |  | open |  |
+| inv:Settings: .agentloop.loc: usage | behaviour | config |  | open |  |
+| inv:Argument parsing: _gh_set_action | behaviour | args |  | open |  |
+| inv:Helpers: die | behaviour | exec |  | open |  |
+| inv:Helpers: info | behaviour | exec |  | open |  |
+| inv:Helpers: rule | behaviour | exec |  | open |  |
+| inv:Helpers: plan_count | behaviour | exec |  | open |  |
+| inv:Helpers: plan_remaining | behaviour | exec |  | open |  |
+| inv:Helpers: plan_done_count | behaviour | exec |  | open |  |
+| inv:Helpers: plan_pick | behaviour | exec |  | open |  |
+| inv:Helpers: plan_next | behaviour | exec |  | open |  |
+| inv:Helpers: plan_details | behaviour | exec |  | open |  |
+| inv:Helpers: plan_details_for | behaviour | exec |  | open |  |
+| inv:Helpers: plan_lint | behaviour | exec |  | open |  |
+| inv:Skills (.agents/skills/<: skill_field | behaviour | modes |  | open |  |
+| inv:Skills (.agents/skills/<: skill_problems | behaviour | modes |  | open |  |
+| inv:Skills (.agents/skills/<: skills_list | behaviour | modes |  | open |  |
+| inv:Skills (.agents/skills/<: skills_present | behaviour | modes |  | open |  |
+| inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: item_begin | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: item_end | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: json_escape | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: notify | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: notify_exit | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: secret_env_name | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: secret_optional | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: require_secret | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: rate_enabled | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: detect_base_branch | behaviour | history |  | open |  |
+| inv:Docker wrappers: in_container | behaviour | exec |  | open |  |
+| inv:Docker wrappers: gh_c | behaviour | exec |  | open |  |
+| inv:Docker wrappers: git_pull_c | behaviour | exec |  | open |  |
+| inv:Docker wrappers: git_pull_verified | behaviour | exec |  | open |  |
+| inv:Git guard: write_git_guard | behaviour | secrets |  | open |  |
+| inv:Git guard: block | behaviour | secrets |  | open |  |
+| inv:Image build: stamped, so: dockerfile_hash | behaviour | exec |  | open |  |
+| inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec |  | open |  |
+| inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor |  | open |  |
+| inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor |  | open |  |
+| inv:Selftest: verify a profi: selftest_one | behaviour | doctor |  | open |  |
+| inv:Preflight: graph_sync | behaviour | doctor |  | open |  |
+| inv:Preflight: graph_context | behaviour | doctor |  | open |  |
+| inv:Preflight: graph_section | behaviour | doctor |  | open |  |
+| inv:Preflight: stream_view | behaviour | doctor |  | open |  |
+| inv:Preflight: session_tokens | behaviour | doctor |  | open |  |
+| inv:Preflight: repeat_tail | behaviour | doctor |  | open |  |
+| inv:Preflight: agent_watchdog | behaviour | doctor |  | open |  |
+| inv:Preflight: stop_watchdog | behaviour | doctor |  | open |  |
+| inv:Rate limits: rate_record | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_prune | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_wait_for | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_wait_secs | behaviour | limits |  | open |  |
+| inv:Rate limits: clock_in | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_hold | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_gate | behaviour | limits |  | open |  |
+| inv:Rate limits: maybe_gate | behaviour | limits |  | open |  |
+| inv:Rate limits: run_agent_once | behaviour | limits |  | open |  |
+| inv:Transient provider error: session_transient_error | behaviour | limits |  | open |  |
+| inv:Transient provider error: prompt_error_retry | behaviour | limits |  | open |  |
+| inv:Transient provider error: run_agent | behaviour | limits |  | open |  |
+| inv:Transient provider error: made_commits | behaviour | limits |  | open |  |
+| inv:Transient provider error: use_fallback_model | behaviour | limits |  | open |  |
+| inv:Transient provider error: current_pr | behaviour | limits |  | open |  |
+| inv:Transient provider error: pr_labels | behaviour | limits |  | open |  |
+| inv:Per-item routing: detail_value | behaviour | plan |  | open |  |
+| inv:Per-item routing: strip_route_lines | behaviour | plan |  | open |  |
+| inv:Per-item routing: engine_secrets | behaviour | plan |  | open |  |
+| inv:Per-item routing: role_load | behaviour | plan |  | open |  |
+| inv:Per-item routing: route_apply | behaviour | plan |  | open |  |
+| inv:Per-item routing: route_restore | behaviour | plan |  | open |  |
+| inv:Per-item routing: escalate_on | behaviour | plan |  | open |  |
+| inv:Per-item routing: escalate_off | behaviour | plan |  | open |  |
+| inv:Per-item routing: size_hold | behaviour | plan |  | open |  |
+| inv:Per-item routing: risk_hold | behaviour | plan |  | open |  |
+| inv:Per-item routing: pr_flag_phrase | behaviour | plan |  | open |  |
+| inv:Per-item routing: ensure_automerge_label | behaviour | plan |  | open |  |
+| inv:Per-item routing: pr_title_and_body | behaviour | plan |  | open |  |
+| inv:Per-item routing: stop_for_flagged_pr | behaviour | plan |  | open |  |
+| inv:Per-item routing: new_work_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: tick_item_on_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_nudge | behaviour | plan |  | open |  |
+| inv:Per-item routing: nudge_uncommitted | behaviour | plan |  | open |  |
+| inv:Per-item routing: restore_lockfile_drift | behaviour | plan |  | open |  |
+| inv:Per-item routing: rebase_if_pr_merged | behaviour | plan |  | open |  |
+| inv:Per-item routing: abandon_work_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: keep_branch_and_return | behaviour | plan |  | open |  |
+| inv:Per-item routing: kill_run_containers | behaviour | plan |  | open |  |
+| inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
+| inv:Per-item routing: task_banner | behaviour | plan |  | open |  |
+| inv:Per-item routing: cleanup_exit | behaviour | plan |  | open |  |
+| inv:Per-item routing: mergestate_hint | behaviour | plan |  | open |  |
+| inv:Per-item routing: wait_for_merge | behaviour | plan |  | open |  |
+| inv:Per-item routing: _clean_job_log | behaviour | plan |  | open |  |
+| inv:Per-item routing: _ci_fail_log_once | behaviour | plan |  | open |  |
+| inv:Per-item routing: ci_fail_log | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_ci_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: await_merge_and_autofix | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_conflict | behaviour | plan |  | open |  |
+| inv:Per-item routing: sync_pr_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: push_after_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_item_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: item_verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_host_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: host_verify_gate | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_pr_review | behaviour | plan |  | open |  |
+| inv:Per-item routing: review_session | behaviour | plan |  | open |  |
+| inv:Per-item routing: open_pr_from_bash | behaviour | plan |  | open |  |
+| inv:Per-item routing: show_plan_additions | behaviour | plan |  | open |  |
+| inv:Per-item routing: show_new_skills | behaviour | plan |  | open |  |
+| inv:Prompt fragments: skill_load_line | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: learn_clause | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: discovery_clause | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: prompt_init | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: prompt_replan | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: branch_clause | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: prompt_item | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: watch_issues | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: prompt_lint | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: do_lint_plan | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: do_replan | behaviour | oneoff |  | open |  |
+| inv:Text from GitHub (issues: trusted_association | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: trusted_jq | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: review_feedback | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: remote_head | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: pr_comment_count | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: ensure_closes_issue | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: prompt_issue | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: prompt_review | behaviour | github |  | open |  |
+| inv:One-off flow shared by -: run_oneoff | behaviour | oneoff |  | open |  |
+| inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff |  | open |  |
+| inv:One-shot modes: keep_awake_start | behaviour | oneoff |  | open |  |
+| inv:One-shot modes: lock_acquire | behaviour | oneoff |  | open |  |
+| inv:One-shot modes: lock_release | behaviour | oneoff |  | open |  |
+| inv:Plan loop: budget_reached | behaviour | loop |  | open |  |
+| inv:Plan loop: watch_for_items | behaviour | loop |  | open |  |
+| inv:Plan loop: resume_prepare | behaviour | loop |  | open |  |
