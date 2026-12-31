@@ -22,7 +22,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan |  | open |  |
 | plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff |  | open |  |
 | plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets | gitx.WriteGuard (the guard script itself stays shell) | ported |  |
-| plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits |  | open |  |
+| plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits | session.Fallback (the switch itself happens in the plan loop) | ported |  |
 | plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
 | plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session |  | open |  |
 | plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
@@ -41,7 +41,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config | TestParseLocal | ported |  |
 | plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config | cli.Parse, TestSettingFlags | ported |  |
 | plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
-| plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits |  | open |  |
+| plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits | session.Limiter tests | ported |  |
 | plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits | engine.SessionTokens/SessionMetrics (rate accounting comes with the limits item) | ported |  |
 | plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop |  | open |  |
 | plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop | TestResumeForms (parsing only; the resume flow is the plan loop item) | ported |  |
@@ -91,7 +91,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow |  | open |  |
 | plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow |  | open |  |
 | plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session |  | open |  |
-| plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates |  | open |  |
+| plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates | session.Escalation | ported |  |
 | plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session |  | open |  |
 | plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes |  | open |  |
 | plan: Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -385,20 +385,20 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Preflight: repeat_tail | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: agent_watchdog | behaviour | doctor |  | open |  |
 | inv:Preflight: stop_watchdog | behaviour | doctor |  | open |  |
-| inv:Rate limits: rate_record | behaviour | limits |  | open |  |
-| inv:Rate limits: rate_prune | behaviour | limits |  | open |  |
-| inv:Rate limits: rate_wait_for | behaviour | limits |  | open |  |
-| inv:Rate limits: rate_wait_secs | behaviour | limits |  | open |  |
-| inv:Rate limits: clock_in | behaviour | limits |  | open |  |
-| inv:Rate limits: rate_hold | behaviour | limits |  | open |  |
-| inv:Rate limits: rate_gate | behaviour | limits |  | open |  |
-| inv:Rate limits: maybe_gate | behaviour | limits |  | open |  |
+| inv:Rate limits: rate_record | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: rate_prune | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: rate_wait_for | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: rate_wait_secs | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: clock_in | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: rate_hold | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: rate_gate | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Rate limits: maybe_gate | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Rate limits: run_agent_once | behaviour | limits |  | open |  |
 | inv:Transient provider error: session_transient_error | behaviour | limits | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
-| inv:Transient provider error: prompt_error_retry | behaviour | limits |  | open |  |
-| inv:Transient provider error: run_agent | behaviour | limits |  | open |  |
+| inv:Transient provider error: prompt_error_retry | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
+| inv:Transient provider error: run_agent | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Transient provider error: made_commits | behaviour | limits | gitx tests | ported |  |
-| inv:Transient provider error: use_fallback_model | behaviour | limits |  | open |  |
+| inv:Transient provider error: use_fallback_model | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Transient provider error: current_pr | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
 | inv:Transient provider error: pr_labels | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: detail_value | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
@@ -407,8 +407,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: role_load | behaviour | plan |  | open |  |
 | inv:Per-item routing: route_apply | behaviour | plan |  | open |  |
 | inv:Per-item routing: route_restore | behaviour | plan |  | open |  |
-| inv:Per-item routing: escalate_on | behaviour | plan |  | open |  |
-| inv:Per-item routing: escalate_off | behaviour | plan |  | open |  |
+| inv:Per-item routing: escalate_on | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
+| inv:Per-item routing: escalate_off | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
 | inv:Per-item routing: size_hold | behaviour | plan |  | open |  |
 | inv:Per-item routing: risk_hold | behaviour | plan |  | open |  |
 | inv:Per-item routing: pr_flag_phrase | behaviour | plan |  | open |  |
