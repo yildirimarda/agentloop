@@ -315,14 +315,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 ### Flows
 
 - [x] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case
-<<<<<<< HEAD
 - [x] Port the verify gates and review: `VERIFY_CMD`, per-item `verify:`, `HOST_VERIFY_CMD`, the single local fix session each, the optional `--review` session, project skill recording and the report after each merge
-||||||| da61f82
-- [ ] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case
-- [ ] Port the verify gates and review: `VERIFY_CMD`, per-item `verify:`, `HOST_VERIFY_CMD`, the single local fix session each, the optional `--review` session, project skill recording and the report after each merge
-=======
-- [ ] Port the verify gates and review: `VERIFY_CMD`, per-item `verify:`, `HOST_VERIFY_CMD`, the single local fix session each, the optional `--review` session, project skill recording and the report after each merge
->>>>>>> origin/main
 - [ ] Port the one-off modes: `--task`, `--issue`, `--address-review`, `--init`, `--replan`, `--auto-replan`
   - the shim hands these to the binary; the scenarios 11 to 14 and the issue and review scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
 - [ ] Port the plan loop: `-n N|all`, `--next`, `--resume BRANCH [N|all]`, `CONTINUE_ON_BLOCKED`, `depends:`, budget (`--max-cost`), `--notify`, the closing box and the kept-branch hint, history rows per item and outcome
