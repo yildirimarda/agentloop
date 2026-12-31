@@ -40,14 +40,14 @@ func TestCapabilitiesAreListedOnePerLine(t *testing.T) {
 }
 
 func TestHandlesOnlyWhatItServes(t *testing.T) {
-	for _, a := range [][]string{{"--save", "MODEL=x"}, {"--save", "NOPE=1"}, {"--help"}, {"--model", "m", "-h"}, {"--save", "A=1", "--next"}, {"--next"}, {"-n", "x", "--save", "RPM=1"}} { // --save acts before any value is checked, as in bash
+	for _, a := range [][]string{{"--save", "MODEL=x"}, {"--save", "NOPE=1"}, {"--help"}, {"--model", "m", "-h"}, {"--save", "A=1", "--next"}, {"--next"}, {}, {"--lint-plan"}, {"-n", "3"}, {"-n", "x", "--save", "RPM=1"}} { // --save acts before any value is checked, as in bash
 
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 0 {
 			t.Errorf("%v must be handled, rc=%d", a, rc)
 		}
 	}
 	// malformed input and modes not ported yet stay on bash
-	for _, a := range [][]string{{"--doctor"}, {}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
+	for _, a := range [][]string{{"--doctor"}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 1 {
 			t.Errorf("%v must stay on bash, rc=%d", a, rc)
 		}

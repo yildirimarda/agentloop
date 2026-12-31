@@ -13,39 +13,39 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Document the engine contract in docs/ENGINES.md: required inputs (prompt, model override), | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Add Codex CLI as a third engine (--engine codex) implementing the documented contract (not | behaviour | engines |  | open |  |
 | plan: Add per-engine smoke tests that validate the tool-usage jq parsers against recorded fixtur | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add an --auto-replan option: when -n all exhausts the plan, run one replan session to prop | behaviour | oneoff |  | open |  |
+| plan: Add an --auto-replan option: when -n all exhausts the plan, run one replan session to prop | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add install.sh --check: report installed version vs newest release tag without changing an | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Print a unified diff summary for every *.agentloop-new file at the end of an --update run | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Support installing a template subset via --only (e.g. --only workflows,claude) for repos t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Ship portable Agent Skills in template/.agents/skills (agentloop-* managed) visible to all | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Let sessions record project skills, report new ones after each merge, list/validate them w | behaviour | modes |  | open |  |
-| plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan |  | open |  |
-| plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff |  | open |  |
+| plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan | loop-test under LOOPTEST_IMPL=go | ported |  |
+| plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets | gitx.WriteGuard (the guard script itself stays shell) | ported |  |
 | plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits | session.Fallback (the switch itself happens in the plan loop) | ported |  |
 | plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
-| plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session |  | open |  |
+| plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session | loop-test | ported |  |
 | plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
-| plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff |  | open |  |
+| plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets | gitx.DetectBaseBranch (setup-github.sh stays shell) | ported |  |
 | plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates | flow/gates_test.go | ported |  |
-| plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch |  | open |  |
-| plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan |  | open |  |
+| plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch | loop-test under LOOPTEST_IMPL=go | ported |  |
+| plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add an optional --review session: a second model reviews the PR diff and requests changes | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: When a session committed but opened no PR, push and open it from bash with the blocked lab | behaviour | loop | flow/pr_test.go | ported |  |
 | plan: Add Edit/Write deny rules for .agents/skills/agentloop-*/** to template/.claude/settings.j | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
-| plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop |  | open |  |
+| plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
+| plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config | TestParseLocal | ported |  |
 | plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config | cli.Parse, TestSettingFlags | ported |  |
 | plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
 | plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits | session.Limiter tests | ported |  |
 | plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits | engine.SessionTokens/SessionMetrics (rate accounting comes with the limits item) | ported |  |
-| plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop |  | open |  |
+| plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop | TestResumeForms (parsing only; the resume flow is the plan loop item) | ported |  |
-| plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch |  | open |  |
+| plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `do | behaviour | config |  | open |  |
 | plan: Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for the | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config |  | open |  |
@@ -86,18 +86,18 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config |  | open |  |
 | plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor |  | open |  |
-| plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop |  | open |  |
-| plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session |  | open |  |
+| plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
+| plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
 | plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates | session.Escalation | ported |  |
 | plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
-| plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes |  | open |  |
+| plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a | behaviour | modes | coverage_test TestRunAgainstBash | ported |  |
 | plan: Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time | behaviour | watch |  | open |  |
+| plan: Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time | behaviour | watch | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | inv:Flags: --add-check | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --address-review | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -280,13 +280,13 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: --issue needs an issue number | behaviour | session |  | open |  |
 | inv:Messages: --resume needs a work branch, not $BASE_BRANCH | behaviour | session |  | open |  |
 | inv:Messages: --resume: $br has no plan item ticked that $BASE_BRANCH still shows open, so there is nothing to con | behaviour | session |  | open |  |
-| inv:Messages: --resume: could not re-apply the stashed leftovers ($stash) — resolve with:  git stash pop | behaviour | session |  | open |  |
-| inv:Messages: --resume: could not switch to $br — commit or stash your changes first | behaviour | session |  | open |  |
-| inv:Messages: --resume: no work branch to continue. Kept branches are listed by:  git branch --list 'agent/*' | behaviour | session |  | open |  |
-| inv:Messages: --resume: there is no local branch '$br' | behaviour | session |  | open |  |
+| inv:Messages: --resume: could not re-apply the stashed leftovers ($stash) — resolve with:  git stash pop | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --resume: could not switch to $br — commit or stash your changes first | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --resume: no work branch to continue. Kept branches are listed by:  git branch --list 'agent/*' | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --resume: there is no local branch '$br' | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: --task needs text | behaviour | session |  | open |  |
 | inv:Messages: BASE_BRANCH has odd characters (got '$BASE_BRANCH') | behaviour | session |  | open |  |
-| inv:Messages: CACHE_VOLUMES: unknown cache '$_c' (use gradle, swiftpm) | behaviour | session |  | open |  |
+| inv:Messages: CACHE_VOLUMES: unknown cache '$_c' (use gradle, swiftpm) | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: CI is still failing on PR #$pr | behaviour | session |  | open |  |
 | inv:Messages: DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS') | behaviour | session |  | open |  |
 | inv:Messages: DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY') | behaviour | session |  | open |  |
@@ -315,7 +315,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: could not read PR #$REVIEW_PR | behaviour | session |  | open |  |
 | inv:Messages: could not read issue #$ISSUE_NUM — does it exist? On private repos the | behaviour | session |  | open |  |
 | inv:Messages: could not take the run lock in $gd | behaviour | session |  | open |  |
-| inv:Messages: image '$IMAGE' not found. Build it:  ./run.sh --build | behaviour | session |  | open |  |
+| inv:Messages: image '$IMAGE' not found. Build it:  ./run.sh --build | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: issue #$ISSUE_NUM is $_state | behaviour | session |  | open |  |
 | inv:Messages: issue #$ISSUE_NUM was opened by @$_author ($_assoc), not by a maintainer. Text from | behaviour | session |  | open |  |
 | inv:Messages: no review feedback on PR #$REVIEW_PR$( (( TRUST_INPUT )) // echo ' from maintainers') — nothing to a | behaviour | session |  | open |  |
@@ -356,11 +356,11 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Skills (.agents/skills/<: skills_list | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skills_present | behaviour | modes | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: item_begin | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: item_end | behaviour | history | history.Append, TestAppendWritesTheHeaderOnceAndCleansTheText | ported |  |
-| inv:Run accounting: logs/his: json_escape | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: notify | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: notify_exit | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: item_begin | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Run accounting: logs/his: item_end | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Run accounting: logs/his: json_escape | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Run accounting: logs/his: notify | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Run accounting: logs/his: notify_exit | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Run accounting: logs/his: secret_env_name | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: secret_optional | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: require_secret | behaviour | history | secrets_test TestAgainstBash | ported |  |
@@ -377,8 +377,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor |  | open |  |
 | inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor |  | open |  |
 | inv:Selftest: verify a profi: selftest_one | behaviour | doctor |  | open |  |
-| inv:Preflight: graph_sync | behaviour | doctor |  | open |  |
-| inv:Preflight: graph_context | behaviour | doctor |  | open |  |
+| inv:Preflight: graph_sync | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Preflight: graph_context | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Preflight: graph_section | behaviour | doctor | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Preflight: stream_view | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: session_tokens | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
@@ -403,10 +403,10 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Transient provider error: pr_labels | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: detail_value | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
 | inv:Per-item routing: strip_route_lines | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
-| inv:Per-item routing: engine_secrets | behaviour | plan |  | open |  |
-| inv:Per-item routing: role_load | behaviour | plan |  | open |  |
-| inv:Per-item routing: route_apply | behaviour | plan |  | open |  |
-| inv:Per-item routing: route_restore | behaviour | plan |  | open |  |
+| inv:Per-item routing: engine_secrets | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Per-item routing: role_load | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Per-item routing: route_apply | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Per-item routing: route_restore | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Per-item routing: escalate_on | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
 | inv:Per-item routing: escalate_off | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
 | inv:Per-item routing: size_hold | behaviour | plan | flow/pr_test.go | ported |  |
@@ -418,15 +418,15 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: new_work_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: tick_item_on_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: prompt_nudge | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Per-item routing: nudge_uncommitted | behaviour | plan |  | open |  |
+| inv:Per-item routing: nudge_uncommitted | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Per-item routing: restore_lockfile_drift | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: rebase_if_pr_merged | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: abandon_work_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: keep_branch_and_return | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: kill_run_containers | behaviour | plan | dockerx_test TestKillRunContainers | ported |  |
 | inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
-| inv:Per-item routing: task_banner | behaviour | plan |  | open |  |
-| inv:Per-item routing: cleanup_exit | behaviour | plan |  | open |  |
+| inv:Per-item routing: task_banner | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Per-item routing: cleanup_exit | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Per-item routing: mergestate_hint | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: wait_for_merge | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: _clean_job_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
@@ -455,10 +455,10 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Prompt fragments: prompt_replan | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: branch_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: prompt_item | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Prompt fragments: watch_issues | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: prompt_lint | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Prompt fragments: do_lint_plan | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: do_replan | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: watch_issues | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Prompt fragments: prompt_lint | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Prompt fragments: do_lint_plan | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Prompt fragments: do_replan | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Text from GitHub (issues: trusted_association | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: trusted_jq | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: review_feedback | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
@@ -467,11 +467,11 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Text from GitHub (issues: ensure_closes_issue | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: prompt_issue | behaviour | github | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Text from GitHub (issues: prompt_review | behaviour | github | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:One-off flow shared by -: run_oneoff | behaviour | oneoff |  | open |  |
+| inv:One-off flow shared by -: run_oneoff | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff | gitx tests | ported |  |
 | inv:One-shot modes: keep_awake_start | behaviour | oneoff |  | open |  |
 | inv:One-shot modes: lock_acquire | behaviour | oneoff | gitx tests | ported |  |
 | inv:One-shot modes: lock_release | behaviour | oneoff | gitx tests | ported |  |
-| inv:Plan loop: budget_reached | behaviour | loop |  | open |  |
-| inv:Plan loop: watch_for_items | behaviour | loop |  | open |  |
-| inv:Plan loop: resume_prepare | behaviour | loop |  | open |  |
+| inv:Plan loop: budget_reached | behaviour | loop | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Plan loop: watch_for_items | behaviour | loop | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
+| inv:Plan loop: resume_prepare | behaviour | loop | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |

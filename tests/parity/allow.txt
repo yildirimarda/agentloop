@@ -2,3 +2,4 @@
 # Format:  SEQ/FILE  reason      (SEQ is the invocation number, * for all of them)
 # Every entry needs a reason; one that hides a real difference needs a row in docs/PARITY.md too.
 0119/git-log  flaky in bash alone too: whether the late follow-up commit sits on the work branch or on a second ref depends on timing in the "late follow-up" scenario
+0259/caffeinate_calls  race in the stub only: a run that ends at once kills its caffeinate before the stub has logged it (bash starts it faster)

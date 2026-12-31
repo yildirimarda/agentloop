@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -272,6 +273,15 @@ func SessionMetrics(log string) Metrics {
 	return Metrics{Tokens: int(tok), Cost: stepCost + lastResultCost, Graph: graph}
 }
 
+// countWidth is how wide `uniq -c` pads its counts: BSD (macOS) uses 4, GNU 7. The "tools used" block
+// looks like the platform's own, as the bash code's does.
+var countWidth = func() int {
+	if runtime.GOOS == "darwin" {
+		return 4
+	}
+	return 7
+}()
+
 // ToolsUsed is the "tools used:" block: each tool name with how many times it ran, most used first.
 func ToolsUsed(log string) []string {
 	count := map[string]int{}
@@ -309,11 +319,11 @@ func ToolsUsed(log string) []string {
 		if all[i].n != all[j].n {
 			return all[i].n > all[j].n
 		}
-		return fmt.Sprintf("%7d     %s", all[i].n, all[i].k) > fmt.Sprintf("%7d     %s", all[j].n, all[j].k)
+		return fmt.Sprintf("%*d     %s", countWidth, all[i].n, all[i].k) > fmt.Sprintf("%*d     %s", countWidth, all[j].n, all[j].k)
 	})
 	var out []string
 	for _, x := range all {
-		out = append(out, fmt.Sprintf("%7d     %s", x.n, x.k))
+		out = append(out, fmt.Sprintf("%*d     %s", countWidth, x.n, x.k))
 	}
 	return out
 }

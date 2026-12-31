@@ -287,7 +287,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Port `--coverage` and `--skills`
   - the shim hands both to the binary; checked against the bash output on fixture projects, exit codes included
   - the shim now hands these modes to the binary under `AGENTLOOP_IMPL=go`
-- [ ] Port the host preconditions: `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
+- [ ] Port the host preconditions (optional, after the cutover: `--doctor`, `--build` and `--selftest` stay on the bash code, which ships as `run-legacy.sh`, until this item moves them): `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
   - checks run through `execx` so tests use the same stubs as loop-test
 
 ### Infrastructure
@@ -307,7 +307,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - a fake clock for tests; no real sleeping in the suite
 - [x] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection; the `--stop` request, interruption, cleanup and caffeinate come with the plan loop), with the same stop messages and exit codes
 
-- [ ] Port `--lint-plan`: the prompt, the read-only session with SMALL_MODEL and the report of findings
+- [x] Port `--lint-plan`: the prompt, the read-only session with SMALL_MODEL and the report of findings
   - needs the session runner, so it comes right after it; the static plan lint is already in `internal/plan`
 - [x] Port the prompts: `internal/prompts` fills templates that `scripts/gen-prompts.sh` generates from the prompt functions of run.sh (each function run with `@@NAME@@` in place of its inputs); install-test fails when they are out of date
   - every prompt and fragment is compared with the bash function over the variants (skills present or not, flags on and off, details, role, graph, comments)
@@ -316,10 +316,10 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 - [x] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case
 - [x] Port the verify gates and review: `VERIFY_CMD`, per-item `verify:`, `HOST_VERIFY_CMD`, the single local fix session each, the optional `--review` session, project skill recording and the report after each merge
-- [ ] Port the one-off modes: `--task`, `--issue`, `--address-review`, `--init`, `--replan`, `--auto-replan`
+- [x] Port the one-off modes: `--task`, `--issue`, `--address-review`, `--init`, `--replan`, `--auto-replan`
   - the shim hands these to the binary; the scenarios 11 to 14 and the issue and review scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
-- [ ] Port the plan loop: `-n N|all`, `--next`, `--resume BRANCH [N|all]`, `CONTINUE_ON_BLOCKED`, `depends:`, budget (`--max-cost`), `--notify`, the closing box and the kept-branch hint, history rows per item and outcome
-- [ ] Port the long-running modes: `--watch`, `--watch-issues`, `--stop`, `--github-setup` with its check subcommands (the script itself stays shell and runs in the container)
+- [x] Port the plan loop: `-n N|all`, `--next`, `--resume BRANCH [N|all]`, `CONTINUE_ON_BLOCKED`, `depends:`, budget (`--max-cost`), `--notify`, the closing box and the kept-branch hint, history rows per item and outcome
+- [x] Port the long-running modes: `--watch`, `--watch-issues`, `--stop`, `--github-setup` with its check subcommands (the script itself stays shell and runs in the container)
 
 ### Release and cutover
 
