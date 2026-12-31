@@ -41,6 +41,13 @@ export GIT_COMMITTER_NAME="agentloop-test" GIT_COMMITTER_EMAIL="test@agentloop.l
 
 # the loop detector is on by default; the stubbed sleep would spin its watchdog, so tests turn it off
 export AGENTLOOP_LOOP_REPEAT=0
+# LOOPTEST_IMPL=go runs the whole suite with the Go binary taking every mode it lists (the shim in
+# run.sh), after scripts/go.sh build; the summary at the end says how much of the suite Go served.
+if [[ "${LOOPTEST_IMPL:-}" == go ]]; then
+  [[ -x "$ROOT/dist/agentloop" ]] || { echo "build it first: scripts/go.sh build" >&2; exit 1; }
+  export AGENTLOOP_IMPL=go AGENTLOOP_BIN="$ROOT/dist/agentloop" AGENTLOOP_IMPL_LOG="$TMP/impl.log"
+  : > "$AGENTLOOP_IMPL_LOG"
+fi
 STUBS="$TMP/stubs"
 mkdir -p "$STUBS"
 export PATH="$STUBS:$PATH"
@@ -2728,5 +2735,39 @@ run_sh --task "lock check"
 [[ "$RC" == 0 ]] || fail "lock: a stale lock must not block (exit $RC)"
 expect_out "taking over a lock left by a run that is gone (pid 999999)"
 [[ ! -e "$LK" ]] || fail "lock: not released after the run"
+
+# ── 78. the Go shim: a mode the binary lists is handed over, any other stays in bash ─
+new_project shim
+FAKEBIN="$TMP/fake-agentloop"
+cat > "$FAKEBIN" <<'BIN'
+#!/usr/bin/env bash
+if [[ "${1:-}" == --capabilities ]]; then echo "--stats"; exit 0; fi
+echo "served by the go binary: $*"
+BIN
+chmod +x "$FAKEBIN"
+_saved_impl="${AGENTLOOP_IMPL:-}" _saved_bin="${AGENTLOOP_BIN:-}" _saved_log="${AGENTLOOP_IMPL_LOG:-}"
+export AGENTLOOP_BIN="$FAKEBIN" AGENTLOOP_IMPL_LOG="$TMP/shim.log"; : > "$AGENTLOOP_IMPL_LOG"
+unset AGENTLOOP_IMPL
+run_sh --stats
+expect_out "no history yet" "shim: without AGENTLOOP_IMPL the bash code must run"
+[[ ! -s "$AGENTLOOP_IMPL_LOG" ]] || fail "shim: logged a run although AGENTLOOP_IMPL is unset"
+export AGENTLOOP_IMPL=go
+run_sh --stats extra-arg
+[[ "$RC" == 0 ]] || fail "shim: exit $RC"
+expect_out "served by the go binary: --stats extra-arg" "shim: a listed mode must go to the binary with all its arguments"
+run_sh --report
+expect_out "no history" "shim: a mode the binary does not list must stay in bash"
+grep -qx 'go --stats' "$AGENTLOOP_IMPL_LOG" || fail "shim: the handover was not logged"
+grep -qx 'bash --report' "$AGENTLOOP_IMPL_LOG" || fail "shim: the fall-through was not logged"
+AGENTLOOP_BIN="$TMP/does-not-exist" run_sh --stats
+expect_out "no history yet" "shim: a missing binary must fall back to bash"
+if [[ -n "$_saved_impl" ]]; then export AGENTLOOP_IMPL="$_saved_impl"; else unset AGENTLOOP_IMPL; fi
+if [[ -n "$_saved_bin" ]]; then export AGENTLOOP_BIN="$_saved_bin"; else unset AGENTLOOP_BIN; fi
+if [[ -n "$_saved_log" ]]; then export AGENTLOOP_IMPL_LOG="$_saved_log"; else unset AGENTLOOP_IMPL_LOG; fi
+
+if [[ "${LOOPTEST_IMPL:-}" == go ]]; then
+  _go="$(grep -c '^go ' "$TMP/impl.log" || true)"; _all="$(wc -l < "$TMP/impl.log" | tr -d ' ')"
+  echo "go served $_go of $_all run.sh invocations in this suite" >&2
+fi
 
 echo "loop-test OK"
