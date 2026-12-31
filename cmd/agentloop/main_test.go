@@ -40,14 +40,14 @@ func TestCapabilitiesAreListedOnePerLine(t *testing.T) {
 }
 
 func TestHandlesOnlyWhatItServes(t *testing.T) {
-	for _, a := range [][]string{{"--save", "MODEL=x"}, {"--save", "NOPE=1"}, {"--help"}, {"--model", "m", "-h"}, {"--save", "A=1", "--next"}, {"-n", "x", "--save", "RPM=1"}} { // --save acts before any value is checked, as in bash
+	for _, a := range [][]string{{"--save", "MODEL=x"}, {"--save", "NOPE=1"}, {"--help"}, {"--model", "m", "-h"}, {"--save", "A=1", "--next"}, {"--next"}, {"-n", "x", "--save", "RPM=1"}} { // --save acts before any value is checked, as in bash
 
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 0 {
 			t.Errorf("%v must be handled, rc=%d", a, rc)
 		}
 	}
 	// malformed input and modes not ported yet stay on bash
-	for _, a := range [][]string{{"--next"}, {}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
+	for _, a := range [][]string{{"--doctor"}, {}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 1 {
 			t.Errorf("%v must stay on bash, rc=%d", a, rc)
 		}
@@ -88,9 +88,32 @@ func TestSaveWarnsAboutUnknownLocalKeysLikeBash(t *testing.T) {
 	}
 }
 
+func TestNextShowsThePlan(t *testing.T) {
+	inTempDir(t)
+	os.WriteFile("PLAN.md", []byte("- [x] a\n- [ ] b\n  - detail\n- [ ] c\n"), 0o644)
+	rc, out, _ := call("--next")
+	want := "done:      1\nremaining: 2\nnext:      b\n           - detail\n"
+	if rc != 0 || out != want {
+		t.Fatalf("rc=%d out=%q", rc, out)
+	}
+	os.WriteFile("PLAN.md", []byte("prose only\n"), 0o644)
+	_, out, _ = call("--next")
+	if !strings.Contains(out, "next:      <nothing left>") || !strings.Contains(out, "note: no '- [ ]' items found.") {
+		t.Fatalf("out=%q", out)
+	}
+	os.Remove("PLAN.md")
+	rc, _, errw := call("--next")
+	if rc != 1 || errw != "error: PLAN.md not found. Bootstrap it:  ./run.sh --init \"<description>\"\n" {
+		t.Fatalf("rc=%d err=%q", rc, errw)
+	}
+	if rc, _, errw = call("--next", "--rpm", "x"); rc != 1 || errw != "error: RPM must be a whole number (got 'x')\n" {
+		t.Fatalf("a bad value must be refused before anything runs: rc=%d err=%q", rc, errw)
+	}
+}
+
 func TestOtherModesAreNotImplementedYet(t *testing.T) {
 	inTempDir(t)
-	rc, _, errw := call("--next")
+	rc, _, errw := call("--doctor")
 	if rc != 2 || !strings.Contains(errw, "not implemented") {
 		t.Fatalf("rc=%d err=%q", rc, errw)
 	}

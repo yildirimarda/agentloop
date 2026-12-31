@@ -280,7 +280,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - table tests built from INVENTORY; `--save` and `--set` scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
 - [x] Port argument parsing and `--help`: every flag of the INVENTORY with the same exit codes and error text; help text identical to bash (`internal/cli/usage.txt`, kept equal to the heredoc by a test)
   - the progress table shows every parse-only scenario green
-- [ ] Port the plan parser: `internal/plan` with items, indented details, `depends:`, `verify:`, `role:`, `engine:`, `model:`, `approve:`, milestone headings, `plan_pick`, `plan_next`, `plan_details`, `--dry-run`
+- [x] Port the plan parser: `internal/plan` with items, indented details, `depends:`, `verify:`, `role:`, `engine:`, `model:`, `approve:`, milestone headings, `plan_pick`, `plan_next`, `plan_details`, `--dry-run`
   - fixtures from `tests/` and the real PLAN.md files (this repo, taskbox, trial); property test: parse then print returns the file
 - [ ] Port history, `--stats` and `--report`: `internal/history` reads and appends `logs/history.tsv` (same columns, same escaping), `--stats` per engine and model, `--report` including the open PR section through the `gh` stub
   - the differential harness shows identical output for the report scenarios
