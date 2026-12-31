@@ -34,7 +34,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch |  | open |  |
 | plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan |  | open |  |
 | plan: Add an optional --review session: a second model reviews the PR diff and requests changes | behaviour | gates |  | open |  |
-| plan: When a session committed but opened no PR, push and open it from bash with the blocked lab | behaviour | loop |  | open |  |
+| plan: When a session committed but opened no PR, push and open it from bash with the blocked lab | behaviour | loop | flow/pr_test.go | ported |  |
 | plan: Add Edit/Write deny rules for .agents/skills/agentloop-*/** to template/.claude/settings.j | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
 | plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop |  | open |  |
@@ -82,14 +82,14 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Update README.md in detail for everything added in M8 to M11 | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Push after every fix session: when a verify, item-verify or host-verify fix session commit | behaviour | gates |  | open |  |
-| plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow |  | open |  |
+| plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config |  | open |  |
 | plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor |  | open |  |
 | plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop |  | open |  |
 | plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session |  | open |  |
-| plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow |  | open |  |
-| plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow |  | open |  |
+| plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow | flow/pr_test.go | ported |  |
+| plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
 | plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates | session.Escalation | ported |  |
 | plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
@@ -409,12 +409,12 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: route_restore | behaviour | plan |  | open |  |
 | inv:Per-item routing: escalate_on | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
 | inv:Per-item routing: escalate_off | behaviour | plan | session tests (ratelimit_test.go) | ported |  |
-| inv:Per-item routing: size_hold | behaviour | plan |  | open |  |
-| inv:Per-item routing: risk_hold | behaviour | plan |  | open |  |
-| inv:Per-item routing: pr_flag_phrase | behaviour | plan |  | open |  |
-| inv:Per-item routing: ensure_automerge_label | behaviour | plan |  | open |  |
-| inv:Per-item routing: pr_title_and_body | behaviour | plan |  | open |  |
-| inv:Per-item routing: stop_for_flagged_pr | behaviour | plan |  | open |  |
+| inv:Per-item routing: size_hold | behaviour | plan | flow/pr_test.go | ported |  |
+| inv:Per-item routing: risk_hold | behaviour | plan | flow/pr_test.go | ported |  |
+| inv:Per-item routing: pr_flag_phrase | behaviour | plan | flow/pr_test.go | ported |  |
+| inv:Per-item routing: ensure_automerge_label | behaviour | plan | flow/pr_test.go | ported |  |
+| inv:Per-item routing: pr_title_and_body | behaviour | plan | flow/pr_test.go | ported |  |
+| inv:Per-item routing: stop_for_flagged_pr | behaviour | plan | flow/pr_test.go | ported |  |
 | inv:Per-item routing: new_work_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: tick_item_on_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: prompt_nudge | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
@@ -445,7 +445,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: host_verify_gate | behaviour | plan |  | open |  |
 | inv:Per-item routing: prompt_pr_review | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: review_session | behaviour | plan |  | open |  |
-| inv:Per-item routing: open_pr_from_bash | behaviour | plan |  | open |  |
+| inv:Per-item routing: open_pr_from_bash | behaviour | plan | flow/pr_test.go | ported |  |
 | inv:Per-item routing: show_plan_additions | behaviour | plan |  | open |  |
 | inv:Per-item routing: show_new_skills | behaviour | plan |  | open |  |
 | inv:Prompt fragments: skill_load_line | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
