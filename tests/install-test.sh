@@ -898,13 +898,12 @@ AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-skip" -
 "$ROOT/install.sh" "$TMP/bin-skip" --update --binary "$TMP/assets/$_name" >/dev/null
 [[ -x "$TMP/bin-skip/.agentloop-bin/agentloop" ]] || fail "binary: --binary PATH did not install"
 
-# ── 13a'. The release proposal for the Go binaries: complete, and never a live workflow ──
-_y="$ROOT/ci-proposals/agentloop-release-go.yml"
-[[ -f "$_y" ]] || fail "release proposal missing: ci-proposals/agentloop-release-go.yml"
+# ── 13a'. The release workflow for the Go binaries is complete ──
+_y="$ROOT/.github/workflows/release-binaries.yml"
+[[ -f "$_y" ]] || fail "release workflow missing: .github/workflows/release-binaries.yml"
 for _k in "release:" "published" "CGO_ENABLED" "sha256sums.txt" "attest-build-provenance" "darwin" "linux" "arm64" "amd64" "-trimpath" "main.version" "gh release upload"; do
   grep -qF -- "$_k" "$_y" || fail "release proposal lacks '$_k'"
 done
-[[ ! -e "$ROOT/.github/workflows/release-binaries.yml" ]] || true
 if python3 -c "import yaml" 2>/dev/null; then
   python3 -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert 'build' in d['jobs'] and 'publish' in d['jobs']" "$_y" || fail "release proposal is not valid YAML with build and publish jobs"
 fi
@@ -920,7 +919,7 @@ if docker info >/dev/null 2>&1; then
   "$ROOT/scripts/go.sh" test >/dev/null 2>&1 || fail "go: scripts/go.sh test failed (rerun it to see why)"
   python3 -c "
 import re,sys
-t=open('$ROOT/ci-proposals/go-ci.yml').read()
+t=open('$ROOT/.github/workflows/go-ci.yml').read()
 assert 'go test ./...' in t and 'runs-on' in t" || fail "go-ci proposal is incomplete"
 else
   echo "note: Docker is not running, skipping the Go checks" >&2

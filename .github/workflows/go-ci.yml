@@ -1,5 +1,3 @@
-# PROPOSAL, not active. A human moves it into place:
-#   git mv ci-proposals/go-ci.yml .github/workflows/go-ci.yml
 # Checks the Go port (docs/GO-MIGRATION.md): format, vet and tests, on Linux and macOS.
 # tests/install-test.sh already runs scripts/go.sh test through Docker, so this job is
 # only needed to also cover macOS and to fail fast with a Go-specific name.
