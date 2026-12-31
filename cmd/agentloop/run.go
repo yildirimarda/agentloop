@@ -154,6 +154,13 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		// an empty file now, so that it is mounted read-only: the agent must not be able to create one
 		// (HOST_VERIFY_CMD, HUMAN_PATHS, GIT_GUARD) that the host then reads and runs
 		_ = os.WriteFile(filepath.Join(repoDir, ".agentloop.local"), nil, 0o600)
+		// keep it out of the "working tree is not clean" check where .gitignore does not cover it
+		if !repo.Git("check-ignore", "-q", ".agentloop.local").OK() {
+			if f, err := os.OpenFile(filepath.Join(repoDir, ".git", "info", "exclude"), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644); err == nil {
+				_, _ = f.WriteString(".agentloop.local\n")
+				f.Close()
+			}
+		}
 	}
 	cfg.ReadOnly = dockerx.ProtectedPaths(repoDir)
 	var err error
@@ -296,6 +303,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
 	repo.ConfigBaseline()
+	d.AfterRun = repo.RestoreConfig
 	l.G.Check = loop.CheckInterrupt
 	l.G.Recheck = func(pr string) bool {
 		if !l.PR.RiskHold(pr) {

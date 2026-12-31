@@ -222,7 +222,7 @@ func (p *PR) RiskHold(pr string) bool {
 	}
 	var rules []rule
 	for _, g := range trustedPaths {
-		rules = append(rules, rule{globToRegexp(g), true})
+		rules = append(rules, rule{regexp.MustCompile("(?i)" + globToRegexp(g).String()), true}) // a case-insensitive checkout reaches the same file
 	}
 	for _, g := range strings.Fields(p.HumanPaths) {
 		rules = append(rules, rule{globToRegexp(g), false})

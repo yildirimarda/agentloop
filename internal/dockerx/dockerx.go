@@ -79,18 +79,29 @@ type Docker struct {
 	Run   execx.Runner
 	Cfg   Config
 	Sleep func(time.Duration) // pause between pull retries; nil = time.Sleep
+	// AfterRun runs on the host after every container command that is not a gh call: the container can write
+	// .git/config, and the host must not trust what a verify or push step left there (nil = nothing).
+	AfterRun func()
 }
 
 // InContainer is in_container: docker run with the project mounted, the keys and the gh token set.
 func (d *Docker) InContainer(args ...string) execx.Result {
-	return d.Run.Run(d.Cfg.Cmd(args...))
+	r := d.Run.Run(d.Cfg.Cmd(args...))
+	if d.AfterRun != nil && (len(args) == 0 || args[0] != "gh") {
+		d.AfterRun()
+	}
+	return r
 }
 
 // InContainerCombined is in_container with `2>&1`: the program's standard error comes back in Stdout, in order.
 func (d *Docker) InContainerCombined(args ...string) execx.Result {
 	c := d.Cfg.Cmd(args...)
 	c.Merge = true
-	return d.Run.Run(c)
+	r := d.Run.Run(c)
+	if d.AfterRun != nil {
+		d.AfterRun()
+	}
+	return r
 }
 
 // GH is gh_c: all GitHub traffic goes through the container, which holds the token.
