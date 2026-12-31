@@ -238,6 +238,7 @@ if (( UNINSTALL )); then
   [[ -f "$STAMP" ]] || die "agentloop is not installed here (no .agentloop stamp)."
   echo "> uninstalling agentloop from $TARGET"
   for f in "${MANAGED_FILES[@]}" "${OBSOLETE_FILES[@]}"; do
+    if is_foreign "$f"; then note "kept      $f (it was never agentloop's)"; continue; fi
     if [[ -e "$TARGET/$f" ]]; then
       if (( DRY )); then note "[dry] remove  $f"; else rm -f "$TARGET/$f"; note "removed   $f"; fi
     fi
@@ -465,6 +466,9 @@ in_template() {   # REL [SRC-PATH]
   return 1
 }
 
+FOREIGN=""   # managed files that are someone else's here: kept, recorded in the stamp as foreign:REL
+is_foreign() { [[ -f "$STAMP" ]] && grep -qxF "foreign:$1" "$STAMP"; }
+
 copy_managed() {   # REL [SRC-PATH override, used for profile files]
   local rel="$1" src="${2:-$SRC/template/$1}" dest="$TARGET/$1"
   in_template "$rel" "$src" || return 0
@@ -473,7 +477,7 @@ copy_managed() {   # REL [SRC-PATH override, used for profile files]
     mkdir -p "$(dirname "$dest")"; cp "$src" "$dest"; note "installed  $rel"
   elif cmp -s "$src" "$dest"; then
     note "unchanged  $rel"
-  elif (( STAMPED )); then
+  elif (( STAMPED )) && ! is_foreign "$rel"; then
     # the stamp says this file is ours from a previous install → refresh it
     (( DRY )) && { note "[dry] update    $rel"; return; }
     cp "$src" "$dest"; note "updated    $rel"
@@ -483,6 +487,7 @@ copy_managed() {   # REL [SRC-PATH override, used for profile files]
     cp "$src" "$dest.agentloop-new"
     warn "conflict: $rel already exists and is not agentloop's — kept yours, ours saved as $rel.agentloop-new"
     CONFLICTS=$((CONFLICTS + 1))
+    FOREIGN="$FOREIGN$rel"$'\n'
   fi
 }
 
@@ -682,6 +687,14 @@ if (( ! DRY )); then
     while IFS= read -r f; do
       [[ -n "$f" ]] && echo "profile-file:$f"
     done <<<"$PROFILE_MANAGED"
+    # a foreign file stays foreign until it becomes ours (identical to the template); --only leaves the rest as it was
+    while IFS= read -r f; do
+      [[ -n "$f" ]] || continue
+      if ! selected "$f"; then echo "foreign:$f"; fi
+    done < <(printf '%s\n' "$OLD_STAMP" | grep '^foreign:' | cut -d: -f2- || true)
+    while IFS= read -r f; do
+      [[ -n "$f" ]] && echo "foreign:$f"
+    done <<<"$FOREIGN"
     for f in "${USER_FILES[@]}"; do
       if selected "$f" && [[ -e "$(user_src "$f")" ]]; then
         echo "hash:$f=$(filehash "$(user_src "$f")")"

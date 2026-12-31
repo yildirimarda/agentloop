@@ -80,7 +80,7 @@ func KillRunContainers(r execx.Runner, runID string) {
 
 // DockerfileHash is dockerfile_hash: git's hash of Dockerfile.agent, else its md5.
 func DockerfileHash(r execx.Runner, dir string) (string, error) {
-	if res := r.Run(execx.Cmd{Name: "git", Args: []string{"hash-object", "Dockerfile.agent"}, Dir: dir}); res.OK() {
+	if res := r.Run(execx.Cmd{Name: "git", Args: []string{"hash-object", "--no-filters", "Dockerfile.agent"}, Dir: dir, Env: execx.TrustedGitEnv(dir)}); res.OK() {
 		return strings.TrimSpace(res.Stdout), nil
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "Dockerfile.agent"))

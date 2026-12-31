@@ -1,6 +1,7 @@
 package ghx
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -308,5 +309,20 @@ func TestCommentCountAndCloses(t *testing.T) {
 	c.EnsureClosesIssue("5", "12", func(string) {})
 	if edited == "" {
 		t.Fatal("#123 is not #12")
+	}
+}
+
+func TestHugePRsAreNotSeenWhole(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 100; i++ {
+		b.WriteString("1\t0\tf" + strconv.Itoa(i) + ".go\n")
+	}
+	c, _ := newClient(func(string) (string, int) { return b.String(), 0 })
+	if _, ok := c.FilesOK("7"); ok {
+		t.Fatal("100 files may be only the first page: the PR must not count as fully seen")
+	}
+	c2, _ := newClient(func(string) (string, int) { return "1\t0\ta.go\n", 0 })
+	if fs, ok := c2.FilesOK("7"); !ok || len(fs) != 1 {
+		t.Fatalf("%v %v", fs, ok)
 	}
 }

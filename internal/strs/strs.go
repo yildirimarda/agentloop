@@ -6,6 +6,9 @@ import "unicode/utf8"
 // CutBytes returns at most n bytes of s, backing off to a character boundary so a multi-byte character is
 // never split.
 func CutBytes(s string, n int) string {
+	if n < 0 {
+		n = 0
+	}
 	if len(s) <= n {
 		return s
 	}
@@ -17,6 +20,9 @@ func CutBytes(s string, n int) string {
 
 // TailBytes returns at most the last n bytes of s, starting at a character boundary.
 func TailBytes(s string, n int) string {
+	if n < 0 {
+		n = 0
+	}
 	if len(s) <= n {
 		return s
 	}

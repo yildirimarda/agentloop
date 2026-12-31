@@ -70,7 +70,7 @@ func (d *Doctor) docker(args ...string) execx.Result {
 }
 
 func (d *Doctor) git(args ...string) execx.Result {
-	return d.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: d.Dir, Timeout: time.Minute})
+	return d.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: d.Dir, Timeout: time.Minute, Env: execx.TrustedGitEnv(d.Dir)})
 }
 
 // freeGB is `df -Pk PATH | awk 'NR==2 { printf "%d", $4 / 1048576 }'`; ok is false when df says nothing.
@@ -876,7 +876,12 @@ func stripJSONC(b []byte) []byte {
 			for i+1 < len(b) && !(b[i] == '*' && b[i+1] == '/') {
 				i++
 			}
+			if i+1 >= len(b) { // unterminated: leave it in, so the JSON check fails
+				out = append(out, '/', '*')
+				continue
+			}
 			i++
+			out = append(out, ' ')
 		default:
 			out = append(out, c)
 		}

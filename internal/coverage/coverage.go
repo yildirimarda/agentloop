@@ -55,6 +55,9 @@ func idsInFile(path string) []string {
 // idsInDir is grep -rIEoh: every text file below dir, binary files skipped.
 func idsInDir(dir string) []string {
 	var all []string
+	if real, err := filepath.EvalSymlinks(dir); err == nil { // grep -r follows a symlink given on the command line
+		dir = real
+	}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
 			return nil

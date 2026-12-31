@@ -65,8 +65,17 @@ func Acquire(gitDir string, pid int, getenv func(string) string, setenv func(k, 
 			}
 			_ = os.RemoveAll(stale)
 		}
-		if err := os.Mkdir(dir, 0o755); err != nil {
+		// a directory that already holds its pid, renamed into place: rename onto a non-empty directory
+		// fails, so of two runs taking over at once exactly one wins
+		mine := fmt.Sprintf("%s.new.%d", dir, pid)
+		_ = os.RemoveAll(mine)
+		if err := os.Mkdir(mine, 0o755); err != nil {
 			return nil, fmt.Errorf("could not take the run lock in %s", gitDir)
+		}
+		_ = os.WriteFile(filepath.Join(mine, "pid"), []byte(strconv.Itoa(pid)+"\n"), 0o644)
+		if err := os.Rename(mine, dir); err != nil {
+			_ = os.RemoveAll(mine)
+			return nil, fmt.Errorf("another run is already working in this directory. Wait for it, stop it with ./run.sh --stop, or use a second clone.")
 		}
 	}
 	_ = os.WriteFile(filepath.Join(dir, "pid"), []byte(strconv.Itoa(pid)+"\n"), 0o644)

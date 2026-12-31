@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -213,6 +214,11 @@ func (s *Settings) Validate() error {
 	for _, k := range numberKeys {
 		if !wholeNumber.MatchString(s.v[k]) {
 			return fmt.Errorf("%s must be a whole number (got '%s')", k, s.v[k])
+		}
+	}
+	for _, k := range []string{"TIMEOUT_MIN", "STALL_MIN", "WATCH_MIN", "RETRY_WAIT"} {
+		if n, _ := strconv.Atoi(s.v[k]); n > 1000000 { // minutes and seconds this large overflow a time.Duration
+			return fmt.Errorf("%s is too large (got '%s')", k, s.v[k])
 		}
 	}
 	chk := func(k string, re *regexp.Regexp, allowEmpty bool, msg string) error {
