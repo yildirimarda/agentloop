@@ -145,8 +145,7 @@ fetches the binary that belongs to the release you install, verifies it, and kee
 `.agentloop-bin/agentloop` (gitignored):
 
 - the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
-  release (the build workflow is a proposal: `ci-proposals/agentloop-release-go.yml`, a human moves it
-  into `.github/workflows/`);
+  release by `.github/workflows/release-binaries.yml` when release-please publishes it;
 - `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
 - no binary for your platform or release is not an error: the bash `run.sh` keeps working;
 - `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
