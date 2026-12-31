@@ -26,11 +26,11 @@ func (c *Client) ReviewFeedback(pr string, trustInput bool) string {
 	f := TrustedJQ(trustInput)
 	var b strings.Builder
 	for _, a := range [][]string{
-		{"api", "repos/{owner}/{repo}/pulls/" + pr + "/reviews?per_page=100", "--jq",
+		{"api", "repos/{owner}/{repo}/pulls/" + pr + "/reviews?per_page=100", "--paginate", "--jq",
 			f + ` | select((.body // "") != "") | "review by @" + .user.login + " (" + .state + "):\n" + .body + "\n"`},
-		{"api", "repos/{owner}/{repo}/pulls/" + pr + "/comments?per_page=100", "--jq",
+		{"api", "repos/{owner}/{repo}/pulls/" + pr + "/comments?per_page=100", "--paginate", "--jq",
 			f + ` | "@" + .user.login + " on " + .path + ":" + ((.line // .original_line // 0) | tostring) + ":\n" + .body + "\n"`},
-		{"api", "repos/{owner}/{repo}/issues/" + pr + "/comments?per_page=100", "--jq",
+		{"api", "repos/{owner}/{repo}/issues/" + pr + "/comments?per_page=100", "--paginate", "--jq",
 			f + ` | "@" + .user.login + ":\n" + .body + "\n"`},
 	} {
 		s, _ := c.gh(a...)
@@ -56,13 +56,16 @@ var digits = regexp.MustCompile(`^[0-9]+$`)
 // CommentCount is pr_comment_count: conversation comments on a PR, to notice an agent that
 // replied instead of changing code.
 func (c *Client) CommentCount(pr string) int {
-	n := c.out("api", "repos/{owner}/{repo}/issues/"+pr+"/comments?per_page=100", "--jq", "length")
-	if !digits.MatchString(n) {
-		return 0
+	// --paginate prints one length per page of 100: add them up
+	total := 0
+	for _, l := range lines(c.out("api", "repos/{owner}/{repo}/issues/"+pr+"/comments?per_page=100", "--paginate", "--jq", "length")) {
+		if digits.MatchString(l) {
+			var v int
+			fmt.Sscanf(l, "%d", &v)
+			total += v
+		}
 	}
-	var v int
-	fmt.Sscanf(n, "%d", &v)
-	return v
+	return total
 }
 
 // EnsureClosesIssue makes a PR for --issue N carry "Closes #N", so merging it closes the issue.

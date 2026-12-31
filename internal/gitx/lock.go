@@ -55,7 +55,16 @@ func Acquire(gitDir string, pid int, getenv func(string) string, setenv func(k, 
 			held = "unknown"
 		}
 		info(fmt.Sprintf("taking over a lock left by a run that is gone (pid %s)", held))
-		_ = os.RemoveAll(dir)
+		// Rename the stale lock away (atomic) instead of deleting it: of two runs taking over at once only
+		// one rename succeeds, and a lock that turns out to be someone's fresh one is put back.
+		stale := fmt.Sprintf("%s.stale.%d", dir, pid)
+		if err := os.Rename(dir, stale); err == nil {
+			if now, e := strconv.Atoi(strings.TrimSpace(readPid(stale))); e == nil && strconv.Itoa(now) != held && alive(now) {
+				_ = os.Rename(stale, dir)
+				return nil, fmt.Errorf("another run is already working in this directory (pid %d). Wait for it, stop it with ./run.sh --stop, or use a second clone.", now)
+			}
+			_ = os.RemoveAll(stale)
+		}
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			return nil, fmt.Errorf("could not take the run lock in %s", gitDir)
 		}
@@ -64,6 +73,8 @@ func Acquire(gitDir string, pid int, getenv func(string) string, setenv func(k, 
 	setenv(OwnerEnv, strconv.Itoa(pid))
 	return &Lock{dir: dir, pid: pid}, nil
 }
+
+func readPid(dir string) string { b, _ := os.ReadFile(filepath.Join(dir, "pid")); return string(b) }
 
 // Release removes the lock if this process still owns it.
 func (l *Lock) Release() {
