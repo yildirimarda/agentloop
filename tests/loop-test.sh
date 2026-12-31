@@ -647,11 +647,39 @@ last_outcome() { tail -1 "$PROJ/logs/history.tsv" | cut -f5; }
 
 # run_sh ARGS... — run the project's run.sh; output in $OUT, status in $RC.
 RC=0
+# LOOPTEST_RECORD=DIR saves what every run_sh call did (arguments, exit code, normalised output,
+# history, call logs, git graph) so tests/parity/diff.sh can compare two implementations.
+REC_N=0
+rec_norm() {   # strip what differs between two runs of the same behaviour: paths, pids, clocks, hashes
+  sed -E -e "s#$TMP#<tmp>#g" -e 's#[0-9a-f]{40}#<sha>#g' -e 's#(agent-[a-z]+-[a-z]+)-[0-9]+#\1-<hash>#g' \
+    -e 's#[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+Z?#<ts>#g' -e 's#[0-9]{9,}#<n>#g' -e 's#pid [0-9]+#pid <n>#g' \
+    -e 's#(run=|agentloop-)[0-9]+-#\1<pid>-#g' -e 's#-w [0-9]+#-w <pid>#g' -e 's#[0-9]{8}-[0-9]{6}#<stamp>#g' \
+    -e 's#([^0-9])[0-9]{2}:[0-9]{2}([^0-9]|$)#\1<hm>\2#g' -e 's#waiting [0-9]+s#waiting <n>s#g' -e 's#only [0-9]+ GB free#only <n> GB free#g' \
+    -e 's#([ :(])[0-9a-f]{7}([ ):]|$)#\1<sha7>\2#g' -e 's#^( +)[0-9a-f]{7} #\1<sha7> #' \
+    -e 's#tmp\.[A-Za-z0-9]{10}#tmp.<rand>#g' -e 's#(\.selftest-[a-z]+)\.[A-Za-z0-9]{6}#\1.<rand>#g' \
+    -e 's#[0-9]+(\.[0-9]+)? ?(min|ms|s)([^a-z]|$)#<dur>\3#g' \
+    | grep -v -e '\.\.\. building, ' -e 'docker inspect -f {{.State.Running}}' || true
+}
+record_run() {
+  [[ -n "${LOOPTEST_RECORD:-}" ]] || return 0
+  REC_N=$((REC_N + 1))
+  local d f; d="$LOOPTEST_RECORD/$(printf %04d "$REC_N")"; mkdir -p "$d"
+  { printf '%s\n' "$@"; } | rec_norm > "$d/args"
+  echo "$RC" > "$d/rc"
+  rec_norm < "$OUT" > "$d/out"
+  for f in gh_calls docker_calls engine_calls curl_calls tart_calls caffeinate_calls osascript_calls graphify_calls; do
+    [[ -f "$FAKE_STATE/$f" ]] && rec_norm < "$FAKE_STATE/$f" > "$d/$f"
+  done
+  [[ -f "$PROJ/logs/history.tsv" ]] && awk -F'\t' -v OFS='\t' '{ $11 = "<secs>"; print }' "$PROJ/logs/history.tsv" | rec_norm > "$d/history.tsv"
+  { git -C "$PROJ" log --all --format='%s | %D' 2>/dev/null || true; } | rec_norm | sort > "$d/git-log"
+  { git --git-dir="$FAKE_REMOTE" log --all --format='%s | %D' 2>/dev/null || true; } | rec_norm | sort > "$d/remote-log"
+}
 run_sh() {
   set +e
   (cd "$PROJ" && ./run.sh "$@") > "$OUT" 2>&1
   RC=$?
   set -e
+  record_run "$@"
 }
 remote_plan() { git --git-dir="$FAKE_REMOTE" show "${FAKE_BASE:-main}:PLAN.md"; }
 on_branch()   { git -C "$PROJ" rev-parse --abbrev-ref HEAD; }
