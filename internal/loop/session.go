@@ -24,6 +24,7 @@ func (l *Loop) setEngine(e string) {
 
 // RunAgent is run_agent: one session with the provider-error retries around it.
 func (l *Loop) RunAgent(prompt string) int {
+	CheckInterrupt() // a second session must never start after Ctrl+C
 	l.Retry.Once = l.Sess.Once
 	l.Retry.LastLog = l.Sess.LastTranscript
 	l.Retry.Rebase = func() { l.Repo.RebaseIfPRMerged() }

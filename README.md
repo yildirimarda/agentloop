@@ -236,7 +236,7 @@ the wrong one, because it never touches either.
 
 ### Which hosts and which platforms
 
-The loop is one static Go binary (fetched and verified by `install.sh`; the bash loop it replaced stays as a fallback) plus Docker, so the host only has to provide Docker and git.
+The loop is one static Go binary (fetched and verified by `install.sh`; there is no bash fallback: the frozen original lives only in `tests/oracle/` as a test reference) plus Docker, so the host only has to provide Docker and git (the installer itself needs bash, curl and python3).
 
 | Host | Status |
 |---|---|

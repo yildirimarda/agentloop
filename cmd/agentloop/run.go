@@ -284,15 +284,16 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		FailLog: func(pr string) string {
 			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
+	l.G.Check = loop.CheckInterrupt
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
-		<-sigs
-		signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-		fmt.Fprintln(out)
-		fmt.Fprintln(out, "  interrupted — stopping the agent container...")
-		loop.Interrupt()
-		dockerx.KillRunContainers(runner, cfg.RunID)
+		for range sigs {
+			fmt.Fprintln(out)
+			fmt.Fprintln(out, "  interrupted — stopping the agent container...")
+			loop.Interrupt()
+			dockerx.KillRunContainers(runner, cfg.RunID)
+		}
 		// the flow in the main goroutine unwinds by itself; the cleanup below keeps the work branch
 	}()
 	defer func() {

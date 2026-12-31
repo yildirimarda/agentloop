@@ -46,7 +46,7 @@ git, and an account with a model provider.
 
 1. **A repository with a `main` branch** (private is fine):
    `gh repo create my-app --private --clone && cd my-app && git commit --allow-empty -m "chore: init" && git push -u origin main`
-2. **Install the loop** (bash only, nothing else to install):
+2. **Install the loop** (needs bash, curl and python3; running the loop needs Docker and git):
    `curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh | bash`
    (or `agentloop/install.sh /path/to/my-app` from a clone).
 3. **Tell it your project.** Fill the *Project reference* at the bottom of `AGENTS.md`
@@ -2262,11 +2262,10 @@ six small items of one milestone: the first three run by the bash loop, the othe
 | Go | `last` command | merged | 4.1 | 0.96 M | 0 |
 
 Same flow, same messages, same outcomes: 3 of 3 merged on each side, no stop, no fix session. The items differ, so minutes and
-tokens are not a benchmark, they show the same range. The checks behind the cutover: `tests/loop-test.sh` (76 scenarios) passes with the
-Go binary serving every mode it implements (`LOOPTEST_IMPL=go`), and `tests/parity/diff.sh`, which records every `run.sh` invocation
+tokens are not a benchmark, they show the same range. The checks behind the cutover: `tests/loop-test.sh` (the end-to-end scenarios) passes with the
+Go binary serving every mode, and `tests/parity/diff.sh`, which records every `run.sh` invocation
 of the suite under both implementations (arguments, exit code, output, history, `docker`, `gh` and engine call logs, git graph),
-reports **0 unexplained differences in 2802 files** (the Go binary served 205 of 272 invocations; the rest are modes that stay on
-bash: `--doctor`, `--build`, `--selftest`).
+reports **0 unexplained differences in 2802 files** (before the bash loop was retired).
 
 ### Recorded results
 
@@ -2463,7 +2462,7 @@ Until someone builds it, `install.sh --profile windows` correctly fails with "no
 
 | File | Why |
 |---|---|
-| `run.sh` | The loop logic; changing it breaks the safety checks |
+| `run.sh` and `.agentloop-bin/agentloop` | A short shim and the verified Go binary; both replaced by `--update` |
 | `setup-github.sh` | Run once, done |
 | `automerge.yml`, `release.yml` | Work as-is |
 | `.agents/skills/agentloop-*` | Replaced on every update — copy one under a new name to customise it |

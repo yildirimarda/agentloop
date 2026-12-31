@@ -76,8 +76,8 @@ unchecked, stop.
   against a bare repo. Run it alone while working on the loop.)
 - Go:     `scripts/go.sh test` (gofmt, `go vet`, `go test ./...` in a Docker
   image; `scripts/go.sh build` makes `dist/agentloop`). Parity against the
-  bash loop: `LOOPTEST_IMPL=go bash tests/loop-test.sh` and
-  `tests/parity/diff.sh` (see `docs/GO-MIGRATION.md`).
+  bash loop: `bash tests/loop-test.sh` (Go is the default; `LOOPTEST_ORACLE=1` runs
+  the frozen bash loop) and `tests/parity/diff.sh` (see `docs/GO-MIGRATION.md`).
 - Lint:   `shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh scripts/*.sh tests/parity/*.sh`
 - Syntax: `bash -n install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh`
 - JSON:   `python3 -c "import json;[json.load(open(f)) for f in ['template/opencode.json','template/.mcp.json','template/.claude/settings.json']]"`
@@ -86,6 +86,6 @@ unchecked, stop.
   end-to-end loop test) · `docs/SETUP.md` (user guide) · `docs/ENGINES.md`
   (engine contract) · `version.txt` + `CHANGELOG.md` (release-please owns
   these — don't edit)
-- Testing run.sh: extend `tests/loop-test.sh` — its stubs (docker, gh,
+- Testing the loop: extend `tests/loop-test.sh` — its stubs (docker, gh,
   security, the scripted engine, graphify) make every loop path testable on
   Linux in seconds. `KEEP_TMP=1` keeps the scratch projects for inspection.

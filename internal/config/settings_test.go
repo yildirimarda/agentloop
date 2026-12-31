@@ -162,3 +162,13 @@ func TestDefaultsMatchInventory(t *testing.T) {
 		t.Fatalf("only %d of %d defaults compared", n, len(Keys))
 	}
 }
+
+func TestOptionLikeValuesAreRejected(t *testing.T) {
+	for _, kv := range [][2]string{{"IMAGE", "--privileged"}, {"MODEL", "-x"}, {"BASE_BRANCH", "-f"}} {
+		s := New(func(string) string { return "" })
+		s.Set(kv[0], kv[1])
+		if err := s.Validate(); err == nil {
+			t.Errorf("%s=%s was accepted", kv[0], kv[1])
+		}
+	}
+}

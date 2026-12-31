@@ -44,7 +44,8 @@ export AGENTLOOP_LOOP_REPEAT=0
 # The loop is the Go binary (scripts/go.sh build makes dist/agentloop through Docker). LOOPTEST_ORACLE=1 runs the
 # frozen bash loop (tests/oracle/run-legacy.sh) instead: tests/parity/diff.sh compares the two.
 if [[ "${LOOPTEST_ORACLE:-}" != 1 ]]; then
-  [[ -x "$ROOT/dist/agentloop" ]] || "$ROOT/scripts/go.sh" build >/dev/null 2>&1 || { echo "build the binary first: scripts/go.sh build" >&2; exit 1; }
+  # always rebuild: a stale dist/agentloop would test old code
+  "$ROOT/scripts/go.sh" build >/dev/null 2>&1 || { echo "build the binary first: scripts/go.sh build" >&2; exit 1; }
   export AGENTLOOP_BIN="$ROOT/dist/agentloop"
 fi
 export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"   # the installer must not reach the network for the Go binary
@@ -56,7 +57,13 @@ export PATH="$STUBS:$PATH"
 cat > "$STUBS/docker" <<'STUB'
 #!/usr/bin/env bash
 # docker stub — see tests/loop-test.sh
-echo "docker $*" >> "$FAKE_STATE/docker_calls"
+# the keys reach docker through its environment ("-e NAME"); the log shows them as NAME=value, as before
+_logged=() _prev=""
+for _a in "$@"; do
+  if [[ "$_prev" == -e && "$_a" != *=* ]]; then _a="$_a=${!_a:-}"; fi
+  _logged+=("$_a"); _prev="$_a"
+done
+echo "docker ${_logged[*]}" >> "$FAKE_STATE/docker_calls"
 case "${1:-}" in
   info) [[ -n "${FAKE_DOCKER_ARCH:-}" ]] && echo "$FAKE_DOCKER_ARCH"; exit 0 ;;
   image)

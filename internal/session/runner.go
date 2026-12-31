@@ -109,7 +109,7 @@ func (r *Runner) Once(prompt string) int {
 	}
 	cmd := engine.Command(engine.Options{Engine: r.Set.Engine, Model: r.Set.Model, Headroom: r.Set.Headroom}, prompt)
 	var text strings.Builder
-	rc := r.Stream.Stream(execx.Cmd{Name: "docker", Args: r.Docker.Cfg.RunArgs(cmd...), Stderr: os.Stderr}, func(line string) {
+	rc := r.Stream.Stream(func() execx.Cmd { c := r.Docker.Cfg.Cmd(cmd...); c.Stderr = os.Stderr; return c }(), func(line string) {
 		fmt.Fprintln(logFile, line)
 		text.WriteString(line + "\n")
 		if e, ok := engine.ParseLine(line); ok {

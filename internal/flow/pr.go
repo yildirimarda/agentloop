@@ -281,7 +281,14 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 		p.TitleAndBody(pr)
 		// the label is what makes GitHub merge, so a held PR must not carry it
 		if has("automated") {
-			p.GH.RemoveLabel(pr, "automated")
+			// this label is what makes GitHub merge: retry, and say so loudly when it sticks
+			removed := false
+			for i := 0; i < 3 && !removed; i++ {
+				removed = p.GH.RemoveLabel(pr, "automated")
+			}
+			if !removed {
+				p.info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
+			}
 		}
 		p.GH.Comment(pr, "agentloop did not label this PR 'automated', so it will not auto-merge: "+p.HoldWhy+". Review it, then add the 'automated' label to let it merge.")
 		return false

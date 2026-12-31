@@ -110,6 +110,9 @@ func Save(dir string, kvs []KV, out io.Writer) error {
 			return fmt.Errorf("unknown setting '%s' (known: %s)", kv.Key, strings.Join(Keys, " "))
 		}
 		kv.Value = TrimValue(kv.Value)
+		if strings.ContainsAny(kv.Value, "\r\n") {
+			return fmt.Errorf("%s: a value cannot contain a line break", kv.Key)
+		}
 		var kept []string
 		if b, err := os.ReadFile(path); err == nil {
 			text := strings.TrimSuffix(string(b), "\n")

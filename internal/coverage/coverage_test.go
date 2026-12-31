@@ -84,3 +84,16 @@ func TestRunAgainstBash(t *testing.T) {
 		}
 	}
 }
+
+func TestIdsOfMultiByteSeparator(t *testing.T) {
+	got := idsOf([]byte("• F-01 and —F-02 and （API-03\n"))
+	want := []string{"F-01", "F-02", "API-03"}
+	if len(got) != len(want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %q want %q", got, want)
+		}
+	}
+}

@@ -50,6 +50,8 @@ type Gates struct {
 	CIRetries int
 	// RunAgent runs a session on a prompt (with the provider-error retries) and returns its exit code.
 	RunAgent func(prompt string) int
+	// Check unwinds the run when it was interrupted (nil in tests).
+	Check func()
 	// EscalateOn and EscalateOff bracket a fix session: it runs on the stronger model.
 	EscalateOn, EscalateOff func()
 	Skills                  prompts.Skills
@@ -113,6 +115,7 @@ func (g *Gates) PushAfterFix() {
 func (g *Gates) gate(label, cmd, failedNote string, run func(string) execx.Result, promptFor func(out string) string) (failed bool) {
 	fixes := 0
 	for {
+		g.check()
 		g.info(label + ": " + cmd)
 		r := run(cmd)
 		if r.OK() {
@@ -251,6 +254,7 @@ func (g *Gates) SyncPRBranch(pr, desc string) bool {
 func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 	g.AwaitFixes, g.AwaitSyncs = 0, 0
 	for {
+		g.check()
 		g.AwaitRC, _ = g.Wait(pr)
 		if g.AwaitRC == ghx.NeedsUpdate { // conflicts / behind the base branch
 			if g.AwaitSyncs >= g.CIRetries {
@@ -288,5 +292,11 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 			log = "<log unavailable — reproduce locally>"
 		}
 		g.fix(prompts.CIFix(g.Skills, desc, pr, log))
+	}
+}
+
+func (g *Gates) check() {
+	if g.Check != nil {
+		g.Check()
 	}
 }

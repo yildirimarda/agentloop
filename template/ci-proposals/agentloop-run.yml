@@ -9,7 +9,7 @@
 # laptop sleeps. Read docs/SETUP.md, "Running the loop on a GitHub-hosted
 # runner", first: runner minutes cost money on private repositories, the keys
 # live in repository secrets, and this path has not been run on a real runner
-# by the agentloop maintainers (the Linux-host verification is still open) —
+# by the agentloop maintainers (it fetches the sha256-verified Go binary first) —
 # start with items = 1.
 #
 # Repository secrets to create (Settings -> Secrets and variables -> Actions):
@@ -48,6 +48,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Fetch the agentloop binary
+        # .agentloop-bin/ is gitignored, so a fresh checkout has no binary: install.sh fetches it (sha256-verified)
+        run: curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh | bash -s -- . --update --only scripts
 
       - name: Build the agent image
         run: ./run.sh --build
