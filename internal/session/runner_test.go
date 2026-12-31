@@ -2,6 +2,8 @@ package session
 
 import (
 	"bytes"
+	"fmt"
+	"github.com/yildirimarda/agentloop/internal/engine"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +47,7 @@ func TestOnceRunsTheEngineAndReportsTheSession(t *testing.T) {
 	}
 	want := "  engine: opencode\n  log: " + logPath + " (full transcript; terminal shows tool calls only)\n\n" +
 		"  → bash: graphify query x\n  all done\n        · step done (1k tok)\n\n" +
-		"  tools used:\n      1     bash\n  session tokens: 1500\n  session cost: $0.0020\n  graph: 1 knowledge-graph query\n"
+		"  tools used:\n" + fmt.Sprintf("%*d     bash", engine.CountWidth, 1) + "\n  session tokens: 1500\n  session cost: $0.0020\n  graph: 1 knowledge-graph query\n"
 	if out.String() != want {
 		t.Fatalf("--- got\n%s--- want\n%s", out.String(), want)
 	}

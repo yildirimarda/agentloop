@@ -17,7 +17,7 @@ export GIT_COMMITTER_NAME="agentloop-test" GIT_COMMITTER_EMAIL="test@agentloop.l
 export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"
 
 # the loop is the Go binary: build it through Docker (scripts/go.sh) and let every installed run.sh use it
-"$ROOT/scripts/go.sh" build >/dev/null 2>&1 || fail "the Go binary could not be built: scripts/go.sh build (it needs Docker)"
+"$ROOT/scripts/go.sh" build >"$TMP/gobuild.out" 2>&1 || { tail -5 "$TMP/gobuild.out" >&2; fail "the Go binary could not be built: scripts/go.sh build (it needs Docker or a go on the PATH)"; }
 export AGENTLOOP_BIN="$ROOT/dist/agentloop"
 
 cd "$TMP"
