@@ -251,6 +251,84 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to the first merged pull request, with the three things the first real run needed (a bash-only install, a build once, one keychain entry)
   - every command checked against `./run.sh --help` and `./install.sh --help`; the long phases stay as the reference below it; README.md links to it first
 
+## Milestone 16: Move the host loop to Go
+
+<!-- Reasons, rules, layout and test approach: docs/GO-MIGRATION.md. Every item keeps
+     the bash suite green; behaviour parity first, no new features until cutover. -->
+
+### Foundations
+
+- [x] Write the decision record `docs/GO-MIGRATION.md` and this milestone (log of the work, one pull request)
+  - why Go, what moves and what stays, the eight rules, the package layout, the four test layers, cutover and retirement
+- [ ] Add `scripts/inventory.sh` that writes `docs/INVENTORY.md` from `template/run.sh`: every flag (from `--help`), every `SETTING_KEYS` entry with its default, every `ITEM_OUTCOME` value, every `die` and stop message, every function name with its section, every environment variable it reads
+  - deterministic output, sorted; install-test fails when the committed file is out of date (`scripts/inventory.sh --check`)
+  - bash 3.2 compatible, no new dependency
+- [ ] Add `docs/PARITY.md` and its guard: one row per ticked item of Milestones 1 to 15 and one per INVENTORY line, with a class (behaviour, docs, bash-only, tooling), the loop-test scenarios or install-test assertions that cover it, the Go test that will, and a status (open, ported, not moving + reason)
+  - generated skeleton by `scripts/parity.sh --init`, classes filled in by hand in this item; install-test fails on a ticked item or an inventory line without a row
+  - decisions recorded here: bash 3.2 and shellcheck items are `bash-only`; log-of-the-work items are `docs`
+- [ ] Add the Go skeleton: `go.mod`, `cmd/agentloop` with `--version` and `--capabilities` (an empty list), `internal/*` packages as empty doc files, `scripts/go.sh` (runs `go build`, `go vet`, `go test` in a pinned `golang` image through Docker, with a module cache volume), a golden-file test for the help text, and `ci-proposals/go-ci.yml` (a proposal for the CI job, the workflow itself is a human decision)
+  - add the files to `MANAGED_FILES` or `USER_FILES` as they apply to the repo, install-test asserts them; `bash tests/install-test.sh` runs `scripts/go.sh test` when Docker is up and skips with a message when it is not
+- [ ] Add the strangler shim to `template/run.sh`: with `AGENTLOOP_IMPL=go` it runs `agentloop --capabilities` from `.agentloop/bin/agentloop` and hands a mode over only if the binary lists it; unknown mode or no binary falls through to the bash code
+  - `--impl` is not a flag, only the env var (documented under the settings in SETUP.md); loop-test gets `IMPL` so any scenario can be run against the binary, and a fake binary proves delegation and fall-through
+  - a progress table: `tests/loop-test.sh --progress` prints per scenario whether Go passes it
+- [ ] Add the differential harness `tests/parity/diff.sh SCENARIO`: runs a loop-test scenario under both implementations in scratch projects and compares exit code, normalised output (paths, timestamps, pids), `logs/history.tsv`, the `gh`, `docker` and engine call logs and `git log --graph`
+  - known allowed differences live in `tests/parity/allow.txt` with a reason each; the harness exits non-zero on any other difference
+
+### Pure logic (read-only modes first)
+
+- [ ] Port settings: `internal/config` reads `.agentloop.local` (quotes, no trailing newline, unknown-key warning, the `profile=` fallback), environment overrides, per-run `--set KEY=VALUE`, `--save`, the on/off flag pairs and every default of `SETTING_KEYS`
+  - table tests built from INVENTORY; `--save` and `--set` scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
+- [ ] Port argument parsing and `--help`: every flag of the INVENTORY with the same exit codes and error text; help text identical to bash (golden file)
+  - the progress table shows every parse-only scenario green
+- [ ] Port the plan parser: `internal/plan` with items, indented details, `depends:`, `verify:`, `role:`, `engine:`, `model:`, `approve:`, milestone headings, `plan_pick`, `plan_next`, `plan_details`, `--dry-run`
+  - fixtures from `tests/` and the real PLAN.md files (this repo, taskbox, trial); property test: parse then print returns the file
+- [ ] Port history, `--stats` and `--report`: `internal/history` reads and appends `logs/history.tsv` (same columns, same escaping), `--stats` per engine and model, `--report` including the open PR section through the `gh` stub
+  - the differential harness shows identical output for the report scenarios
+- [ ] Port `--coverage`, `--skills`, `--lint-plan` (the static part and the read-only session call) and `--version`/`--help` extras
+  - the shim now hands these modes to the binary under `AGENTLOOP_IMPL=go`
+- [ ] Port the host preconditions: `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
+  - checks run through `execx` so tests use the same stubs as loop-test
+
+### Infrastructure
+
+- [ ] Port process execution: `internal/execx` (timeouts, process groups, signal forwarding, an in-memory fake for unit tests) and `internal/dockerx` (the wrappers, `in_container`, run-container tracking and kill, the image stamp, volumes, PLATFORM, memory and CPU limits, cache volumes)
+  - unit tests record the exact `docker` argument lists; the differential harness compares them with bash
+- [ ] Port secrets and the git guard install: keychain on macOS, the environment-variable fallbacks, the `gh-agent` and `gh-admin` tokens, the guard files copied into containers; secrets never appear in logs or call logs (a test greps the logs)
+- [ ] Port the GitHub layer: `internal/ghx` (PR lookup by branch, create, label, merge state, CI verdict from the Actions API with the check-run fallback, default-branch detection, issue and review text with the maintainers-only gate, comments)
+  - the `gh` stub of loop-test is the contract; every call the bash code makes is made with the same arguments
+- [ ] Port git operations: `internal/gitx` (work branch creation with the plan tick, stash, resume branches, push, merge of the default branch, conflict detection, the clean-tree and up-to-date guards) and the run lock `.git/agentloop.lock`
+
+### Sessions and engines
+
+- [ ] Port the engine command lines: `internal/engine` for opencode, claude and codex (model, small model, inline config, permission flags, per-engine environment) from the contract in docs/ENGINES.md; table tests of the argument lists
+- [ ] Port the stream parsers: tool calls, token counts including cache read and write, cost, final message, from the recorded fixtures; the same numbers as the jq parsers in bash on every fixture
+- [ ] Port rate limits and transient errors: RPM, RPD, TPM, TPD, ITPM, OTPM pauses that freeze the session container, provider-error waits with continue, `--fallback-models`, `ESCALATE_MODEL`
+  - a fake clock for tests; no real sleeping in the suite
+- [ ] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection, `--stop` request, interruption, cleanup, caffeinate), with the same stop messages and exit codes
+
+### Flows
+
+- [ ] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case
+- [ ] Port the verify gates and review: `VERIFY_CMD`, per-item `verify:`, `HOST_VERIFY_CMD`, the single local fix session each, the optional `--review` session, project skill recording and the report after each merge
+- [ ] Port the one-off modes: `--task`, `--issue`, `--address-review`, `--init`, `--replan`, `--auto-replan`
+  - the shim hands these to the binary; the scenarios 11 to 14 and the issue and review scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
+- [ ] Port the plan loop: `-n N|all`, `--next`, `--resume BRANCH [N|all]`, `CONTINUE_ON_BLOCKED`, `depends:`, budget (`--max-cost`), `--notify`, the closing box and the kept-branch hint, history rows per item and outcome
+- [ ] Port the long-running modes: `--watch`, `--watch-issues`, `--stop`, `--github-setup` with its check subcommands (the script itself stays shell and runs in the container)
+
+### Release and cutover
+
+- [ ] Teach `install.sh` to fetch the binary: detect OS and architecture, download the release asset and its sha256 file, verify, install to `.agentloop/bin/agentloop`, fall back to bash `run.sh` with a clear message when none exists; `--update`, `--check` and `--uninstall` handle the binary; bash 3.2 compatible; compatibility note for old tags in the PR
+  - install-test uses a local file server stub for the asset; a wrong hash must abort without touching the project
+- [ ] Add a release proposal `ci-proposals/agentloop-release-go.yml`: cross-build for darwin and linux (arm64 and amd64), static, `-trimpath`, version stamp, `sha256sums.txt`, a GitHub build attestation, attached to the release-please release; plus the guide for the human who moves it into `.github/workflows/`
+  - a note in docs/SETUP.md: how to verify a download by hand
+- [ ] Parity audit: run `tests/loop-test.sh` and `tests/install-test.sh` fully under `AGENTLOOP_IMPL=go`; run the differential harness for every scenario; close or justify every open PARITY.md row; record the result in docs/GO-MIGRATION.md
+  - exit criterion: zero open rows, zero unexplained differences
+- [ ] Real-run parity: run the trial project's plan with bash and with Go on the same engine and model, compare the reports and `scripts/bench.sh` tables, record both in docs/SETUP.md (Recorded results)
+  - exit criterion: same outcomes per item, minutes and tokens within the run-to-run spread
+- [ ] Cut over: Go is the default (`AGENTLOOP_IMPL=bash` keeps the old path), `template/run.sh` becomes the shim plus `run-legacy.sh`; update the lint, syntax and test commands in AGENTS.md and CLAUDE.md for Go (`go vet`, `go test`, shellcheck for the remaining scripts) and document the change in README and SETUP
+- [ ] Rewrite the documentation for the Go layout: ENGINES (where each engine lives), SETUP (install fetches a binary, how to verify it, how to roll back), README, AGENTS.md of this repo (the per-package workflow), the knowledge-graph notes; a guard that every flag and setting is still documented
+- [ ] Retire the bash loop: delete `run-legacy.sh` and the shim fallback after one release without a parity report; remove the bash-only items from PARITY.md and the shellcheck entries for `run.sh`
+
 ## Discovered
 
 <!-- Work the agent found while building. Promote with ./run.sh --replan. -->
