@@ -26,7 +26,7 @@ ownership and build time for no gain here, Python an interpreter on every host.
    and checks output, git state and call logs; it must pass for every change. Go unit tests sit on top.
 3. **Released refs keep working.** `install.sh` from an old tag keeps installing that tag's `run.sh`; the new `install.sh` fetches a binary
    when the release has one and removes `run-legacy.sh` of the previous release (`OBSOLETE_FILES`).
-4. **One binary per platform, verified** (built when the release is published; if release-please's token did not trigger it, re-publish the release or run `gh workflow run release-binaries.yml -f tag=vX.Y.Z`). darwin and linux, arm64 and amd64, static, built from the tag by
+4. **One binary per platform, verified** (built when the release is published; `release.yml` starts the build itself when release-please's token would not; to redo one: `gh workflow run release-binaries.yml -f tag=vX.Y.Z`; a release before the first one with binaries ships the bash loop). darwin and linux, arm64 and amd64, static, built from the tag by
    `.github/workflows/release-binaries.yml`, with `sha256sums.txt` and a build attestation. `install.sh` checks the hash before it writes anything.
    Windows native stays unsupported (WSL2 or the cloud-run proposal).
 5. **Standard library first.** No framework: flags are plain and the help text is a file (`internal/cli/usage.txt`).
@@ -43,7 +43,8 @@ internal/history            logs/history.tsv, --stats, --report
 internal/skills, coverage   --skills, --coverage
 internal/execx              os/exec behind an interface, plus the fake the tests use
 internal/dockerx            docker run arguments, container helpers, cache volumes
-internal/gitx               branches, stash, the push guard writer, the run lock
+internal/gitx               branches, stash, the push guard writer, the git config guard, the run lock
+internal/safefs             writes into agent-writable directories (logs/) that refuse to follow a symlink
 internal/ghx                gh calls in the container: PR reads and writes, waiting for a merge, CI logs
 internal/secrets            keychain and environment
 internal/strs               rune-safe string helpers

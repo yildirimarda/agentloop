@@ -59,8 +59,10 @@ same loop — see [the engine contract](docs/ENGINES.md).
   token, branch protection — plus a git guard in every container that refuses
   force pushes, pushes to `main` and pushes carrying a secret, and a
   maintainers-only gate on text from GitHub issues and reviews.
-- **It stays in bounds.** `HUMAN_PATHS` (migrations, auth, lockfiles, …) and an
-  `approve: human` item line keep a risky PR from auto-merging; `MAX_PR_LINES`
+- **It stays in bounds.** A PR that changes a file the host runs or trusts (`run.sh`,
+  `Dockerfile.agent`, `.claude/*`, `.agentloop*`, …) is always held for a human;
+  `HUMAN_PATHS` (migrations, auth, lockfiles, …) adds your own and an
+  `approve: human` item line keeps a risky PR from auto-merging; `MAX_PR_LINES`
   holds an oversized one; `MAX_ITEM_TOKENS` ends a session that burns too many
   tokens and `LOOP_REPEAT` one that repeats the same call; `--continue-on-blocked`
   lets the run go on past a PR that waits for you.

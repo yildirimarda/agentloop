@@ -39,6 +39,8 @@ You write the plan once — or have the agent draft it — then run `./run.sh`.
 
 ## Quick start (about ten minutes)
 
+> Until the first release that ships binaries is published (see "The Go binary"), `install.sh` installs the latest release, which still has the bash loop. Build the binary from a clone instead: `scripts/go.sh build`, then `install.sh . --binary dist/agentloop`.
+
 From an empty repository to the first merged pull request. This page is the
 short path; Phases 0 to 8 below are the reference, with the expected output of
 every step. You need Docker (on a Mac: Docker Desktop, or `colima start --vm-type vz --cpu 4 --memory 8 --disk 60`),
@@ -146,8 +148,9 @@ fetches the binary that belongs to the release you install, verifies it, and kee
 
 - the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
   release by `.github/workflows/release-binaries.yml` when the release is published. A release that release-please
-  creates with the default `GITHUB_TOKEN` does not start that workflow (GitHub's recursion guard): publish or
-  re-publish the release by hand on GitHub, or run `gh workflow run release-binaries.yml -f tag=vX.Y.Z`. Until the
+  creates with the default `GITHUB_TOKEN` does not fire that event (GitHub's recursion guard), so `release.yml`
+  starts `release-binaries.yml` itself by `workflow_dispatch` (it declares the `actions: write` permission for that).
+  If a run was missed, re-publish the release by hand or run `gh workflow run release-binaries.yml -f tag=vX.Y.Z`. Until the
   assets exist, `install.sh` prints "Go binary: none for OS/ARCH in release TAG" and `run.sh` refuses to start;
 - `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
 - no binary for your platform or release is not an error for the installer, but `run.sh` then stops and says how to get one;
@@ -174,7 +177,7 @@ repo/
 │                                  plus your own / ones sessions recorded
 ├── .agents/roles/                 ten starter roles for the per-item role: line (yours)
 ├── ci-proposals/agentloop-run.yml a proposal to run the loop on a GitHub runner (yours)
-├── .agentloop.local               per-machine settings, gitignored (written by --save)
+├── .agentloop.local               per-machine settings, gitignored (written by --save; created empty by a run)
 ├── CLAUDE.md                      one-line import of AGENTS.md for Claude Code
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
@@ -1420,7 +1423,7 @@ $ ./run.sh --next                             # where the plan stands
 $ ./run.sh --lint-plan                        # before the next batch: weak items?
 ```
 
-PRs held for a human (`approve: human`, `HUMAN_PATHS`, `MAX_PR_LINES`) carry no
+PRs held for a human (`approve: human`, `HUMAN_PATHS`, `MAX_PR_LINES`, or a change to a file the host runs, such as `run.sh`, `setup-github.sh`, `Dockerfile.agent`, `.claude/*` or `.agentloop*`) carry no
 `automated` label and a comment saying why. Read them, then add the `automated`
 label yourself to let them merge.
 
@@ -1584,7 +1587,7 @@ keeps going empty is easy to spot and drop.
 | `--X` / `--no-X` pairs | | `--learn`, `--discover`, `--graph`, `--graph-context`, `--git-guard`, `--headroom`, `--wait`, `--notify`, `--auto-replan`, `--continue-on-blocked`, `--keep-awake`, `--ambitious`, `--rate-cache` each have an on and an off form, so a flag can undo `.agentloop.local` in either direction. Also `--graph-budget N`, `--base-branch NAME` |
 
 **Per-machine defaults without touching git:** put `KEY=VALUE` lines in
-`.agentloop.local` (gitignored, created by you). Supported keys: `ENGINE`,
+`.agentloop.local` (gitignored; `--save` writes it, and a run creates it empty when missing so the agent container gets it read-only). Supported keys: `ENGINE`,
 `MODEL`, `SMALL_MODEL`, `FALLBACK_MODELS`, `CI_RETRIES`, `TIMEOUT_MIN`,
 `STALL_MIN`, `MAX_GROWTH`, `IMAGE`, `AUTO_REPLAN`, `CONTINUE_ON_BLOCKED`, `KEEP_AWAKE`, `HUMAN_PATHS`, `MAX_PR_LINES`, `MAX_ITEM_TOKENS`, `ESCALATE_MODEL`, `LOOP_REPEAT`, `HEADROOM`, `AMBITIOUS`,
 `WAIT`, `DISCOVER`, `LEARN`, `USE_GRAPH`, `GRAPH_CONTEXT`, `GRAPH_BUDGET`,
@@ -1874,6 +1877,21 @@ refuses branch protection. A blocked push explains itself to the agent;
 nothing else about git changes. It guards against accidents, not against an
 agent set on evading it. `GIT_GUARD=0` in `.agentloop.local` turns it off.
 
+A fifth layer protects what the host itself runs. The container sees `.git/hooks`,
+`.agentloop-bin`, `.agentloop.local` (created empty when missing) and an untracked `run.sh`
+read-only. After every container step the loop puts `.git/config` back to what it was before
+the run (except a branch's upstream and the user name and email), deletes a planted
+`.git/config.worktree`, and throws away uncommitted edits to the files the host runs; it says so
+("a session changed the git setting … put back as it was"). The loop's own writes into `logs/`
+refuse to follow a symlink the agent planted. A new PR is stripped of its `automated` label and
+of any pending auto-merge the moment it is opened, and gets the label back only after the
+review, the gates and the risk policy passed. A PR that changes the files the host runs is always
+held for a human (see `HUMAN_PATHS`). Limits, stated plainly: the agent holds the GitHub token, so
+the server-side rules (branch protection, a non-admin bot account, CODEOWNERS with a required
+review on these paths) are the real boundary; `HOST_VERIFY_CMD` runs the session's working tree on
+your machine, so only set it for a project you trust the agent in; and host git on a git older
+than 2.31 ignores the trusted-config environment.
+
 ---
 
 ## Division of responsibility
@@ -2104,8 +2122,12 @@ stacking the next item on the previous work branch. Fix the tree (`git status`),
 
 ### `STOPPING: PR #N is held for a human (…)`
 
-The risk policy did its job: the PR changes a file matching `HUMAN_PATHS`, its
-plan item says `approve: human`, or it is larger than `MAX_PR_LINES`. The loop did
+The risk policy did its job: the PR changes a file the host trusts and runs
+(`setup-github.sh`, `run.sh`, `Dockerfile.agent`, `opencode.json`, `.claude/*`, `.mcp.json`,
+`.agentloop*`, `profiles/*`, `.github/*`, `scripts/tart-verify.sh`, `gradle-quiet.sh`,
+`swift-quiet.sh`: always held, whatever `HUMAN_PATHS` says) or a file matching your
+`HUMAN_PATHS`, its plan item says `approve: human`, it is larger than `MAX_PR_LINES`, or
+GitHub did not return its labels or files so they could not be checked. The loop did
 not label it `automated`, so it will not auto-merge, and left one comment with the
 reason. Review it; to let it merge, add the `automated` label yourself. With
 `--continue-on-blocked` the run goes on instead of stopping, and the closing box

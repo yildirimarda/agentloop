@@ -186,7 +186,7 @@ func TestEnsureAutomergeLabel(t *testing.T) {
 	// the agent left the label off: it is added and the title fixed
 	st := &ghState{title: "feat: ok", body: "b"}
 	p, infos := newPR(t, st)
-	if !p.EnsureAutomergeLabel("7") || (*infos)[0] != "labelled PR #7 'automated' (the agent left the label off)" {
+	if !p.EnsureAutomergeLabel("7") || (*infos)[0] != "labelled PR #7 'automated' (it is only set once the checks and the risk policy passed)" {
 		t.Fatalf("%v", *infos)
 	}
 	// blocked and plan stop the wait

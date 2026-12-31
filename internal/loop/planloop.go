@@ -387,6 +387,7 @@ func (l *Loop) Plan() int {
 		}
 		l.info(fmt.Sprintf("PR #%s opened", pr))
 		l.itemPR = pr
+		l.PR.Disarm(pr) // not mergeable until the review, the gates and the risk policy are through
 		l.G.ReviewSession(pr, item)
 		l.syncPRState()
 		if !l.PR.EnsureAutomergeLabel(pr) {

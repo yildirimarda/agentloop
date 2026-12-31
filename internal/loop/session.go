@@ -33,7 +33,7 @@ func (l *Loop) RunAgent(prompt string) int {
 	l.Retry.Base = l.C.Base
 	// bash hands every prompt over as $(prompt_...), which drops its trailing newlines
 	rc := l.Retry.Run(strings.TrimRight(prompt, "\n"))
-	l.Repo.RestoreConfig() // the container can write .git/config; the host must not run what it planted
+	l.Repo.Guard() // the container can write .git/config; the host must not run what it planted
 	CheckInterrupt()
 	return rc
 }
