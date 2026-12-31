@@ -863,6 +863,17 @@ cd "$TMP"
 
 "$ROOT/scripts/parity.sh" --check || fail "docs/PARITY.md is out of step (run scripts/parity.sh --sync and fix the new rows)"
 
+# ── 13c. The Go port builds and its tests pass (through Docker; skipped where Docker is not up) ──
+if docker info >/dev/null 2>&1; then
+  "$ROOT/scripts/go.sh" test >/dev/null 2>&1 || fail "go: scripts/go.sh test failed (rerun it to see why)"
+  python3 -c "
+import re,sys
+t=open('$ROOT/ci-proposals/go-ci.yml').read()
+assert 'go test ./...' in t and 'runs-on' in t" || fail "go-ci proposal is incomplete"
+else
+  echo "note: Docker is not running, skipping the Go checks" >&2
+fi
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.

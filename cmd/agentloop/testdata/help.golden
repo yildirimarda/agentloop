@@ -1,0 +1,6 @@
+agentloop (Go port, in progress)
+
+  agentloop --version        print the version
+  agentloop --capabilities   list the modes this binary implements, one per line
+
+Everything else still runs through ./run.sh.
