@@ -48,6 +48,7 @@ if [[ "${LOOPTEST_IMPL:-}" == go ]]; then
   export AGENTLOOP_IMPL=go AGENTLOOP_BIN="$ROOT/dist/agentloop" AGENTLOOP_IMPL_LOG="$TMP/impl.log"
   : > "$AGENTLOOP_IMPL_LOG"
 fi
+export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"   # the installer must not reach the network for the Go binary
 STUBS="$TMP/stubs"
 mkdir -p "$STUBS"
 export PATH="$STUBS:$PATH"

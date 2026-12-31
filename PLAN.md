@@ -323,9 +323,9 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ### Release and cutover
 
-- [ ] Teach `install.sh` to fetch the binary: detect OS and architecture, download the release asset and its sha256 file, verify, install to `.agentloop-bin/agentloop`, fall back to bash `run.sh` with a clear message when none exists; `--update`, `--check` and `--uninstall` handle the binary; bash 3.2 compatible; compatibility note for old tags in the PR
+- [x] Teach `install.sh` to fetch the binary: detect OS and architecture, download the release asset and its sha256 file, verify, install to `.agentloop-bin/agentloop`, fall back to bash `run.sh` with a clear message when none exists; `--update`, `--check` and `--uninstall` handle the binary; bash 3.2 compatible; compatibility note for old tags in the PR
   - install-test uses a local file server stub for the asset; a wrong hash must abort without touching the project
-- [ ] Add a release proposal `ci-proposals/agentloop-release-go.yml`: cross-build for darwin and linux (arm64 and amd64), static, `-trimpath`, version stamp, `sha256sums.txt`, a GitHub build attestation, attached to the release-please release; plus the guide for the human who moves it into `.github/workflows/`
+- [x] Add a release proposal `ci-proposals/agentloop-release-go.yml`: cross-build for darwin and linux (arm64 and amd64), static, `-trimpath`, version stamp, `sha256sums.txt`, a GitHub build attestation, attached to the release-please release; plus the guide for the human who moves it into `.github/workflows/`
   - a note in docs/SETUP.md: how to verify a download by hand
 - [ ] Parity audit: run `tests/loop-test.sh` and `tests/install-test.sh` fully under `AGENTLOOP_IMPL=go`; run the differential harness for every scenario; close or justify every open PARITY.md row; record the result in docs/GO-MIGRATION.md
   - exit criterion: zero open rows, zero unexplained differences
