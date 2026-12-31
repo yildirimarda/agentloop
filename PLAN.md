@@ -284,7 +284,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - fixtures from `tests/` and the real PLAN.md files (this repo, taskbox, trial); property test: parse then print returns the file
 - [x] Port history, `--stats` and `--report`: `internal/history` reads and appends `logs/history.tsv` (same columns, same escaping), `--stats` per engine and model, `--report` including the open PR section through the `gh` stub
   - the differential harness shows identical output for the report scenarios
-- [ ] Port `--coverage`, `--skills`, `--lint-plan` (the static part and the read-only session call) and `--version`/`--help` extras
+- [x] Port `--coverage` and `--skills`
+  - the shim hands both to the binary; checked against the bash output on fixture projects, exit codes included
   - the shim now hands these modes to the binary under `AGENTLOOP_IMPL=go`
 - [ ] Port the host preconditions: `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
   - checks run through `execx` so tests use the same stubs as loop-test
@@ -306,6 +307,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - a fake clock for tests; no real sleeping in the suite
 - [ ] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection, `--stop` request, interruption, cleanup, caffeinate), with the same stop messages and exit codes
 
+- [ ] Port `--lint-plan`: the prompt, the read-only session with SMALL_MODEL and the report of findings
+  - needs the session runner, so it comes right after it; the static plan lint is already in `internal/plan`
 ### Flows
 
 - [ ] Port the PR flow: Conventional Commit title and body, labels, the `blocked` fallback when a session committed but opened no PR, push after fix sessions, the risk hold (`HUMAN_PATHS`, `approve: human`) and the size hold (`MAX_PR_LINES`), wait for merge with the CI verdict and the stuck-behind-base case
