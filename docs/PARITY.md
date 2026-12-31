@@ -366,14 +366,14 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Run accounting: logs/his: require_secret | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: rate_enabled | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: detect_base_branch | behaviour | history |  | open |  |
-| inv:Docker wrappers: in_container | behaviour | exec |  | open |  |
-| inv:Docker wrappers: gh_c | behaviour | exec |  | open |  |
-| inv:Docker wrappers: git_pull_c | behaviour | exec |  | open |  |
-| inv:Docker wrappers: git_pull_verified | behaviour | exec |  | open |  |
+| inv:Docker wrappers: in_container | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
+| inv:Docker wrappers: gh_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
+| inv:Docker wrappers: git_pull_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
+| inv:Docker wrappers: git_pull_verified | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Git guard: write_git_guard | behaviour | secrets |  | open |  |
 | inv:Git guard: block | behaviour | secrets |  | open |  |
-| inv:Image build: stamped, so: dockerfile_hash | behaviour | exec |  | open |  |
-| inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec |  | open |  |
+| inv:Image build: stamped, so: dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
+| inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
 | inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor |  | open |  |
 | inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor |  | open |  |
 | inv:Selftest: verify a profi: selftest_one | behaviour | doctor |  | open |  |
@@ -423,7 +423,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: rebase_if_pr_merged | behaviour | plan |  | open |  |
 | inv:Per-item routing: abandon_work_branch | behaviour | plan |  | open |  |
 | inv:Per-item routing: keep_branch_and_return | behaviour | plan |  | open |  |
-| inv:Per-item routing: kill_run_containers | behaviour | plan |  | open |  |
+| inv:Per-item routing: kill_run_containers | behaviour | plan | dockerx_test TestKillRunContainers | ported |  |
 | inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
 | inv:Per-item routing: task_banner | behaviour | plan |  | open |  |
 | inv:Per-item routing: cleanup_exit | behaviour | plan |  | open |  |
