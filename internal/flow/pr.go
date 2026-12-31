@@ -214,27 +214,33 @@ func (p *PR) RiskHold(pr string) bool {
 	if p.SizeHold(pr) {
 		return true
 	}
-	globs := strings.Fields(p.HumanPaths)
-	if len(globs) == 0 {
-		return false
+	// The loop (and the host) read and run these after a merge, so a change to them always waits for a human,
+	// whatever HUMAN_PATHS says. Add the automated label yourself to let such a PR merge.
+	type rule struct {
+		re      *regexp.Regexp
+		trusted bool
 	}
-	res := make([]*regexp.Regexp, len(globs))
-	for i, g := range globs {
-		res[i] = globToRegexp(g)
+	var rules []rule
+	for _, g := range trustedPaths {
+		rules = append(rules, rule{globToRegexp(g), true})
 	}
-	hit := ""
+	for _, g := range strings.Fields(p.HumanPaths) {
+		rules = append(rules, rule{globToRegexp(g), false})
+	}
+	hit, hitTrusted := "", false
 	paths, ok := p.GH.FilePathsOK(pr)
 	if !ok {
-		p.HoldWhy = "GitHub did not return the files of the PR, so HUMAN_PATHS could not be checked"
+		p.HoldWhy = "GitHub did not return the files of the PR, so its paths could not be checked"
 		return true
 	}
 	for _, f := range paths {
 		if f == "" {
 			continue
 		}
-		for _, re := range res {
-			if re.MatchString(f) {
+		for _, r := range rules {
+			if r.re.MatchString(f) {
 				hit += " " + f
+				hitTrusted = hitTrusted || r.trusted
 				break
 			}
 		}
@@ -245,9 +251,18 @@ func (p *PR) RiskHold(pr string) bool {
 	if len(hit) > 160 {
 		hit = strs.CutBytes(hit, 160)
 	}
-	p.HoldWhy = "it changes" + hit + " (HUMAN_PATHS)"
+	if hitTrusted {
+		p.HoldWhy = "it changes" + hit + " (files the host trusts and runs: always reviewed by a human; HUMAN_PATHS adds more)"
+	} else {
+		p.HoldWhy = "it changes" + hit + " (HUMAN_PATHS)"
+	}
 	return true
 }
+
+// trustedPaths are the files of a project that the loop or the host executes or reads for its own decisions.
+// A session can rewrite them, and a merged change would then run on the host with its tokens.
+var trustedPaths = []string{"setup-github.sh", "run.sh", "Dockerfile.agent", "opencode.json", ".claude/*", ".mcp.json",
+	".agentloop*", "profiles/*", "scripts/tart-verify.sh", "scripts/gradle-quiet.sh", "scripts/swift-quiet.sh"}
 
 // FlagPhrase says in words why the PR will not merge on its own.
 func (p *PR) FlagPhrase() string {
