@@ -260,7 +260,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 - [x] Write the decision record `docs/GO-MIGRATION.md` and this milestone (log of the work, one pull request)
   - why Go, what moves and what stays, the eight rules, the package layout, the four test layers, cutover and retirement
-- [ ] Add `scripts/inventory.sh` that writes `docs/INVENTORY.md` from `template/run.sh`: every flag (from `--help`), every `SETTING_KEYS` entry with its default, every `ITEM_OUTCOME` value, every `die` and stop message, every function name with its section, every environment variable it reads
+- [x] Add `scripts/inventory.sh` that writes `docs/INVENTORY.md` from `template/run.sh`: every flag (from `--help`), every `SETTING_KEYS` entry with its default, every `ITEM_OUTCOME` value, every `die` and stop message, every function name with its section, every environment variable it reads
   - deterministic output, sorted; install-test fails when the committed file is out of date (`scripts/inventory.sh --check`)
   - bash 3.2 compatible, no new dependency
 - [ ] Add `docs/PARITY.md` and its guard: one row per ticked item of Milestones 1 to 15 and one per INVENTORY line, with a class (behaviour, docs, bash-only, tooling), the loop-test scenarios or install-test assertions that cover it, the Go test that will, and a status (open, ported, not moving + reason)

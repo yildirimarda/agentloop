@@ -858,6 +858,9 @@ grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: a
 [[ ! -e scripts/swift-quiet.sh && ! -e scripts/tart-verify.sh && ! -e profiles/apple.env && ! -e .agents/skills/agentloop-ios/SKILL.md ]] || fail "apple profile: uninstall left managed profile files"
 cd "$TMP"
 
+# ── 13b. The inventory of run.sh is current (checklist of the Go move, docs/GO-MIGRATION.md) ──
+"$ROOT/scripts/inventory.sh" --check || fail "docs/INVENTORY.md is out of date (run scripts/inventory.sh and commit it)"
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.
