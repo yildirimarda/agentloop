@@ -268,9 +268,9 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - decisions recorded here: bash 3.2 and shellcheck items are `bash-only`; log-of-the-work items are `docs`
 - [x] Add the Go skeleton: `go.mod`, `cmd/agentloop` with `--version` and `--capabilities` (an empty list), `internal/*` packages as empty doc files, `scripts/go.sh` (runs `go build`, `go vet`, `go test` in a pinned `golang` image through Docker, with a module cache volume), a golden-file test for the help text, and `ci-proposals/go-ci.yml` (a proposal for the CI job, the workflow itself is a human decision)
   - the Go sources belong to this repository, not to `template/`, so nothing is added to `MANAGED_FILES` or `USER_FILES` (the proposal sits in `ci-proposals/` at the repo root); `bash tests/install-test.sh` runs `scripts/go.sh test` when Docker is up and skips with a message when it is not
-- [ ] Add the strangler shim to `template/run.sh`: with `AGENTLOOP_IMPL=go` it runs `agentloop --capabilities` from `.agentloop/bin/agentloop` and hands a mode over only if the binary lists it; unknown mode or no binary falls through to the bash code
-  - `--impl` is not a flag, only the env var (documented under the settings in SETUP.md); loop-test gets `IMPL` so any scenario can be run against the binary, and a fake binary proves delegation and fall-through
-  - a progress table: `tests/loop-test.sh --progress` prints per scenario whether Go passes it
+- [x] Add the strangler shim to `template/run.sh`: with `AGENTLOOP_IMPL=go` it runs `agentloop --capabilities` from `.agentloop-bin/agentloop` (`.agentloop` is the stamp file, so the binary gets its own directory) and hands a mode over only if the binary lists it; unknown mode or no binary falls through to the bash code
+  - `--impl` is not a flag, only the env var (documented in docs/GO-MIGRATION.md until cutover); loop-test gets `IMPL` so any scenario can be run against the binary, and a fake binary proves delegation and fall-through
+  - progress: `LOOPTEST_IMPL=go bash tests/loop-test.sh` runs the suite with the binary and prints how many of the `run.sh` invocations Go served
 - [ ] Add the differential harness `tests/parity/diff.sh SCENARIO`: runs a loop-test scenario under both implementations in scratch projects and compares exit code, normalised output (paths, timestamps, pids), `logs/history.tsv`, the `gh`, `docker` and engine call logs and `git log --graph`
   - known allowed differences live in `tests/parity/allow.txt` with a reason each; the harness exits non-zero on any other difference
 
@@ -317,7 +317,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ### Release and cutover
 
-- [ ] Teach `install.sh` to fetch the binary: detect OS and architecture, download the release asset and its sha256 file, verify, install to `.agentloop/bin/agentloop`, fall back to bash `run.sh` with a clear message when none exists; `--update`, `--check` and `--uninstall` handle the binary; bash 3.2 compatible; compatibility note for old tags in the PR
+- [ ] Teach `install.sh` to fetch the binary: detect OS and architecture, download the release asset and its sha256 file, verify, install to `.agentloop-bin/agentloop`, fall back to bash `run.sh` with a clear message when none exists; `--update`, `--check` and `--uninstall` handle the binary; bash 3.2 compatible; compatibility note for old tags in the PR
   - install-test uses a local file server stub for the asset; a wrong hash must abort without touching the project
 - [ ] Add a release proposal `ci-proposals/agentloop-release-go.yml`: cross-build for darwin and linux (arm64 and amd64), static, `-trimpath`, version stamp, `sha256sums.txt`, a GitHub build attestation, attached to the release-please release; plus the guide for the human who moves it into `.github/workflows/`
   - a note in docs/SETUP.md: how to verify a download by hand

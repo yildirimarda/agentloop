@@ -246,8 +246,11 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Item outcomes: plan-pr | behaviour | prflow |  | open |  |
 | inv:Item outcomes: replied | behaviour | prflow |  | open |  |
 | inv:Item outcomes: token-cap | behaviour | prflow |  | open |  |
+| inv:Environment va: AGENTLOOP_BIN | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
 | inv:Environment va: AGENTLOOP_GH_ADMIN_TOKEN | behaviour | secrets |  | open |  |
 | inv:Environment va: AGENTLOOP_GH_AGENT_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_IMPL | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
+| inv:Environment va: AGENTLOOP_IMPL_LOG | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
 | inv:Environment va: AGENTLOOP_LOCK_OWNER | behaviour | secrets |  | open |  |
 | inv:Environment va: AGENTLOOP_LOOP_REPEAT | behaviour | secrets |  | open |  |
 | inv:Environment va: AGENTLOOP_NOTIFY_URL | behaviour | secrets |  | open |  |

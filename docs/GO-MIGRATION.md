@@ -94,3 +94,16 @@ tests/parity/               differential harness (bash against Go)
 Cutover makes Go the default and keeps `run-legacy.sh` for one release as
 `AGENTLOOP_IMPL=bash`. Retirement deletes it once a release has gone by without a
 parity report. Rolling back is `AGENTLOOP_IMPL=bash` or installing the previous tag.
+
+## Trying the port
+
+```bash
+scripts/go.sh build                         # dist/agentloop for this machine, through Docker
+AGENTLOOP_IMPL=go AGENTLOOP_BIN=dist/agentloop ./run.sh --stats
+LOOPTEST_IMPL=go bash tests/loop-test.sh    # the whole suite; the last line says how much Go served
+```
+
+`AGENTLOOP_IMPL=go` makes `run.sh` ask the binary (`--capabilities`) and hand over the
+first argument when it is listed. Without the variable nothing changes. The binary's default
+location is `.agentloop-bin/agentloop` in the project (`.agentloop` itself is the stamp file);
+`AGENTLOOP_BIN` overrides it and `AGENTLOOP_IMPL_LOG` appends `go MODE` or `bash MODE` per run.
