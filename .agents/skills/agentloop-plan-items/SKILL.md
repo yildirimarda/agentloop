@@ -11,7 +11,7 @@ metadata:
 `run.sh` hands a session the first unchecked item verbatim. The item's quality
 decides whether that session takes 8 turns or 40 and breaks halfway.
 
-## Format (parsed by bash — keep it exact)
+## Format (parsed by the loop)
 
 ```text
 # Plan
