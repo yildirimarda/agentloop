@@ -31,11 +31,13 @@ jobs:
           bash -n tests/loop-test.sh
           bash -n template/run.sh
           bash -n template/setup-github.sh
-          bash -n scripts/*.sh tests/parity/*.sh internal/gitx/guard.sh
+          for f in scripts/*.sh tests/parity/*.sh internal/gitx/guard.sh; do bash -n "$f"; done
 
       # Severity raised to warning so only actionable findings break CI.
       - name: Shellcheck
-        run: shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh scripts/*.sh tests/parity/*.sh
+        run: |
+          shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh scripts/*.sh tests/parity/*.sh
+          shellcheck -s bash -S warning internal/gitx/guard.sh
 
       - name: JSON validity
         run: |
