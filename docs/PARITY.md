@@ -23,7 +23,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff |  | open |  |
 | plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets |  | open |  |
 | plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits |  | open |  |
-| plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history |  | open |  |
+| plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
 | plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session |  | open |  |
 | plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
 | plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff |  | open |  |
@@ -151,7 +151,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: --reindex | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --remove-check | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --report | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --report | behaviour | args | served by the binary; TestStatsAndReportAgainstBash | ported |  |
 | inv:Flags: --resume | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --retry-errors | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --retry-wait | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -164,7 +164,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: --skills | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --small-model | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --stall-timeout | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --stats | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --stats | behaviour | args | served by the binary; TestStatsAndReportAgainstBash | ported |  |
 | inv:Flags: --stop | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --task | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --tests | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -357,7 +357,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Skills (.agents/skills/<: skills_present | behaviour | modes |  | open |  |
 | inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: item_begin | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: item_end | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: item_end | behaviour | history | history.Append, TestAppendWritesTheHeaderOnceAndCleansTheText | ported |  |
 | inv:Run accounting: logs/his: json_escape | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: notify | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: notify_exit | behaviour | history |  | open |  |

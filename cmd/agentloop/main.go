@@ -9,6 +9,7 @@ import (
 
 	"github.com/yildirimarda/agentloop/internal/cli"
 	"github.com/yildirimarda/agentloop/internal/config"
+	"github.com/yildirimarda/agentloop/internal/history"
 )
 
 // version is stamped by the release build (-ldflags "-X main.version=...").
@@ -16,7 +17,7 @@ var version = "dev"
 
 // modes lists what this binary implements, for humans and for the progress table
 // of the test suite. The shim in run.sh relies on --handles, not on this list.
-var modes = []string{"--help", "--save", "--next"}
+var modes = []string{"--help", "--save", "--next", "--stats", "--report"}
 
 // parse reads a run.sh command line against fresh settings (the environment and
 // .agentloop.local are applied by the caller that needs them).
@@ -29,7 +30,9 @@ func parse(args []string, s *config.Settings) (*cli.Options, error) {
 }
 
 // served says whether this binary implements what the parsed command line asks for.
-func served(o *cli.Options) bool { return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" }
+func served(o *cli.Options) bool {
+	return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" || o.Mode == "stats" || o.Mode == "report"
+}
 
 // handles says whether this binary serves exactly this command line. The shim in
 // run.sh asks first and keeps anything else, malformed input included, on the bash
@@ -84,6 +87,17 @@ func run(args []string, out, errw io.Writer) int {
 	}
 	if o.Mode == "next" {
 		if err := dryRun(out); err != nil {
+			fmt.Fprintf(errw, "error: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	switch o.Mode {
+	case "stats":
+		history.Stats(out, history.File)
+		return 0
+	case "report":
+		if err := history.Report(out, history.File, o.ReportHTML); err != nil {
 			fmt.Fprintf(errw, "error: %v\n", err)
 			return 1
 		}

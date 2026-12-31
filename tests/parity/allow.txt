@@ -1,3 +1,4 @@
 # Differences between the bash and the Go implementation that are understood and accepted.
 # Format:  SEQ/FILE  reason      (SEQ is the invocation number, * for all of them)
-# Empty on purpose: every entry needs a reason and a matching row in docs/PARITY.md.
+# Every entry needs a reason; one that hides a real difference needs a row in docs/PARITY.md too.
+0119/git-log  flaky in bash alone too: whether the late follow-up commit sits on the work branch or on a second ref depends on timing in the "late follow-up" scenario
