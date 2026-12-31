@@ -271,7 +271,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Add the strangler shim to `template/run.sh`: with `AGENTLOOP_IMPL=go` it runs `agentloop --capabilities` from `.agentloop-bin/agentloop` (`.agentloop` is the stamp file, so the binary gets its own directory) and hands a mode over only if the binary lists it; unknown mode or no binary falls through to the bash code
   - `--impl` is not a flag, only the env var (documented in docs/GO-MIGRATION.md until cutover); loop-test gets `IMPL` so any scenario can be run against the binary, and a fake binary proves delegation and fall-through
   - progress: `LOOPTEST_IMPL=go bash tests/loop-test.sh` runs the suite with the binary and prints how many of the `run.sh` invocations Go served
-- [ ] Add the differential harness `tests/parity/diff.sh SCENARIO`: runs a loop-test scenario under both implementations in scratch projects and compares exit code, normalised output (paths, timestamps, pids), `logs/history.tsv`, the `gh`, `docker` and engine call logs and `git log --graph`
+- [x] Add the differential harness `tests/parity/diff.sh`: runs the whole loop-test under both implementations (`LOOPTEST_RECORD` saves every `run.sh` invocation) and compares exit code, normalised output (paths, timestamps, pids), `logs/history.tsv`, the `gh`, `docker` and engine call logs and `git log --graph`
   - known allowed differences live in `tests/parity/allow.txt` with a reason each; the harness exits non-zero on any other difference
 
 ### Pure logic (read-only modes first)

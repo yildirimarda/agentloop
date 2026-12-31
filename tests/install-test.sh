@@ -874,6 +874,19 @@ else
   echo "note: Docker is not running, skipping the Go checks" >&2
 fi
 
+# ── 13d. The parity comparer: equal recordings pass, a difference fails unless allow.txt explains it ──
+PT="$TMP/parity-cmp"; mkdir -p "$PT/a/0001" "$PT/b/0001" "$PT/bin"
+cp "$ROOT/tests/parity/compare.sh" "$PT/bin/compare.sh"
+printf 'x\n' > "$PT/a/0001/out"; cp "$PT/a/0001/out" "$PT/b/0001/out"; echo "--stats" > "$PT/a/0001/args"; cp "$PT/a/0001/args" "$PT/b/0001/args"
+bash "$PT/bin/compare.sh" "$PT/a" "$PT/b" >/dev/null || fail "parity compare: equal recordings must pass"
+printf 'y\n' > "$PT/b/0001/out"
+_pc="$(bash "$PT/bin/compare.sh" "$PT/a" "$PT/b" 2>&1)" && fail "parity compare: a difference must fail"
+grep -q 'DIFFERENT: invocation 0001, out' <<< "$_pc" || fail "parity compare: the difference was not reported"
+printf '0001/out  known and accepted\n' > "$PT/bin/allow.txt"
+bash "$PT/bin/compare.sh" "$PT/a" "$PT/b" >/dev/null || fail "parity compare: an allowed difference must pass"
+rm -rf "$PT/b/0001"; printf '' > "$PT/bin/allow.txt"
+bash "$PT/bin/compare.sh" "$PT/a" "$PT/b" >/dev/null 2>&1 && fail "parity compare: a missing invocation must fail"
+
 # ── 14. The loop itself, end to end ──────────────────────────────────────────
 # Stubbed docker/gh/keychain/engine, real git against a bare "GitHub" repo.
 # Chained from here so CI runs it without a workflow change.
