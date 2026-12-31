@@ -39,6 +39,10 @@ func TestStatsAndReportAgainstBash(t *testing.T) {
 	if err != nil {
 		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
+	// the Go output copies the byte-counting awk of macOS; an awk that counts characters pads and cuts differently
+	if out, err := exec.Command("awk", "BEGIN { print length(\"·\") }").Output(); err != nil || strings.TrimSpace(string(out)) != "2" {
+		t.Skip("this awk counts characters, not bytes: the output is not comparable")
+	}
 	for name, content := range fixtures {
 		dir := t.TempDir()
 		os.WriteFile(filepath.Join(dir, "run.sh"), src, 0o755)
