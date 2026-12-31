@@ -297,7 +297,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Port secrets and the git guard install: keychain on macOS, the environment-variable fallbacks, the `gh-agent` and `gh-admin` tokens, the guard files copied into containers; secrets never appear in logs or call logs (a test greps the logs)
 - [x] Port the GitHub layer: `internal/ghx` (PR lookup by branch, create, label, merge state, CI verdict from the Actions API, issue and review text with the maintainers-only gate, comments)
   - the `gh` stub of loop-test is the contract; every call the bash code makes is made with the same arguments
-- [ ] Port git operations: `internal/gitx` (work branch creation with the plan tick, stash, resume branches, push, merge of the default branch, conflict detection, the clean-tree and up-to-date guards) and the run lock `.git/agentloop.lock`
+- [x] Port git operations: `internal/gitx` (work branch creation with the plan tick, stash, resume branches, push, merge of the default branch, conflict detection, the clean-tree and up-to-date guards) and the run lock `.git/agentloop.lock`
 
 ### Sessions and engines
 

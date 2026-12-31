@@ -29,7 +29,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff |  | open |  |
 | plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets |  | open |  |
+| plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets | gitx.DetectBaseBranch (setup-github.sh stays shell) | ported |  |
 | plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates |  | open |  |
 | plan: Add --watch: when the plan is empty, poll main every N minutes and continue as soon as new | behaviour | watch |  | open |  |
 | plan: Route single items to another engine or model with a detail line (e.g. "engine: claude", " | behaviour | plan |  | open |  |
@@ -365,7 +365,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Run accounting: logs/his: secret_optional | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: require_secret | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: rate_enabled | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: detect_base_branch | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: detect_base_branch | behaviour | history | gitx tests | ported |  |
 | inv:Docker wrappers: in_container | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: gh_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: git_pull_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
@@ -397,7 +397,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Transient provider error: session_transient_error | behaviour | limits |  | open |  |
 | inv:Transient provider error: prompt_error_retry | behaviour | limits |  | open |  |
 | inv:Transient provider error: run_agent | behaviour | limits |  | open |  |
-| inv:Transient provider error: made_commits | behaviour | limits |  | open |  |
+| inv:Transient provider error: made_commits | behaviour | limits | gitx tests | ported |  |
 | inv:Transient provider error: use_fallback_model | behaviour | limits |  | open |  |
 | inv:Transient provider error: current_pr | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
 | inv:Transient provider error: pr_labels | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
@@ -415,14 +415,14 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: ensure_automerge_label | behaviour | plan |  | open |  |
 | inv:Per-item routing: pr_title_and_body | behaviour | plan |  | open |  |
 | inv:Per-item routing: stop_for_flagged_pr | behaviour | plan |  | open |  |
-| inv:Per-item routing: new_work_branch | behaviour | plan |  | open |  |
-| inv:Per-item routing: tick_item_on_branch | behaviour | plan |  | open |  |
+| inv:Per-item routing: new_work_branch | behaviour | plan | gitx tests | ported |  |
+| inv:Per-item routing: tick_item_on_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: prompt_nudge | behaviour | plan |  | open |  |
 | inv:Per-item routing: nudge_uncommitted | behaviour | plan |  | open |  |
-| inv:Per-item routing: restore_lockfile_drift | behaviour | plan |  | open |  |
-| inv:Per-item routing: rebase_if_pr_merged | behaviour | plan |  | open |  |
-| inv:Per-item routing: abandon_work_branch | behaviour | plan |  | open |  |
-| inv:Per-item routing: keep_branch_and_return | behaviour | plan |  | open |  |
+| inv:Per-item routing: restore_lockfile_drift | behaviour | plan | gitx tests | ported |  |
+| inv:Per-item routing: rebase_if_pr_merged | behaviour | plan | gitx tests | ported |  |
+| inv:Per-item routing: abandon_work_branch | behaviour | plan | gitx tests | ported |  |
+| inv:Per-item routing: keep_branch_and_return | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: kill_run_containers | behaviour | plan | dockerx_test TestKillRunContainers | ported |  |
 | inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
 | inv:Per-item routing: task_banner | behaviour | plan |  | open |  |
@@ -468,10 +468,10 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Text from GitHub (issues: prompt_issue | behaviour | github |  | open |  |
 | inv:Text from GitHub (issues: prompt_review | behaviour | github |  | open |  |
 | inv:One-off flow shared by -: run_oneoff | behaviour | oneoff |  | open |  |
-| inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff |  | open |  |
+| inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff | gitx tests | ported |  |
 | inv:One-shot modes: keep_awake_start | behaviour | oneoff |  | open |  |
-| inv:One-shot modes: lock_acquire | behaviour | oneoff |  | open |  |
-| inv:One-shot modes: lock_release | behaviour | oneoff |  | open |  |
+| inv:One-shot modes: lock_acquire | behaviour | oneoff | gitx tests | ported |  |
+| inv:One-shot modes: lock_release | behaviour | oneoff | gitx tests | ported |  |
 | inv:Plan loop: budget_reached | behaviour | loop |  | open |  |
 | inv:Plan loop: watch_for_items | behaviour | loop |  | open |  |
 | inv:Plan loop: resume_prepare | behaviour | loop |  | open |  |
