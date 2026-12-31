@@ -239,6 +239,11 @@ grep -q "my own runner" run.sh               || fail "foreign run.sh was clobber
 # the second install (--update, stamped) must not turn the foreign run.sh into ours either
 "$ROOT/install.sh" . --update >/dev/null 2>&1 || true
 grep -q "my own runner" run.sh               || fail "foreign run.sh was overwritten by --update"
+# and --uninstall must leave it alone as well
+"$ROOT/install.sh" . --uninstall >/dev/null 2>&1 || true
+grep -q "my own runner" run.sh               || fail "foreign run.sh was removed by --uninstall"
+[[ ! -e .agentloop ]]                        || fail "--uninstall left the stamp"
+"$ROOT/install.sh" . >/dev/null 2>&1 || true   # back to an installed state for the sections below
 [[ -f run.sh.agentloop-new ]]                || fail "expected run.sh.agentloop-new for foreign file"
 # existing CI: authoritative — kept untouched, and NO .agentloop-new noise
 grep -q "build-and-test" .github/workflows/ci.yml || fail "existing ci.yml was clobbered"

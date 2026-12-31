@@ -278,6 +278,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 	p.Flag = ""
 	if has("blocked") || (p.Blocked != nil && p.Blocked()) {
 		p.Flag = "blocked"
+		p.GH.DisableAutoMerge(pr) // a PR the agent opened with auto-merge already armed must not merge
 		p.TitleAndBody(pr)
 		return false
 	}
@@ -299,6 +300,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 				p.info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
 			}
 		}
+		p.GH.DisableAutoMerge(pr)
 		p.GH.Comment(pr, "agentloop did not label this PR 'automated', so it will not auto-merge: "+p.HoldWhy+". Review it, then add the 'automated' label to let it merge.")
 		return false
 	}

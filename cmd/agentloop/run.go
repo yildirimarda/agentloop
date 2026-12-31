@@ -150,6 +150,11 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 	store := &secrets.Store{Run: runner, Getenv: os.Getenv}
 	cfg := dockerx.Config{Image: image, Platform: s.Get("PLATFORM"), Memory: s.Get("DOCKER_MEMORY"), CPUs: s.Get("DOCKER_CPUS"), RepoDir: repoDir,
 		RunID: fmt.Sprintf("%d-%d", os.Getpid(), time.Now().Unix())}
+	if _, err := os.Stat(filepath.Join(repoDir, ".agentloop.local")); os.IsNotExist(err) {
+		// an empty file now, so that it is mounted read-only: the agent must not be able to create one
+		// (HOST_VERIFY_CMD, HUMAN_PATHS, GIT_GUARD) that the host then reads and runs
+		_ = os.WriteFile(filepath.Join(repoDir, ".agentloop.local"), nil, 0o600)
+	}
 	cfg.ReadOnly = dockerx.ProtectedPaths(repoDir)
 	var err error
 	if cfg.GradleMount, cfg.SwiftPMMount, err = dockerx.CacheMounts(repoDir, s.Get("CACHE_VOLUMES")); err != nil {
@@ -300,6 +305,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		for i := 0; i < 3 && !removed; i++ {
 			removed = l.GH.RemoveLabel(pr, "automated")
 		}
+		l.GH.DisableAutoMerge(pr)
 		if !removed {
 			info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
 		}

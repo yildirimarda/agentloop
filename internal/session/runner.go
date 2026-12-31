@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"math"
 	"os"
@@ -84,7 +85,7 @@ func (r *Runner) Once(prompt string) int {
 		defer os.Remove(flagPath)
 	}
 	_ = os.MkdirAll(logDir, 0o755)
-	logFile, err := os.Create(log)
+	logFile, err := safefs.Create(log)
 	if err != nil {
 		r.printf("  ✖ cannot write %s: %v\n", log, err)
 		return 1

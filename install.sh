@@ -207,6 +207,8 @@ TARGET="${TARGET:-$PWD}"
 [[ -d "$TARGET" ]] || die "target directory not found: $TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 STAMP="$TARGET/.agentloop"
+FOREIGN=""   # managed files that are someone else's here: kept, recorded in the stamp as foreign:REL
+is_foreign() { [[ -f "$STAMP" ]] && grep -qxF "foreign:$1" "$STAMP"; }
 
 # ── Lightweight modes that need no template ──────────────────────────────────
 if (( CHECKMODE )); then
@@ -245,6 +247,7 @@ if (( UNINSTALL )); then
   done
   while IFS= read -r pf; do
     [[ -n "$pf" && -e "$TARGET/$pf" ]] || continue
+    if is_foreign "$pf"; then note "kept      $pf (it was never agentloop's)"; continue; fi
     [[ "$pf" == /* || "$pf" == *..* ]] && continue   # a stamp is data: never delete outside the project
     if (( DRY )); then note "[dry] remove  $pf"; else rm -f "$TARGET/$pf"; note "removed   $pf"; fi
   done < <({ grep '^profile-file:' "$STAMP" 2>/dev/null || true; } | cut -d: -f2-)
@@ -465,9 +468,6 @@ in_template() {   # REL [SRC-PATH]
   note "skipped    $1 (not part of agentloop $VERSION)"
   return 1
 }
-
-FOREIGN=""   # managed files that are someone else's here: kept, recorded in the stamp as foreign:REL
-is_foreign() { [[ -f "$STAMP" ]] && grep -qxF "foreign:$1" "$STAMP"; }
 
 copy_managed() {   # REL [SRC-PATH override, used for profile files]
   local rel="$1" src="${2:-$SRC/template/$1}" dest="$TARGET/$1"

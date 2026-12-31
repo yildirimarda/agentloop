@@ -6,6 +6,7 @@ package session
 import (
 	"bufio"
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"strconv"
 	"strings"
@@ -61,7 +62,7 @@ type Limiter struct {
 
 // Record appends one request to the ledger.
 func (l *Limiter) Record(in, out int) {
-	f, err := os.OpenFile(l.Ledger, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	f, err := safefs.OpenAppend(l.Ledger, 0o644)
 	if err != nil {
 		return
 	}
@@ -110,7 +111,7 @@ func (l *Limiter) Prune() {
 			fmt.Fprintf(&b, "%d %d %d\n", e.t, e.in, e.out)
 		}
 	}
-	_ = os.WriteFile(l.Ledger, []byte(b.String()), 0o644)
+	_ = safefs.WriteFile(l.Ledger, []byte(b.String()), 0o644)
 }
 
 // WaitFor is rate_wait_for: seconds until one more request fits a limit, 0 = go now.
