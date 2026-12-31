@@ -66,7 +66,7 @@ jobs:
       - name: Detect terraform
         id: tf
         run: |
-          if find . -name '*.tf' -not -path './.git/*' | grep -q .; then
+          if [ -n "$(find . -name '*.tf' -not -path './.git/*' -print -quit)" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
