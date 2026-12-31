@@ -10,7 +10,7 @@ You write the plan once — or have the agent draft it — then run `./run.sh`.
                         ./run.sh -n 5
                              │
         ┌────────────────────▼─────────────────────┐
-        │  take first "- [ ]" item + its details,  │  ← bash, deterministic
+        │  take first "- [ ]" item + its details,  │  ← the loop, deterministic
         │  ask the knowledge graph where to start, │
         │  create the work branch, tick the item   │
         └────────────────────┬─────────────────────┘
@@ -29,7 +29,7 @@ You write the plan once — or have the agent draft it — then run `./run.sh`.
         └────────────────────┬─────────────────────┘
                              │
         ┌────────────────────▼─────────────────────┐
-        │  loop labels the PR, waits for the merge │  ← bash
+        │  loop labels the PR, waits for the merge │  ← the loop
         │  (red CI → failing log back to agent),   │
         │  reports plan growth + new skills        │
         └────────────────────┬─────────────────────┘
@@ -112,9 +112,9 @@ The design decision everything else follows from.
 
 | Decision | Made by | Why |
 |---|---|---|
-| **Which item to work on now** | bash (`run.sh`) | Greps the first `- [ ]` and puts that exact text in the prompt. The agent can't drift onto something else, redo finished work, or skip ahead. |
+| **Which item to work on now** | the loop (Go) | Greps the first `- [ ]` and puts that exact text in the prompt. The agent can't drift onto something else, redo finished work, or skip ahead. |
 | **What the project needs** | the agent | It appends discovered work to `PLAN.md` as it goes — up to 3 items per session, append-only. This is where it earns its keep. |
-| **Whether work is done** | bash + CI | Verified against `git log`, `gh pr view`, and the checkbox delta. Never the model's word for it. |
+| **Whether work is done** | the loop + CI | Verified against `git log`, `gh pr view`, and the checkbox delta. Never the model's word for it. |
 | **Whether the plan is sane** | you | `--init` and `--replan` PRs are labelled `plan` and deliberately excluded from auto-merge. |
 
 The agent absolutely decides *what to build* — it just doesn't decide *what to
@@ -1116,7 +1116,7 @@ Set up the project layout, dependency manifest and a placeholder test so the tes
       1     graphify_god_nodes
 
   PR #2 opened
-> waiting for PR #2 to merge (timeout 45m)  ← bash polling, no tokens
+> waiting for PR #2 to merge (timeout 45m)  ← polling, no tokens
   merged
 
 ────────────────────────────────────────────────────────
@@ -1719,9 +1719,9 @@ Each iteration now asks GitHub whether a PR exists for the work branch; local
 commits are only a fallback diagnostic. Exit codes are trusted least of all —
 "exit 0" doesn't mean the work happened, and non-zero doesn't mean it didn't.
 
-**On CI failure, the log goes back to the agent.** `wait_for_merge` detects a
-red PR, bash fetches the failing job's log tail via the Actions API, switches
-to the PR branch, and runs a fix session — up to `--ci-retries` times. Bash
+**On CI failure, the log goes back to the agent.** the merge wait detects a
+red PR, the loop fetches the failing job's log tail via the Actions API, switches
+to the PR branch, and runs a fix session — up to `--ci-retries` times. The loop
 does the deterministic parts (log fetching, branch switching); the model only
 fixes code.
 
@@ -2247,7 +2247,7 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 
 If a check fails, paste the last 30 lines of its output into the pull request and leave the plan item unchecked.
 
-### Recorded results: the bash loop and the Go loop
+### Recorded results: bash loop vs Go loop
 
 Parity run of 2026-12-31 on the trial project (private repository, taskbox, OpenCode with NVIDIA NIM `nemotron-3.5-super`),
 six small items of one milestone: the first three run by the bash loop, the other three by the Go binary on the same machine.

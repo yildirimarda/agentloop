@@ -165,16 +165,21 @@ func ViewLines(e *Obj) []string {
 func SessionTokens(log string) int {
 	var t float64
 	for _, e := range Events(log) {
-		switch ToString(Get(e, "type")) {
-		case "step_finish":
-			t += Num(Get(e, "part", "tokens", "total"))
-		case "turn.completed":
-			t += Num(Get(e, "usage", "input_tokens")) + Num(Get(e, "usage", "output_tokens"))
-		case "assistant":
-			t += Num(Get(e, "message", "usage", "input_tokens")) + Num(Get(e, "message", "usage", "output_tokens"))
-		}
+		t += eventTokens(e)
 	}
 	return int(math.Floor(t))
+}
+
+func eventTokens(e *Obj) float64 {
+	switch ToString(Get(e, "type")) {
+	case "step_finish":
+		return Num(Get(e, "part", "tokens", "total"))
+	case "turn.completed":
+		return Num(Get(e, "usage", "input_tokens")) + Num(Get(e, "usage", "output_tokens"))
+	case "assistant":
+		return Num(Get(e, "message", "usage", "input_tokens")) + Num(Get(e, "message", "usage", "output_tokens"))
+	}
+	return 0
 }
 
 // toolCall renders one tool call of an event as "name input", or "" when the event has none.

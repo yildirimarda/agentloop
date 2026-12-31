@@ -9,7 +9,7 @@
   belongs to, or to "## Discovered" below. It may never delete, reorder or
   reword an existing item.
 
-  Format rules — `run.sh` parses these lines, so keep them exact:
+  Format rules — the loop parses these lines, so keep them exact:
     · headings:  ## Milestone N: name
     · todo:      - [ ] text
     · done:      - [x] text
