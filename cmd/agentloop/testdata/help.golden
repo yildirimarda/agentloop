@@ -2,5 +2,6 @@ agentloop (Go port, in progress)
 
   agentloop --version        print the version
   agentloop --capabilities   list the modes this binary implements, one per line
+  agentloop --handles ARGS   exit 0 when this binary serves exactly that command line
 
 Everything else still runs through ./run.sh.

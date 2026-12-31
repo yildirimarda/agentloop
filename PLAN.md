@@ -276,7 +276,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ### Pure logic (read-only modes first)
 
-- [ ] Port settings: `internal/config` reads `.agentloop.local` (quotes, no trailing newline, unknown-key warning, the `profile=` fallback), environment overrides, per-run `--set KEY=VALUE`, `--save`, the on/off flag pairs and every default of `SETTING_KEYS`
+- [x] Port settings: `internal/config` reads `.agentloop.local` (quotes, no trailing newline, unknown-key warning, the `profile=` fallback), environment overrides, per-run `--set KEY=VALUE`, `--save`, profile defaults and the `profile=` stamp fallback, validation of every value and every default of `SETTING_KEYS` (the flag forms of the settings, the on/off pairs and `--set` on the command line, move with the argument parsing item)
   - table tests built from INVENTORY; `--save` and `--set` scenarios of loop-test pass under `AGENTLOOP_IMPL=go`
 - [ ] Port argument parsing and `--help`: every flag of the INVENTORY with the same exit codes and error text; help text identical to bash (golden file)
   - the progress table shows every parse-only scenario green

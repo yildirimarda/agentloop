@@ -30,9 +30,26 @@ func TestCapabilitiesAreListedOnePerLine(t *testing.T) {
 	}
 }
 
-func TestNoModesYet(t *testing.T) {
-	if _, out, _ := call("--capabilities"); out != "" {
-		t.Fatalf("an empty binary must hand nothing over, got %q", out)
+func TestHandlesOnlyWhatItServes(t *testing.T) {
+	if rc, _, _ := call("--handles", "--save", "MODEL=x"); rc != 0 {
+		t.Fatal("--save with a known key must be handled")
+	}
+	for _, a := range [][]string{{"--save", "NOPE=1"}, {"--next"}, {}, {"--save", "MODEL=x", "--next"}} {
+		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 1 {
+			t.Fatalf("%v must stay on bash, rc=%d", a, rc)
+		}
+	}
+}
+
+func TestSaveWritesTheLocalFile(t *testing.T) {
+	dir := t.TempDir()
+	old, _ := os.Getwd()
+	os.Chdir(dir)
+	defer os.Chdir(old)
+	rc, out, _ := call("--save", "MODEL=m1")
+	b, _ := os.ReadFile(".agentloop.local")
+	if rc != 0 || string(b) != "MODEL=m1\n" || out != "saved MODEL=m1 to .agentloop.local\n" {
+		t.Fatalf("rc=%d file=%q out=%q", rc, b, out)
 	}
 }
 

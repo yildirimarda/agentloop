@@ -2764,12 +2764,12 @@ run_sh --task "lock check"
 expect_out "taking over a lock left by a run that is gone (pid 999999)"
 [[ ! -e "$LK" ]] || fail "lock: not released after the run"
 
-# ── 78. the Go shim: a mode the binary lists is handed over, any other stays in bash ─
+# ── 78. the Go shim: a command line the binary says it serves is handed over, any other stays in bash ─
 new_project shim
 FAKEBIN="$TMP/fake-agentloop"
 cat > "$FAKEBIN" <<'BIN'
 #!/usr/bin/env bash
-if [[ "${1:-}" == --capabilities ]]; then echo "--stats"; exit 0; fi
+if [[ "${1:-}" == --handles ]]; then [[ "${2:-}" == --stats ]]; exit; fi
 echo "served by the go binary: $*"
 BIN
 chmod +x "$FAKEBIN"

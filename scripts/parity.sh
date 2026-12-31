@@ -5,11 +5,14 @@
 #   scripts/parity.sh --check    exit 1 on a missing row, an unknown class or status, or a
 #                                "not-moving" row without a reason
 #   scripts/parity.sh --status   counts per status and class
+#   scripts/parity.sh --mark REGEX STATUS COVERED [NOTES]
+#                                set status, "covered by" and notes on every row whose key matches
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-exec python3 -I - "$ROOT" "${1:---check}" <<'PY'
+exec python3 -I - "$ROOT" "${@:---check}" <<'PY'
 import os, re, sys
 root, mode = sys.argv[1], sys.argv[2]
+rest = sys.argv[3:]
 PLAN, INV, OUT = (os.path.join(root, p) for p in ("PLAN.md", "docs/INVENTORY.md", "docs/PARITY.md"))
 CLASSES = {"behaviour", "docs", "bash-only", "tooling"}
 STATUSES = {"open", "ported", "not-moving"}
@@ -104,7 +107,25 @@ for key, t in plan_rows():
     want.append((key, cls, item))
 for key, item in inv_rows(): want.append((key, "behaviour", item))
 have = load()
-if mode == "--sync":
+if mode == "--mark":
+    pat, status, covered = re.compile(rest[0]), rest[1], rest[2]
+    notes = rest[3] if len(rest) > 3 else None
+    if status not in STATUSES: sys.exit("unknown status " + status)
+    n = 0
+    for k, r in have.items():
+        if pat.search(k):
+            r[4], r[3] = status, covered.replace("|", "/")
+            if notes is not None: r[5] = notes.replace("|", "/")
+            n += 1
+    if n == 0: sys.exit("no row matches " + rest[0])
+    out = open(OUT, encoding="utf-8").read().split("\n")
+    for i, line in enumerate(out):
+        if line.startswith("| plan:") or line.startswith("| inv:"):
+            key = line.strip().strip("|").split(" | ")[0].strip()
+            if key in have: out[i] = "| " + " | ".join(have[key]) + " |"
+    open(OUT, "w", encoding="utf-8").write("\n".join(out))
+    print(f"marked {n} rows")
+elif mode == "--sync":
     out = ["# Parity of the Go port", "",
            "Generated and kept by `scripts/parity.sh` (see GO-MIGRATION.md). One row per ticked item of",
            "Milestones 1 to 15 and per line of INVENTORY.md. **Status:** `open` (not ported yet), `ported`",

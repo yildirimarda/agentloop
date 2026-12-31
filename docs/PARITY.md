@@ -38,7 +38,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add Edit/Write deny rules for .agents/skills/agentloop-*/** to template/.claude/settings.j | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
 | plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop |  | open |  |
-| plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config |  | open |  |
+| plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config | TestParseLocal | ported |  |
 | plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config |  | open |  |
 | plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
 | plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits |  | open |  |
@@ -158,7 +158,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: --review | behaviour | args |  | open |  |
 | inv:Flags: --rpd | behaviour | args |  | open |  |
 | inv:Flags: --rpm | behaviour | args |  | open |  |
-| inv:Flags: --save | behaviour | args |  | open |  |
+| inv:Flags: --save | behaviour | args | loop-test 64 (--save); TestParseSaveArgs, TestSave*, TestHandlesOnlyWhatItServes | ported |  |
 | inv:Flags: --selftest | behaviour | args |  | open |  |
 | inv:Flags: --set | behaviour | args |  | open |  |
 | inv:Flags: --skills | behaviour | args |  | open |  |
@@ -182,58 +182,58 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: -h/--help | behaviour | args |  | open |  |
 | inv:Flags: -m/--model | behaviour | args |  | open |  |
 | inv:Flags: -n/--tasks | behaviour | args |  | open |  |
-| inv:Settings: AMBITIOUS = 0 | behaviour | config |  | open |  |
-| inv:Settings: AUTO_REPLAN = 0 | behaviour | config |  | open |  |
-| inv:Settings: BASE_BRANCH = "" | behaviour | config |  | open |  |
-| inv:Settings: CACHE_VOLUMES = "${CACHE_VOLUMES:-}" | behaviour | config |  | open |  |
-| inv:Settings: CI_RETRIES = 1 | behaviour | config |  | open |  |
-| inv:Settings: CONTINUE_ON_BLOCKED = 0 | behaviour | config |  | open |  |
-| inv:Settings: DISCOVER = 1 | behaviour | config |  | open |  |
-| inv:Settings: DOCKER_CPUS = "${DOCKER_CPUS:-}" | behaviour | config |  | open |  |
-| inv:Settings: DOCKER_MEMORY = "${DOCKER_MEMORY:-}" | behaviour | config |  | open |  |
-| inv:Settings: ENGINE = "${ENGINE:-opencode}" | behaviour | config |  | open |  |
-| inv:Settings: ESCALATE_MODEL = "" | behaviour | config |  | open |  |
-| inv:Settings: FALLBACK_MODELS = "" | behaviour | config |  | open |  |
-| inv:Settings: GIT_GUARD = 1 | behaviour | config |  | open |  |
-| inv:Settings: GRAPH_BUDGET = 1200 | behaviour | config |  | open |  |
-| inv:Settings: GRAPH_CONTEXT = 1 | behaviour | config |  | open |  |
-| inv:Settings: HEADROOM = 0 | behaviour | config |  | open |  |
-| inv:Settings: HOST_VERIFY_CMD = "" | behaviour | config |  | open |  |
-| inv:Settings: HUMAN_PATHS = "" | behaviour | config |  | open |  |
-| inv:Settings: IMAGE = "${IMAGE:-agent}" | behaviour | config |  | open |  |
-| inv:Settings: ITPM = (none) | behaviour | config |  | open |  |
-| inv:Settings: KEEP_AWAKE = 1 | behaviour | config |  | open |  |
-| inv:Settings: LEARN = 1 | behaviour | config |  | open |  |
-| inv:Settings: LOOP_REPEAT = "${AGENTLOOP_LOOP_REPEAT:-8}" | behaviour | config |  | open |  |
-| inv:Settings: MAX_COST = "" | behaviour | config |  | open |  |
-| inv:Settings: MAX_GROWTH = 10 | behaviour | config |  | open |  |
-| inv:Settings: MAX_ITEM_TOKENS = 0 | behaviour | config |  | open |  |
-| inv:Settings: MAX_PR_LINES = 0 | behaviour | config |  | open |  |
-| inv:Settings: MODEL = "" | behaviour | config |  | open |  |
-| inv:Settings: NEED_CMDS = "${NEED_CMDS:-}" | behaviour | config |  | open |  |
-| inv:Settings: NEED_DISK_GB = "${NEED_DISK_GB:-0}" | behaviour | config |  | open |  |
-| inv:Settings: NOTIFY = 0 | behaviour | config |  | open |  |
-| inv:Settings: OTPM = (none) | behaviour | config |  | open |  |
-| inv:Settings: PLATFORM = "${PLATFORM:-}" | behaviour | config |  | open |  |
-| inv:Settings: PROFILE = "${PROFILE:-}" | behaviour | config |  | open |  |
-| inv:Settings: RATE_CACHE = 1 | behaviour | config |  | open |  |
-| inv:Settings: RETRY_ERR = 3 | behaviour | config |  | open |  |
-| inv:Settings: RETRY_WAIT = 60 | behaviour | config |  | open |  |
-| inv:Settings: REVIEW_MODEL = "" | behaviour | config |  | open |  |
-| inv:Settings: RPD = (none) | behaviour | config |  | open |  |
-| inv:Settings: RPM = 0 RPD=0 TPM=0 TPD=0 ITPM=0 OTPM=0 | behaviour | config |  | open |  |
-| inv:Settings: SMALL_MODEL = "" | behaviour | config |  | open |  |
-| inv:Settings: STALL_MIN = 45 | behaviour | config |  | open |  |
-| inv:Settings: TART_CPUS = "${TART_CPUS:-}" | behaviour | config |  | open |  |
-| inv:Settings: TART_IMAGE = "${TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-xcode:latest}" | behaviour | config |  | open |  |
-| inv:Settings: TART_MEMORY = "${TART_MEMORY:-}" | behaviour | config |  | open |  |
-| inv:Settings: TIMEOUT_MIN = 45 | behaviour | config |  | open |  |
-| inv:Settings: TPD = (none) | behaviour | config |  | open |  |
-| inv:Settings: TPM = (none) | behaviour | config |  | open |  |
-| inv:Settings: USE_GRAPH = 1 | behaviour | config |  | open |  |
-| inv:Settings: VERIFY_CMD = "" | behaviour | config |  | open |  |
-| inv:Settings: WAIT = 1 | behaviour | config |  | open |  |
-| inv:Settings: WATCH_MIN = 0 | behaviour | config |  | open |  |
+| inv:Settings: AMBITIOUS = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: AUTO_REPLAN = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: BASE_BRANCH = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: CACHE_VOLUMES = "${CACHE_VOLUMES:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: CI_RETRIES = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: CONTINUE_ON_BLOCKED = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: DISCOVER = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: DOCKER_CPUS = "${DOCKER_CPUS:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: DOCKER_MEMORY = "${DOCKER_MEMORY:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: ENGINE = "${ENGINE:-opencode}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: ESCALATE_MODEL = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: FALLBACK_MODELS = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: GIT_GUARD = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: GRAPH_BUDGET = 1200 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: GRAPH_CONTEXT = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: HEADROOM = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: HOST_VERIFY_CMD = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: HUMAN_PATHS = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: IMAGE = "${IMAGE:-agent}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: ITPM = (none) | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: KEEP_AWAKE = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: LEARN = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: LOOP_REPEAT = "${AGENTLOOP_LOOP_REPEAT:-8}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: MAX_COST = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: MAX_GROWTH = 10 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: MAX_ITEM_TOKENS = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: MAX_PR_LINES = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: MODEL = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: NEED_CMDS = "${NEED_CMDS:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: NEED_DISK_GB = "${NEED_DISK_GB:-0}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: NOTIFY = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: OTPM = (none) | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: PLATFORM = "${PLATFORM:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: PROFILE = "${PROFILE:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: RATE_CACHE = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: RETRY_ERR = 3 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: RETRY_WAIT = 60 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: REVIEW_MODEL = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: RPD = (none) | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: RPM = 0 RPD=0 TPM=0 TPD=0 ITPM=0 OTPM=0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: SMALL_MODEL = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: STALL_MIN = 45 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TART_CPUS = "${TART_CPUS:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TART_IMAGE = "${TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-xcode:latest}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TART_MEMORY = "${TART_MEMORY:-}" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TIMEOUT_MIN = 45 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TPD = (none) | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: TPM = (none) | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: USE_GRAPH = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: VERIFY_CMD = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: WAIT = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
+| inv:Settings: WATCH_MIN = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
 | inv:Item outcomes: blocked | behaviour | prflow |  | open |  |
 | inv:Item outcomes: ci-failed | behaviour | prflow |  | open |  |
 | inv:Item outcomes: interrupted | behaviour | prflow |  | open |  |
@@ -337,8 +337,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: working tree is not clean — commit or stash before --resume switches to $br. | behaviour | session |  | open |  |
 | inv:Messages: working tree is not clean — commit or stash before starting a run. | behaviour | session |  | open |  |
 | inv:Messages: working tree is not clean — commit or stash first (the lint session must not mix with your changes). | behaviour | session |  | open |  |
-| inv:Settings: .agentloop.loc: apply_setting | behaviour | config |  | open |  |
-| inv:Settings: .agentloop.loc: usage | behaviour | config |  | open |  |
+| inv:Settings: .agentloop.loc: apply_setting | behaviour | config | Settings.Apply, TestApply | ported |  |
+| inv:Settings: .agentloop.loc: usage | behaviour | args |  | open |  |
 | inv:Argument parsing: _gh_set_action | behaviour | args |  | open |  |
 | inv:Helpers: die | behaviour | exec |  | open |  |
 | inv:Helpers: info | behaviour | exec |  | open |  |

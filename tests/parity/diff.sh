@@ -9,5 +9,5 @@ W="${TMPDIR:-/tmp}/agentloop-parity.$$"; mkdir -p "$W/bash" "$W/go"
 trap 'rm -rf "$W"' EXIT
 LOOPTEST_RECORD="$W/bash" bash "$ROOT/tests/loop-test.sh" > "$W/bash.out" 2>&1 || { tail -5 "$W/bash.out"; echo "the bash run failed"; exit 1; }
 LOOPTEST_IMPL=go LOOPTEST_RECORD="$W/go" bash "$ROOT/tests/loop-test.sh" > "$W/go.out" 2>&1 || { tail -5 "$W/go.out"; echo "the Go run failed"; exit 1; }
-tail -1 "$W/go.out"
+grep 'go served' "$W/go.out" || true
 bash "$ROOT/tests/parity/compare.sh" "$W/bash" "$W/go"
