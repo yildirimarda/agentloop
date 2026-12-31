@@ -26,7 +26,7 @@ ownership and build time for no gain here, Python an interpreter on every host.
    and checks output, git state and call logs; it must pass for every change. Go unit tests sit on top.
 3. **Released refs keep working.** `install.sh` from an old tag keeps installing that tag's `run.sh`; the new `install.sh` fetches a binary
    when the release has one and removes `run-legacy.sh` of the previous release (`OBSOLETE_FILES`).
-4. **One binary per platform, verified.** darwin and linux, arm64 and amd64, static, built from the tag by
+4. **One binary per platform, verified** (built when the release is published; if release-please's token did not trigger it, re-publish the release or run `gh workflow run release-binaries.yml -f tag=vX.Y.Z`). darwin and linux, arm64 and amd64, static, built from the tag by
    `.github/workflows/release-binaries.yml`, with `sha256sums.txt` and a build attestation. `install.sh` checks the hash before it writes anything.
    Windows native stays unsupported (WSL2 or the cloud-run proposal).
 5. **Standard library first.** No framework: flags are plain and the help text is a file (`internal/cli/usage.txt`).

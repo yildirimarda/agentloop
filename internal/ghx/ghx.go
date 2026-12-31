@@ -44,12 +44,18 @@ func (c *Client) LabelsOK(pr string) ([]string, bool) {
 // FilesOK and FilePathsOK are Files and FilePaths with the success of the call.
 func (c *Client) FilesOK(pr string) ([]File, bool) {
 	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", filesQuery)
-	return parseFiles(s), ok
+	fs := parseFiles(s)
+	return fs, ok && len(fs) < maxFiles
 }
+
+// maxFiles is where `gh pr view --json files` may stop listing (the API pages at 100): a PR that big is
+// not seen whole, so the checks that need every file fail closed and hold it.
+const maxFiles = 100
 
 func (c *Client) FilePathsOK(pr string) ([]string, bool) {
 	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
-	return lines(strings.TrimRight(s, "\n")), ok
+	ps := lines(strings.TrimRight(s, "\n"))
+	return ps, ok && len(ps) < maxFiles
 }
 
 // HeadRef, URL, Title, Body, State and HeadSHA read one field of a PR.

@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install
 
 # pin a release
 curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/install.sh \
-  | bash -s -- --ref v0.1.0
+  | bash -s -- --ref vX.Y.Z   # a release that ships binaries
 
 # private repo / no curl: clone and run (works with your git credentials)
 git clone https://github.com/yildirimarda/agentloop.git
@@ -117,7 +117,7 @@ The full walkthrough with expected output at every step: **[docs/SETUP.md](docs/
 ## Update a project later
 
 ```bash
-curl -fsSL .../install.sh | bash -s -- --update --ref v0.2.0
+curl -fsSL .../install.sh | bash -s -- --update --ref vX.Y.Z
 ```
 
 Managed files (`run.sh`, `setup-github.sh`, `automerge.yml`) are refreshed in
@@ -219,7 +219,7 @@ nearly full, or when Tart or its base image is missing. The base image is large
 
 **What a human does, once:** install Tart and give it disk, apply the CI proposal
 (`git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`: the agent may not edit
-workflows), create the `AUTOMERGE_TOKEN` secret, and decide on `HOST_VERIFY_CMD`.
+workflows), optionally create the `AUTOMERGE_TOKEN` secret (without it merges still work, but release-please does not run on bot merges), and decide on `HOST_VERIFY_CMD`.
 Everything after that runs unattended. Private repos on GitHub Free have no
 branch protection: [how the gate works there](docs/SETUP.md#private-repositories-on-github-free).
 The checklist of every manual step: [Manual verification](docs/SETUP.md#manual-verification-one-time-per-machine).

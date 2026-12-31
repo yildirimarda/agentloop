@@ -295,7 +295,12 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		if !l.PR.RiskHold(pr) {
 			return false
 		}
-		for i := 0; i < 3 && !l.GH.RemoveLabel(pr, "automated"); i++ {
+		removed := false
+		for i := 0; i < 3 && !removed; i++ {
+			removed = l.GH.RemoveLabel(pr, "automated")
+		}
+		if !removed {
+			info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
 		}
 		l.GH.Comment(pr, "agentloop removed the 'automated' label: after a fix session this PR is held — "+l.PR.HoldWhy+". Review it, then add the label to let it merge.")
 		l.SetWaitWhy("a fix session changed the PR and now it is held: " + l.PR.HoldWhy)

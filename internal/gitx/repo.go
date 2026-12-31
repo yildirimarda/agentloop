@@ -54,8 +54,11 @@ func (r *Repo) now() time.Time {
 
 // Git runs git in the checkout.
 func (r *Repo) Git(args ...string) execx.Result {
-	return r.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: r.Dir})
+	return r.Run.Run(execx.Cmd{Name: "git", Args: args, Dir: r.Dir, Env: TrustedGitEnv(r.Dir)})
 }
+
+// TrustedGitEnv: see execx.TrustedGitEnv.
+func TrustedGitEnv(dir string) []string { return execx.TrustedGitEnv(dir) }
 
 func (r *Repo) gitOut(args ...string) string { return strings.TrimRight(r.Git(args...).Stdout, "\n") }
 

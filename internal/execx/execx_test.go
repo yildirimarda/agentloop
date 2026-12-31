@@ -83,3 +83,11 @@ func TestReadCappedDropsTheRestOfAHugeLine(t *testing.T) {
 		t.Fatalf("%q %v", l, err)
 	}
 }
+
+func TestStreamHonoursTimeout(t *testing.T) {
+	start := time.Now()
+	r := OS{}.Stream(Cmd{Name: "sh", Args: []string{"-c", "echo a; sleep 30"}, Timeout: 300 * time.Millisecond}, func(string) {})
+	if !errors.Is(r.Err, ErrTimeout) || time.Since(start) > 10*time.Second {
+		t.Fatalf("%+v after %v", r, time.Since(start))
+	}
+}

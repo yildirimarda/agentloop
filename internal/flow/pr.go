@@ -184,11 +184,8 @@ func (p *PR) SizeHold(pr string) bool {
 			continue
 		}
 		// attributes come from the base branch: the PR's own .gitattributes must not exempt its files from the cap
-		// (--source needs git 2.40; older gits read the working tree)
+		// (--source needs git 2.40; where it fails the file simply counts)
 		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "--source=origin/" + p.Base, "linguist-generated", "--", f.Path}, Dir: p.Dir})
-		if !r.OK() {
-			r = p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "linguist-generated", "--", f.Path}, Dir: p.Dir})
-		}
 		if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
 			continue
 		}

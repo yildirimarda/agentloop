@@ -92,6 +92,7 @@ func finish(out, errb string, err, forced error) Result {
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
+	case errors.Is(err, exec.ErrWaitDelay): // the command exited 0; a background child still held a pipe
 	case errors.As(err, &ee):
 		r.Code = ee.ExitCode()
 	default:
@@ -118,6 +119,7 @@ func (OS) Stream(c Cmd, line func(string)) Result {
 	cmd.Stdin = c.Stdin
 	cmd.Stderr = c.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.WaitDelay = 5 * time.Second
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return Result{Code: -1, Err: err}
@@ -217,4 +219,13 @@ func readCapped(rd *bufio.Reader, max int) (string, error) {
 			return string(buf), err
 		}
 	}
+}
+
+// TrustedGitEnv makes the host's own git calls ignore what a session could have planted in .git/config
+// (the container may write it): hooks come from .git/hooks only (mounted read-only for the agent) and no
+// fsmonitor command runs. Needs git 2.31; older versions ignore the variables.
+func TrustedGitEnv(dir string) []string {
+	return []string{"GIT_CONFIG_COUNT=2",
+		"GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=" + dir + "/.git/hooks",
+		"GIT_CONFIG_KEY_1=core.fsmonitor", "GIT_CONFIG_VALUE_1=false"}
 }

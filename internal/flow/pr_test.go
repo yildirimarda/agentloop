@@ -138,8 +138,18 @@ func TestGlobsLikeShellCase(t *testing.T) {
 func TestRiskAndSizeHolds(t *testing.T) {
 	st := &ghState{files: "10\t2\tsrc/a.go\n500\t500\tpackage-lock.json\n3\t0\tdocs/guide.md\n40\t0\tgen/api.pb.go\n"}
 	p, _ := newPR(t, st)
+	// the attributes come from the base branch: the same file only in the working tree exempts nothing
 	os.WriteFile(filepath.Join(p.Dir, ".gitattributes"), []byte("gen/*.pb.go linguist-generated\n"), 0o644)
+	p.Base = "main"
 	p.MaxLines = 10
+	if !p.SizeHold("7") || !strings.Contains(p.HoldWhy, "55 lines") {
+		t.Fatalf("the PR's own .gitattributes must not exempt files: %q", p.HoldWhy)
+	}
+	for _, args := range [][]string{{"add", ".gitattributes"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "attrs"}, {"update-ref", "refs/remotes/origin/main", "HEAD"}} {
+		if out, err := exec.Command("git", append([]string{"-C", p.Dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", args, out)
+		}
+	}
 	if !p.SizeHold("7") || p.HoldWhy != "it changes 15 lines, over MAX_PR_LINES=10 — please split it" { // 12 + 3: the lockfile and the generated file do not count
 		t.Fatalf("%q", p.HoldWhy)
 	}
