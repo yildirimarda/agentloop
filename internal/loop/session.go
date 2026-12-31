@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/yildirimarda/agentloop/internal/engine"
-	"github.com/yildirimarda/agentloop/internal/execx"
 	"github.com/yildirimarda/agentloop/internal/plan"
 	"github.com/yildirimarda/agentloop/internal/prompts"
 )
@@ -32,7 +31,9 @@ func (l *Loop) RunAgent(prompt string) int {
 	l.Retry.ClockIn = func(secs int64) string { return l.now().Add(time.Duration(secs) * time.Second).Format("15:04") }
 	l.Retry.Base = l.C.Base
 	// bash hands every prompt over as $(prompt_...), which drops its trailing newlines
-	return l.Retry.Run(strings.TrimRight(prompt, "\n"))
+	rc := l.Retry.Run(strings.TrimRight(prompt, "\n"))
+	CheckInterrupt()
+	return rc
 }
 
 // GraphSync keeps the knowledge graph current so the agent can query it instead of reading whole
@@ -243,5 +244,3 @@ func (l *Loop) UseFallbackModel() bool {
 	l.println(msg)
 	return true
 }
-
-var _ = execx.OS{}

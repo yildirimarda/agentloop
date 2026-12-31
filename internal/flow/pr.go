@@ -6,6 +6,7 @@ package flow
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/strs"
 	"regexp"
 	"strings"
 
@@ -79,7 +80,7 @@ func (p *PR) TitleAndBody(pr string) {
 		if newTitle == "" {
 			short := oneLine(p.Item)
 			if len(short) > 60 {
-				short = short[:60]
+				short = strs.CutBytes(short, 60)
 			}
 			if short == "" {
 				short = "agent work"
@@ -170,7 +171,12 @@ func (p *PR) SizeHold(pr string) bool {
 		return false
 	}
 	total := 0
-	for _, f := range p.GH.Files(pr) {
+	files, ok := p.GH.FilesOK(pr)
+	if !ok { // fail closed: a PR whose size is unknown is not merged on its own
+		p.HoldWhy = "GitHub did not return the files of the PR, so its size is unknown"
+		return true
+	}
+	for _, f := range files {
 		base := f.Path[strings.LastIndex(f.Path, "/")+1:]
 		if strings.HasSuffix(base, ".lock") || lockfileNames[base] {
 			continue
@@ -208,7 +214,12 @@ func (p *PR) RiskHold(pr string) bool {
 		res[i] = globToRegexp(g)
 	}
 	hit := ""
-	for _, f := range p.GH.FilePaths(pr) {
+	paths, ok := p.GH.FilePathsOK(pr)
+	if !ok {
+		p.HoldWhy = "GitHub did not return the files of the PR, so HUMAN_PATHS could not be checked"
+		return true
+	}
+	for _, f := range paths {
 		if f == "" {
 			continue
 		}
@@ -223,7 +234,7 @@ func (p *PR) RiskHold(pr string) bool {
 		return false
 	}
 	if len(hit) > 160 {
-		hit = hit[:160]
+		hit = strs.CutBytes(hit, 160)
 	}
 	p.HoldWhy = "it changes" + hit + " (HUMAN_PATHS)"
 	return true
@@ -242,7 +253,11 @@ func (p *PR) FlagPhrase() string {
 // the agent asked for a human, or the risk policy holds the PR: nothing will merge such a PR, so
 // waiting for it would only burn the merge timeout.
 func (p *PR) EnsureAutomergeLabel(pr string) bool {
-	labels := p.GH.Labels(pr)
+	labels, ok := p.GH.LabelsOK(pr)
+	if !ok { // fail closed: without the labels a blocked or plan PR could be merged by mistake
+		p.Flag, p.HoldWhy = "human", "GitHub did not return the labels of the PR"
+		return false
+	}
 	has := func(l string) bool {
 		for _, x := range labels {
 			if x == l {
@@ -315,7 +330,7 @@ func (p *PR) OpenFromBash(item, branch string) bool {
 	}
 	title := "feat: " + item
 	if len(item) > 70 {
-		title = "feat: " + item[:70]
+		title = "feat: " + strs.CutBytes(item, 70)
 	}
 	if p.Leftover {
 		// follow-up to a PR that already merged: ordinary work, no reason to stop a human

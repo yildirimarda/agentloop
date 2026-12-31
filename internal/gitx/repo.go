@@ -114,7 +114,8 @@ func (r *Repo) TickItem(item string) {
 	ls := strings.Split(text, "\n")
 	ln := -1
 	for i, l := range ls {
-		if strings.Contains(l, "- [ ] "+item) {
+		// the whole item text, not a prefix of a longer one ("Add tests" must not tick "Add tests for X")
+		if t := strings.TrimLeft(l, " \t"); strings.HasPrefix(t, "- [ ] ") && strings.TrimSpace(t[len("- [ ] "):]) == strings.TrimSpace(item) {
 			ln = i
 			break
 		}
@@ -123,8 +124,11 @@ func (r *Repo) TickItem(item string) {
 		return
 	}
 	ls[ln] = strings.Replace(ls[ln], "- [ ]", "- [x]", 1)
-	st, _ := os.Stat(path)
-	if err := os.WriteFile(path, []byte(strings.Join(ls, "\n")), st.Mode()); err != nil {
+	mode := os.FileMode(0o644)
+	if st, err := os.Stat(path); err == nil {
+		mode = st.Mode()
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(ls, "\n")), mode); err != nil {
 		return
 	}
 	r.Git("add", r.Plan)

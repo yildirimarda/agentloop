@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // OwnerEnv names the environment variable by which a child run (--watch-issues starts
@@ -43,6 +44,10 @@ func Acquire(gitDir string, pid int, getenv func(string) string, setenv func(k, 
 	}
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		held := read()
+		for i := 0; held == "" && i < 20; i++ { // the owner is between mkdir and writing its pid
+			time.Sleep(50 * time.Millisecond)
+			held = read()
+		}
 		if p, e := strconv.Atoi(held); e == nil && alive(p) {
 			return nil, fmt.Errorf("another run is already working in this directory (pid %d). Wait for it, stop it with ./run.sh --stop, or use a second clone.", p)
 		}

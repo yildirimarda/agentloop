@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/yildirimarda/agentloop/internal/dockerx"
 	"github.com/yildirimarda/agentloop/internal/engine"
@@ -195,5 +194,3 @@ func (r *Runner) LastTranscript() string {
 	b, _ := os.ReadFile(r.LastLog)
 	return string(b)
 }
-
-var _ = time.Second

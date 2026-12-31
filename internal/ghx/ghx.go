@@ -35,6 +35,23 @@ func (c *Client) Labels(pr string) []string {
 	return lines(c.out("pr", "view", pr, "--json", "labels", "-q", ".labels[].name"))
 }
 
+// LabelsOK is Labels that also says whether gh answered: a failed call must not read as "no labels".
+func (c *Client) LabelsOK(pr string) ([]string, bool) {
+	s, ok := c.gh("pr", "view", pr, "--json", "labels", "-q", ".labels[].name")
+	return lines(strings.TrimRight(s, "\n")), ok
+}
+
+// FilesOK and FilePathsOK are Files and FilePaths with the success of the call.
+func (c *Client) FilesOK(pr string) ([]File, bool) {
+	_, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
+	return c.Files(pr), ok
+}
+
+func (c *Client) FilePathsOK(pr string) ([]string, bool) {
+	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
+	return lines(strings.TrimRight(s, "\n")), ok
+}
+
 // HeadRef, URL, Title, Body, State and HeadSHA read one field of a PR.
 func (c *Client) HeadRef(pr string) string {
 	return c.out("pr", "view", pr, "--json", "headRefName", "-q", ".headRefName")

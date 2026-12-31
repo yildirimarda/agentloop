@@ -167,8 +167,11 @@ func tickedLines(text string) []string {
 // Plan is the plan loop: -n items, one branch and one PR each, each merged before the next starts.
 // It returns the exit code of the run.
 func (l *Loop) Plan() int {
-	snapF, _ := os.CreateTemp("", "agentloop-planbefore.")
-	skillF, _ := os.CreateTemp("", "agentloop-skillsbefore.")
+	snapF, err1 := os.CreateTemp("", "agentloop-planbefore.")
+	skillF, err2 := os.CreateTemp("", "agentloop-skillsbefore.")
+	if err1 != nil || err2 != nil {
+		return l.die("cannot create a temporary file (is the temp directory writable and not full?)")
+	}
 	snap, skillSnap := snapF.Name(), skillF.Name()
 	snapF.Close()
 	skillF.Close()

@@ -2,6 +2,7 @@ package loop
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -98,7 +99,7 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 		if l.stopRequested("ending --watch-issues.") {
 			return 0
 		}
-		listing := l.D.GH("api", "repos/{owner}/{repo}/issues?state=open&labels="+label+"&per_page=50", "--jq",
+		listing := l.D.GH("api", "repos/{owner}/{repo}/issues?state=open&labels="+url.QueryEscape(label)+"&per_page=50", "--jq",
 			`.[] | select(.pull_request == null) | [.number, .author_association, .user.login] | @tsv`)
 		heads := strings.Split(l.D.GH("pr", "list", "--state", "open", "--json", "headRefName", "-q", ".[].headRefName").Stdout, "\n")
 		done := map[string]bool{}

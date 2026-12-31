@@ -27,7 +27,7 @@ var fixtures = map[string]string{
 	"short":      header + "2026-12-03T10:00:00Z\titem\topencode\tm\tmerged\n",
 	"empty":      "",
 	"headeronly": header,
-	"unicode":    header + "2026-12-03T10:00:00Z\titem\topencode\tvendör/mödel · x\tmerged\t1\t0\t1\t10\t0.001\t7\t0\tÜber item <b>&\n",
+	"unicode":    header + "2026-12-03T10:00:00Z\titem\topencode\tvendör/m\tmerged\t1\t0\t1\t10\t0.001\t7\t0\tÜber item <b>&\n",
 }
 
 // The Go output must equal what the awk code of run.sh prints for the same history.

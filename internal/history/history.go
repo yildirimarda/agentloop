@@ -9,6 +9,7 @@ package history
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/strs"
 	"io"
 	"math"
 	"os"
@@ -82,10 +83,7 @@ func lpad(s string, n int) string {
 }
 
 func substr(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
+	return strs.CutBytes(s, n)
 }
 
 const noHistory = "no history yet — logs/history.tsv fills in as the loop works (one row per item)"

@@ -91,8 +91,8 @@ func TestSettingFlags(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, got, want)
 		}
 	}
-	if s.Explicit("MODEL") || !s.Explicit("VERIFY_CMD") {
-		t.Error("a dedicated flag does not mark the key explicit; --set does")
+	if !s.Explicit("MODEL") || !s.Explicit("VERIFY_CMD") {
+		t.Error("a dedicated flag and --set both mark the key explicit")
 	}
 }
 

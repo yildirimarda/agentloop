@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -34,7 +35,8 @@ type Selftest struct {
 var profileRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 func (s *Selftest) lookPath(name string) bool {
-	return s.Run.Run(execx.Cmd{Name: "sh", Args: []string{"-c", "command -v " + name}}).OK()
+	_, err := exec.LookPath(name) // not a shell: the name comes from a profile file in the repository
+	return err == nil
 }
 
 func (s *Selftest) printf(f string, a ...any) {

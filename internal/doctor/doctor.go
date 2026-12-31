@@ -581,6 +581,10 @@ func (d *Doctor) githubChecks(imageOK bool) {
 		return
 	}
 	i := strings.LastIndex(repo, " ")
+	if i < 0 {
+		d.failf("the gh-agent token cannot see this repo — unexpected answer from gh: %q", repo)
+		return
+	}
 	name, perm := repo[:i], repo[i+1:]
 	switch perm {
 	case "ADMIN", "MAINTAIN", "WRITE":

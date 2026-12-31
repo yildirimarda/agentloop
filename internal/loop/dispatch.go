@@ -2,6 +2,7 @@ package loop
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/strs"
 	"strings"
 
 	"github.com/yildirimarda/agentloop/internal/ghx"
@@ -17,7 +18,15 @@ type ModeArgs struct {
 }
 
 // Dispatch runs the mode and returns the exit code of the run.
-func (l *Loop) Dispatch(mode string, a ModeArgs) int {
+func (l *Loop) Dispatch(mode string, a ModeArgs) (rc int) {
+	defer func() {
+		if r := recover(); r != nil {
+			if r != ErrInterrupted {
+				panic(r)
+			}
+			rc = 130
+		}
+	}()
 	switch mode {
 	case "replan":
 		return l.DoReplan()
@@ -124,13 +133,13 @@ func (l *Loop) doIssue() int {
 	b := l.D.GH("api", "repos/{owner}/{repo}/issues/"+n, "--jq", `.body // ""`)
 	body := b.Stdout
 	if len(body) > 8000 {
-		body = body[:8000]
+		body = strs.CutBytes(body, 8000)
 	}
 	body = strings.TrimRight(body, "\n")
 	c := l.D.GH("api", "repos/{owner}/{repo}/issues/"+n+"/comments?per_page=100", "--jq", ghx.TrustedJQ(l.C.TrustInput)+` | "@" + .user.login + ": " + (.body // "")`)
 	comments := c.Stdout
 	if len(comments) > 6000 {
-		comments = comments[len(comments)-6000:]
+		comments = strs.TailBytes(comments, 6000)
 	}
 	comments = strings.TrimRight(comments, "\n")
 	l.info(fmt.Sprintf("issue: %s (by @%s)", title, author))

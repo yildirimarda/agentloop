@@ -60,6 +60,9 @@ The task (unchanged):
 // WaitSeconds is how long retry number tries waits: RETRY_WAIT doubled each time, a retry-after
 // header that asks for more wins, "length" is not a provider limit (5 s), 15 minutes at most.
 func WaitSeconds(tries, retryWait int, retryAfter float64, code string) int {
+	if tries > 20 { // the wait is capped at 15 minutes anyway; a shift that large would overflow
+		tries = 20
+	}
 	secs := retryWait * (1 << (tries - 1))
 	if retryAfter == float64(int(retryAfter)) && retryAfter >= 0 && int(retryAfter) > secs {
 		secs = int(retryAfter)
