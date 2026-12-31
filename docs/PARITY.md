@@ -399,8 +399,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Transient provider error: run_agent | behaviour | limits |  | open |  |
 | inv:Transient provider error: made_commits | behaviour | limits |  | open |  |
 | inv:Transient provider error: use_fallback_model | behaviour | limits |  | open |  |
-| inv:Transient provider error: current_pr | behaviour | limits |  | open |  |
-| inv:Transient provider error: pr_labels | behaviour | limits |  | open |  |
+| inv:Transient provider error: current_pr | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
+| inv:Transient provider error: pr_labels | behaviour | limits | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: detail_value | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
 | inv:Per-item routing: strip_route_lines | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
 | inv:Per-item routing: engine_secrets | behaviour | plan |  | open |  |
@@ -427,11 +427,11 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
 | inv:Per-item routing: task_banner | behaviour | plan |  | open |  |
 | inv:Per-item routing: cleanup_exit | behaviour | plan |  | open |  |
-| inv:Per-item routing: mergestate_hint | behaviour | plan |  | open |  |
-| inv:Per-item routing: wait_for_merge | behaviour | plan |  | open |  |
-| inv:Per-item routing: _clean_job_log | behaviour | plan |  | open |  |
-| inv:Per-item routing: _ci_fail_log_once | behaviour | plan |  | open |  |
-| inv:Per-item routing: ci_fail_log | behaviour | plan |  | open |  |
+| inv:Per-item routing: mergestate_hint | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
+| inv:Per-item routing: wait_for_merge | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
+| inv:Per-item routing: _clean_job_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
+| inv:Per-item routing: _ci_fail_log_once | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
+| inv:Per-item routing: ci_fail_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: prompt_ci_fix | behaviour | plan |  | open |  |
 | inv:Per-item routing: await_merge_and_autofix | behaviour | plan |  | open |  |
 | inv:Per-item routing: prompt_conflict | behaviour | plan |  | open |  |
@@ -459,12 +459,12 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Prompt fragments: prompt_lint | behaviour | oneoff |  | open |  |
 | inv:Prompt fragments: do_lint_plan | behaviour | oneoff |  | open |  |
 | inv:Prompt fragments: do_replan | behaviour | oneoff |  | open |  |
-| inv:Text from GitHub (issues: trusted_association | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: trusted_jq | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: review_feedback | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: remote_head | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: pr_comment_count | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: ensure_closes_issue | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: trusted_association | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
+| inv:Text from GitHub (issues: trusted_jq | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
+| inv:Text from GitHub (issues: review_feedback | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
+| inv:Text from GitHub (issues: remote_head | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
+| inv:Text from GitHub (issues: pr_comment_count | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
+| inv:Text from GitHub (issues: ensure_closes_issue | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: prompt_issue | behaviour | github |  | open |  |
 | inv:Text from GitHub (issues: prompt_review | behaviour | github |  | open |  |
 | inv:One-off flow shared by -: run_oneoff | behaviour | oneoff |  | open |  |
