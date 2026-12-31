@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -63,9 +64,14 @@ func WaitSeconds(tries, retryWait int, retryAfter float64, code string) int {
 	if tries > 20 { // the wait is capped at 15 minutes anyway; a shift that large would overflow
 		tries = 20
 	}
+	if retryWait > 900 {
+		retryWait = 900
+	}
 	secs := retryWait * (1 << (tries - 1))
-	if retryAfter == float64(int(retryAfter)) && retryAfter >= 0 && int(retryAfter) > secs {
-		secs = int(retryAfter)
+	if retryAfter >= 0 && retryAfter < 1e6 { // NaN and Inf fail both tests
+		if ra := int(math.Ceil(retryAfter)); ra > secs {
+			secs = ra
+		}
 	}
 	if code == "length" {
 		secs = 5

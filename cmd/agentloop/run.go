@@ -147,6 +147,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 	store := &secrets.Store{Run: runner, Getenv: os.Getenv}
 	cfg := dockerx.Config{Image: image, Platform: s.Get("PLATFORM"), Memory: s.Get("DOCKER_MEMORY"), CPUs: s.Get("DOCKER_CPUS"), RepoDir: repoDir,
 		RunID: fmt.Sprintf("%d-%d", os.Getpid(), time.Now().Unix())}
+	cfg.ReadOnly = dockerx.ProtectedPaths(repoDir)
 	var err error
 	if cfg.GradleMount, cfg.SwiftPMMount, err = dockerx.CacheMounts(repoDir, s.Get("CACHE_VOLUMES")); err != nil {
 		return die(err.Error())

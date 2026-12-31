@@ -3,7 +3,9 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
+	"math"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -25,7 +27,7 @@ func ParseLine(line string) (*Obj, bool) {
 	}
 	dec := json.NewDecoder(strings.NewReader(line))
 	dec.UseNumber()
-	v, err := decodeValue(dec)
+	v, err := decodeValue(dec, 0)
 	if err != nil {
 		return nil, false
 	}
@@ -36,7 +38,10 @@ func ParseLine(line string) (*Obj, bool) {
 	return o, ok
 }
 
-func decodeValue(dec *json.Decoder) (any, error) {
+func decodeValue(dec *json.Decoder, depth int) (any, error) {
+	if depth > 200 { // the Token API has no nesting limit of its own, and a deep line must not exhaust the stack
+		return nil, errors.New("nested too deep")
+	}
 	t, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -53,7 +58,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 				return nil, err
 			}
 			k := kt.(string)
-			v, err := decodeValue(dec)
+			v, err := decodeValue(dec, depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -69,7 +74,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 	}
 	arr := []any{}
 	for dec.More() {
-		v, err := decodeValue(dec)
+		v, err := decodeValue(dec, depth+1)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +122,10 @@ func Or(vs ...any) any {
 // Num returns the number a value holds (0 when it is not one), like `.x // 0` followed by arithmetic.
 func Num(v any) float64 {
 	if n, ok := v.(json.Number); ok {
-		f, _ := n.Float64()
+		f, err := n.Float64()
+		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+			return 0
+		}
 		return f
 	}
 	return 0

@@ -130,6 +130,7 @@ func (OS) Stream(c Cmd, line func(string)) Result {
 		t := time.AfterFunc(c.Timeout, func() {
 			timedOut.Store(true)
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			_ = pipe.Close() // a descendant outside the group may hold the pipe open
 		})
 		defer t.Stop()
 	}

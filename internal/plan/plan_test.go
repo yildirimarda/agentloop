@@ -108,7 +108,8 @@ func TestAgainstBash(t *testing.T) {
 	skips := [][]string{nil, {"first open"}, {"first open", "third open"}}
 	for name, text := range plans {
 		path := filepath.Join(dir, name+".md")
-		os.WriteFile(path, []byte(text), 0o644)
+		// the Go parser drops the \r of a CRLF file on purpose (the bash original kept it in every item text)
+		os.WriteFile(path, []byte(strings.ReplaceAll(text, "\r", "")), 0o644)
 		p := Parse(text)
 		run := func(script, skip string) string {
 			cmd := exec.Command("bash", "-c", prelude+script)

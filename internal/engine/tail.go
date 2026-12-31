@@ -21,6 +21,9 @@ func (t *Tail) Feed(chunk string) {
 	i := strings.LastIndex(s, "\n")
 	if i < 0 {
 		t.rest = s
+		if len(t.rest) > 8<<20 { // one endless line: nothing in it is worth keeping
+			t.rest = ""
+		}
 		return
 	}
 	t.rest = s[i+1:]

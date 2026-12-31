@@ -43,7 +43,11 @@ func Parse(text string) *Plan {
 		return &Plan{}
 	}
 	text = strings.TrimSuffix(text, "\n")
-	return &Plan{Lines: strings.Split(text, "\n")}
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimSuffix(l, "\r") // a CRLF file must not put \r into item texts
+	}
+	return &Plan{Lines: lines}
 }
 
 // Remaining counts the lines that are open checkboxes; DoneCount the ticked ones.
