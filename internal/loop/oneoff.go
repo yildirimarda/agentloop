@@ -141,6 +141,9 @@ func (l *Loop) OneOff(kind, short, prompt string) int {
 		case !has("automated"):
 			l.PR.Flag, flagged = "not labelled 'automated'", true
 		}
+		if !flagged && l.G.Recheck != nil && l.G.Recheck(pr) { // the push may have touched a human path or grown the PR
+			l.PR.Flag, flagged = "held by the risk policy ("+l.PR.HoldWhy+")", true
+		}
 		if flagged {
 			l.println()
 			l.printf("Changes pushed to PR #%s — it is %s, so it waits for your review.\n", pr, l.PR.Flag)

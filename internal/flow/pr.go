@@ -21,12 +21,14 @@ var TitleRE = regexp.MustCompile(`^(feat|fix|chore|docs|test|refactor|perf|ci|bu
 
 // PR works on the pull request of the current item.
 type PR struct {
-	GH   *ghx.Client
-	D    *dockerx.Docker
-	Run  execx.Runner
-	Dir  string
-	Info func(string)
-	Out  func(string)
+	// Blocked reports a failed item or host verify gate: such a PR is held even when labelling it failed.
+	Blocked func() bool
+	GH      *ghx.Client
+	D       *dockerx.Docker
+	Run     execx.Runner
+	Dir     string
+	Info    func(string)
+	Out     func(string)
 
 	Item                string // the plan item text ("" for a task without one)
 	Approve             string // the item's approve: line ("human" holds its PR)
@@ -267,7 +269,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 		return false
 	}
 	p.Flag = ""
-	if has("blocked") {
+	if has("blocked") || (p.Blocked != nil && p.Blocked()) {
 		p.Flag = "blocked"
 		p.TitleAndBody(pr)
 		return false

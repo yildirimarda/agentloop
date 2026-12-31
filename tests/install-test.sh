@@ -907,6 +907,7 @@ grep -q "Go binary: none for" "$TMP/bin-none.out" || fail "binary: a missing ass
 [[ -x "$TMP/bin-none/run.sh" && ! -e "$TMP/bin-none/.agentloop-bin" ]] || fail "binary: missing asset: wrong result"
 # an old bash run.sh is never replaced by the shim when no binary can be had
 git init -q "$TMP/bin-old" && git -C "$TMP/bin-old" commit --allow-empty -q -m init
+"$ROOT/install.sh" "$TMP/bin-old" --no-binary >/dev/null   # an earlier install: stamped
 printf '#!/usr/bin/env bash\necho old bash loop\n' > "$TMP/bin-old/run.sh"; chmod +x "$TMP/bin-old/run.sh"
 if "$ROOT/install.sh" "$TMP/bin-old" --update >"$TMP/bin-old.out" 2>&1; then fail "binary: an old run.sh was replaced although no binary was available"; fi
 grep -q "old bash loop" "$TMP/bin-old/run.sh" || fail "binary: the old run.sh was touched"

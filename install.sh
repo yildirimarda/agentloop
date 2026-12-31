@@ -381,7 +381,8 @@ install_binary() {
 fetch_binary
 # An older install still has the bash loop in run.sh. Replacing it with the shim while no binary is
 # available would leave the project unable to run: stop before anything is touched.
-if [[ "$BINARY_MODE" != none && -z "$BIN_FILE" ]] && (( ! DRY )) && selected "run.sh" \
+if [[ "$BINARY_MODE" != none && -z "$BIN_FILE" ]] && (( ! DRY )) && (( STAMPED )) && selected "run.sh" \
+   && grep -q 'AGENTLOOP_BIN' "$SRC/template/run.sh" 2>/dev/null \
    && [[ -f "$TARGET/run.sh" && ! -x "$TARGET/.agentloop-bin/agentloop" ]] \
    && ! grep -q 'AGENTLOOP_BIN' "$TARGET/run.sh" 2>/dev/null; then
   die "no Go binary could be fetched, and $TARGET/run.sh is still the old bash loop: replacing it would leave nothing that runs. Nothing was changed. Retry when the release carries binaries, use --binary PATH, or --no-binary to replace run.sh anyway."
@@ -571,7 +572,12 @@ merge_json() {
   fi
   (( DRY )) && { note "[dry] merge     $rel"; return; }
   local out
-  out="$(python3 -c "$prog" "$dest" "$src")"
+  if ! out="$(python3 -c "$prog" "$dest" "$src" 2>/dev/null)"; then
+    cp "$src" "$dest.agentloop-new"
+    warn "could not merge $rel (not valid JSON?); ours saved as $rel.agentloop-new"
+    CONFLICTS=$((CONFLICTS + 1))
+    return
+  fi
   note "$out $rel"
 }
 
@@ -626,7 +632,7 @@ copy_ci() {
 for f in "${MANAGED_FILES[@]}"; do if selected "$f"; then copy_managed "$f"; fi; done
 # the bash loop of earlier releases is gone: the Go binary replaced it
 for f in "${OBSOLETE_FILES[@]}"; do
-  if [[ -e "$TARGET/$f" ]] && selected "run.sh"; then
+  if [[ -e "$TARGET/$f" ]] && selected "run.sh" && grep -q AGENTLOOP_BIN "$SRC/template/run.sh" 2>/dev/null; then
     if (( DRY )); then note "[dry] remove  $f (obsolete)"; else rm -f "$TARGET/$f"; note "removed   $f (obsolete)"; fi
   fi
 done

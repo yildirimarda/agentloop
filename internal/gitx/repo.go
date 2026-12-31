@@ -195,6 +195,12 @@ func (r *Repo) PruneMergedBranches() {
 		if r.GH.State(b) != "MERGED" {
 			continue
 		}
+		// only a branch whose tip is what GitHub merged: commits made after the merge (left by a failed
+		// rebase) exist nowhere else
+		if tip := strings.TrimSpace(r.gitOut("rev-parse", b)); tip == "" || r.GH.HeadSHA(b) != tip {
+			r.info("housekeeping: kept " + b + " (its pull request merged, but the branch has commits GitHub did not merge)")
+			continue
+		}
 		if r.Git("branch", "-D", b).OK() {
 			n++
 		}
