@@ -1,0 +1,16 @@
+The project's host verification command failed after your work on this plan
+item. It runs on the maintainer's Mac, OUTSIDE this container, so you cannot
+run it here (tools such as Tart, Xcode or a Docker daemon are not available
+to you). Fix the cause from the output; run whatever part you can inside the
+container.
+
+    @@ITEM@@
+
+You are already on the work branch. Stay on it; do not touch @@BASE_BRANCH@@ and do
+not edit PLAN.md. Never weaken, skip or delete tests or checks to get green.
+Commit; if a pull request is already open for this branch, push to it,
+otherwise just commit — the loop pushes and opens the PR. Then stop.
+
+--- OUTPUT (tail) ---
+@@PR@@
+--- END OUTPUT ---

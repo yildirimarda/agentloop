@@ -354,7 +354,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Skills (.agents/skills/<: skill_field | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skill_problems | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skills_list | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
-| inv:Skills (.agents/skills/<: skills_present | behaviour | modes |  | open |  |
+| inv:Skills (.agents/skills/<: skills_present | behaviour | modes | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: item_begin | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: item_end | behaviour | history | history.Append, TestAppendWritesTheHeaderOnceAndCleansTheText | ported |  |
@@ -379,7 +379,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Selftest: verify a profi: selftest_one | behaviour | doctor |  | open |  |
 | inv:Preflight: graph_sync | behaviour | doctor |  | open |  |
 | inv:Preflight: graph_context | behaviour | doctor |  | open |  |
-| inv:Preflight: graph_section | behaviour | doctor |  | open |  |
+| inv:Preflight: graph_section | behaviour | doctor | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Preflight: stream_view | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: session_tokens | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: repeat_tail | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
@@ -417,7 +417,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: stop_for_flagged_pr | behaviour | plan |  | open |  |
 | inv:Per-item routing: new_work_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: tick_item_on_branch | behaviour | plan | gitx tests | ported |  |
-| inv:Per-item routing: prompt_nudge | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_nudge | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: nudge_uncommitted | behaviour | plan |  | open |  |
 | inv:Per-item routing: restore_lockfile_drift | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: rebase_if_pr_merged | behaviour | plan | gitx tests | ported |  |
@@ -432,31 +432,31 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: _clean_job_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: _ci_fail_log_once | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
 | inv:Per-item routing: ci_fail_log | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
-| inv:Per-item routing: prompt_ci_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_ci_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: await_merge_and_autofix | behaviour | plan |  | open |  |
-| inv:Per-item routing: prompt_conflict | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_conflict | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: sync_pr_branch | behaviour | plan |  | open |  |
-| inv:Per-item routing: prompt_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: push_after_fix | behaviour | plan |  | open |  |
 | inv:Per-item routing: verify_gate | behaviour | plan |  | open |  |
-| inv:Per-item routing: prompt_item_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_item_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: item_verify_gate | behaviour | plan |  | open |  |
-| inv:Per-item routing: prompt_host_verify_fix | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_host_verify_fix | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: host_verify_gate | behaviour | plan |  | open |  |
-| inv:Per-item routing: prompt_pr_review | behaviour | plan |  | open |  |
+| inv:Per-item routing: prompt_pr_review | behaviour | plan | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Per-item routing: review_session | behaviour | plan |  | open |  |
 | inv:Per-item routing: open_pr_from_bash | behaviour | plan |  | open |  |
 | inv:Per-item routing: show_plan_additions | behaviour | plan |  | open |  |
 | inv:Per-item routing: show_new_skills | behaviour | plan |  | open |  |
-| inv:Prompt fragments: skill_load_line | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: learn_clause | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: discovery_clause | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: prompt_init | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: prompt_replan | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: branch_clause | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: prompt_item | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: skill_load_line | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: learn_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: discovery_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: prompt_init | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: prompt_replan | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: branch_clause | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Prompt fragments: prompt_item | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: watch_issues | behaviour | oneoff |  | open |  |
-| inv:Prompt fragments: prompt_lint | behaviour | oneoff |  | open |  |
+| inv:Prompt fragments: prompt_lint | behaviour | oneoff | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:Prompt fragments: do_lint_plan | behaviour | oneoff |  | open |  |
 | inv:Prompt fragments: do_replan | behaviour | oneoff |  | open |  |
 | inv:Text from GitHub (issues: trusted_association | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
@@ -465,8 +465,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Text from GitHub (issues: remote_head | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: pr_comment_count | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
 | inv:Text from GitHub (issues: ensure_closes_issue | behaviour | github | ghx tests (wait, CI log, text) | ported |  |
-| inv:Text from GitHub (issues: prompt_issue | behaviour | github |  | open |  |
-| inv:Text from GitHub (issues: prompt_review | behaviour | github |  | open |  |
+| inv:Text from GitHub (issues: prompt_issue | behaviour | github | prompts_test.go (compared with the bash functions) | ported |  |
+| inv:Text from GitHub (issues: prompt_review | behaviour | github | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:One-off flow shared by -: run_oneoff | behaviour | oneoff |  | open |  |
 | inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff | gitx tests | ported |  |
 | inv:One-shot modes: keep_awake_start | behaviour | oneoff |  | open |  |

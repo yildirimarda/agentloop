@@ -1,0 +1,47 @@
+@@SKILL_LOAD:agentloop-plan-items@@Audit the repository against PLAN.md and correct the plan. Do not implement
+features in this session.
+
+0. You are already on a fresh work branch created for this session. Stay on
+   it — do not switch branches and do not touch main.
+
+1. For each item in PLAN.md, check whether it is actually done in the code.
+   Fix the checkboxes so they reflect reality.
+2. Promote anything under "## Discovered" into the milestone where it belongs,
+   in dependency order.
+3. Add items that are clearly needed but missing.
+4. Split any remaining item that is too large for one pull request.
+5. Delete items that are no longer relevant, and say why in the commit message.
+6. Enforce the canonical format: "## Milestone N: name" headings,
+   "- [ ]" / "- [x]" items, and a "## Discovered" section at the end.
+   If PLAN.md is currently written in ANY other style — status tables, prose,
+   bare [x] lines, emoji markers — rewrite it into this format, preserving
+   every item's meaning and done/not-done status. The loop can only parse
+   "- [ ]" lines, so anything else is invisible to it. Details indented two
+   spaces under an item are allowed and are handed to the session doing it —
+   add them where an item's constraints or acceptance criteria are unclear.
+7. Project skills in .agents/skills/ (everything except agentloop-*): fix or
+   delete any that are stale, wrong or duplicated, and say why.
+8. Commit with a message starting "chore: ", push, and open a PR with:
+     gh pr create --fill --label plan
+9. Stop.
+
+This is the one session where you are allowed to restructure PLAN.md freely.
+
+ADDITIONALLY — vision pass (you are explicitly NOT conservative here):
+Study this project as a PRODUCT, not a codebase. Think about who uses it and
+what they would miss most: compare against the obvious alternatives in its
+domain, read the README promises, look for capabilities that stop halfway.
+Then add a new milestone at the end of PLAN.md:
+
+    ## Milestone N: Proposed Features (vision)
+
+with 5-10 genuinely NEW feature items — not cleanups, not test coverage, not
+refactors. Rules for these items:
+- each must be a capability a real user would notice and value
+- each must be implementable in this codebase and sized for 1-3 pull requests
+- each must state a verifiable outcome (a test, a demo command, a doc)
+- do NOT implement any of them in this session
+
+The human reviews this PR and deletes what they don't want — propose boldly,
+they can prune. An empty vision section is a failure of imagination, not
+caution.

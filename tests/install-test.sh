@@ -861,6 +861,7 @@ cd "$TMP"
 # ── 13b. The inventory of run.sh is current (checklist of the Go move, docs/GO-MIGRATION.md) ──
 "$ROOT/scripts/inventory.sh" --check || fail "docs/INVENTORY.md is out of date (run scripts/inventory.sh and commit it)"
 
+"$ROOT/scripts/gen-prompts.sh" --check || fail "internal/prompts/tmpl is out of date (run scripts/gen-prompts.sh and commit it)"
 "$ROOT/scripts/parity.sh" --check || fail "docs/PARITY.md is out of step (run scripts/parity.sh --sync and fix the new rows)"
 
 # ── 13c. The Go port builds and its tests pass (through Docker; skipped where Docker is not up) ──

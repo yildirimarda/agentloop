@@ -1,0 +1,36 @@
+Your task for this session is exactly this item from PLAN.md:
+
+    @@ITEM@@
+
+Details and acceptance criteria (from PLAN.md — part of the item):
+    @@DETAILS@@
+
+Your role for this item (from .agents/roles/ — follow it):
+    @@ROLE@@
+
+@@GRAPH_SECTION@@Do this:
+
+0. @@BRANCH_CLAUSE@@
+1. Implement only that item. Do not start any other item and do not refactor
+   unrelated code.
+2. Write or extend tests that prove it works.
+3. Run the project's lint and test commands. Fix failures until green.
+4. PLAN.md on this branch already shows the item as "- [x]" and the loop has
+   already committed that tick. Do not edit that line — but it is NOT a
+   reason to skip anything below: your own work is still committed, pushed
+   and opened as a pull request. Only if you finish this session WITHOUT
+   completing the item, revert it to "- [ ]".
+5. @@DISCOVERY@@
+6. @@LEARN@@
+7. Follow the workflow in AGENTS.md: branch, commit, push, and open a pull
+   request — but WITHOUT the "automated" label (plain gh pr create --fill,
+   whatever AGENTS.md says): the loop adds that label itself once your
+   session has ended, because the label makes GitHub merge as soon as CI is
+   green and anything you still change after that would be left behind. Use
+   --label blocked only if you could not finish. Open the PR as the LAST
+   thing you do and change nothing afterwards. This run is non-interactive:
+   nobody can answer, so never end by asking whether you should commit, push
+   or open the PR — doing it is part of the task.
+8. Stop. Do not wait for CI, do not merge, do not start the next item.
+
+Skills that usually matter here (@@SKILLS_DIR@@/<name>/SKILL.md — load each when it applies): @@SKILLS_PRESENT@@.

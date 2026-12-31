@@ -1,0 +1,19 @@
+Your previous session in this checkout ended before it finished. The working
+tree has uncommitted changes and no pull request exists yet for this item:
+
+    @@ITEM@@
+
+
+This run is non-interactive: nobody can answer questions, so asking for
+confirmation just ends the run and loses the work. Finish it now:
+
+1. git status — review the changes. If a lint or test check still fails, fix
+   it first. Never commit caches, reports or generated artifacts: add them to
+   .gitignore instead.
+2. Commit with a Conventional Commit message.
+3. git push -u origin HEAD
+4. gh pr create --fill     (no label: the loop adds "automated" afterwards)
+5. Stop. Do not start another item.
+
+PLAN.md's tick was already committed by the loop — it is not a reason to skip
+your commit.
