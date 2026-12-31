@@ -14,25 +14,26 @@ import (
 
 // prepare does what run.sh does between its argument loop and its first mode:
 // the profile defaults, then the validation of every value.
-func prepare(o *cli.Options, s *config.Settings, errw io.Writer) error {
+func prepare(o *cli.Options, s *config.Settings, errw io.Writer) (profile string, fromStamp bool, err error) {
 	if !engine.Valid(s.Get("ENGINE")) {
-		return fmt.Errorf("unknown engine: '%s' (use opencode, claude or codex)", s.Get("ENGINE"))
+		return "", false, fmt.Errorf("unknown engine: '%s' (use opencode, claude or codex)", s.Get("ENGINE"))
 	}
-	if _, _, err := s.ApplyProfile(".", errw); err != nil {
-		return err
+	profile, fromStamp, err = s.ApplyProfile(".", errw)
+	if err != nil {
+		return "", false, err
 	}
 	if err := o.Validate(s); err != nil {
-		return err
+		return "", false, err
 	}
 	for _, k := range []string{"RPM", "RPD", "TPM", "TPD", "ITPM", "OTPM"} {
 		if s.Get(k) != "0" {
 			if _, err := exec.LookPath("jq"); err != nil {
-				return fmt.Errorf("rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or leave the limits at 0")
+				return "", false, fmt.Errorf("rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or leave the limits at 0")
 			}
 			break
 		}
 	}
-	return nil
+	return profile, fromStamp, nil
 }
 
 // dryRun is --next: what the loop would do, without doing it.

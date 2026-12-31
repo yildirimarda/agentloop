@@ -47,7 +47,7 @@ func TestHandlesOnlyWhatItServes(t *testing.T) {
 		}
 	}
 	// malformed input and modes not ported yet stay on bash
-	for _, a := range [][]string{{"--doctor"}, {"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
+	for _, a := range [][]string{{"--task"}, {"--save", "MODEL"}, {"--bogus"}, {"--set", "NOPE=1"}} {
 		if rc, _, _ := call(append([]string{"--handles"}, a...)...); rc != 1 {
 			t.Errorf("%v must stay on bash, rc=%d", a, rc)
 		}
@@ -108,14 +108,6 @@ func TestNextShowsThePlan(t *testing.T) {
 	}
 	if rc, _, errw = call("--next", "--rpm", "x"); rc != 1 || errw != "error: RPM must be a whole number (got 'x')\n" {
 		t.Fatalf("a bad value must be refused before anything runs: rc=%d err=%q", rc, errw)
-	}
-}
-
-func TestOtherModesAreNotImplementedYet(t *testing.T) {
-	inTempDir(t)
-	rc, _, errw := call("--doctor")
-	if rc != 2 || !strings.Contains(errw, "not implemented") {
-		t.Fatalf("rc=%d err=%q", rc, errw)
 	}
 }
 

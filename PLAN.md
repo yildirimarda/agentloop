@@ -287,7 +287,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Port `--coverage` and `--skills`
   - the shim hands both to the binary; checked against the bash output on fixture projects, exit codes included
   - the shim now hands these modes to the binary under `AGENTLOOP_IMPL=go`
-- [ ] Port the host preconditions (optional, after the cutover: `--doctor`, `--build` and `--selftest` stay on the bash code, which ships as `run-legacy.sh`, until this item moves them): `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
+- [x] Port the host preconditions: `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
   - checks run through `execx` so tests use the same stubs as loop-test
 
 ### Infrastructure

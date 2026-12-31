@@ -20,7 +20,7 @@ var version = "dev"
 
 // modes lists what this binary implements, for humans and for the progress table
 // of the test suite. The shim in run.sh relies on --handles, not on this list.
-var modes = []string{"--help", "--save", "--next", "--stats", "--report", "--skills", "--coverage", "--task", "--issue", "--address-review", "--replan", "--init", "--lint-plan", "--github-setup", "--watch-issues", "--reindex", "--stop", "(plan loop)"}
+var modes = []string{"--help", "--save", "--next", "--stats", "--report", "--skills", "--coverage", "--task", "--issue", "--address-review", "--replan", "--init", "--lint-plan", "--github-setup", "--watch-issues", "--reindex", "--stop", "--doctor", "--build", "--selftest", "(plan loop)"}
 
 // parse reads a run.sh command line against fresh settings (the environment and
 // .agentloop.local are applied by the caller that needs them).
@@ -34,7 +34,7 @@ func parse(args []string, s *config.Settings) (*cli.Options, error) {
 
 // served says whether this binary implements what the parsed command line asks for.
 func served(o *cli.Options) bool {
-	return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" || o.Mode == "stats" || o.Mode == "report" || o.Mode == "skills" || o.Mode == "coverage" || o.Mode == "stop" || loopModes[o.Mode]
+	return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" || o.Mode == "stats" || o.Mode == "report" || o.Mode == "skills" || o.Mode == "coverage" || o.Mode == "stop" || o.Mode == "doctor" || o.Mode == "build" || o.Mode == "selftest" || loopModes[o.Mode]
 }
 
 // handles says whether this binary serves exactly this command line. The shim in
@@ -84,7 +84,8 @@ func run(args []string, out, errw io.Writer) int {
 		}
 		return 0
 	}
-	if err := prepare(o, s, errw); err != nil {
+	profile, fromStamp, err := prepare(o, s, errw)
+	if err != nil {
 		fmt.Fprintf(errw, "error: %v\n", err)
 		return 1
 	}
@@ -96,6 +97,8 @@ func run(args []string, out, errw io.Writer) int {
 		return 0
 	}
 	switch o.Mode {
+	case "doctor", "build", "selftest":
+		return runHostModes(o, s, profile, fromStamp, out, errw)
 	case "stop":
 		_ = os.MkdirAll("logs", 0o755)
 		_ = os.WriteFile("logs/.stop-request", nil, 0o644)
