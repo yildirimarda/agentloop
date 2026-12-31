@@ -5,6 +5,9 @@
 
 FROM ubuntu:24.04
 
+# a failing `curl | bash` must fail the build, not fall through to whatever the distro ships
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ENV DEBIAN_FRONTEND=noninteractive
 ARG TF_VERSION=1.9.8
 

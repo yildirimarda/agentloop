@@ -41,21 +41,20 @@ func (c *Client) LabelsOK(pr string) ([]string, bool) {
 	return lines(strings.TrimRight(s, "\n")), ok
 }
 
-// FilesOK and FilePathsOK are Files and FilePaths with the success of the call.
+// FilesOK and FilePathsOK read the changed files of a PR with the success of the call. They use the pulls
+// API, paginated: `gh pr view --json files` stops at the API's first page and names only the new path of
+// a rename, so a big PR or a file moved out of a HUMAN_PATHS directory could pass unseen. A renamed file is
+// listed under both its new and its old path.
 func (c *Client) FilesOK(pr string) ([]File, bool) {
-	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", filesQuery)
-	fs := parseFiles(s)
-	return fs, ok && len(fs) < maxFiles
+	s, ok := c.gh("api", "repos/{owner}/{repo}/pulls/"+pr+"/files?per_page=100", "--paginate", "--jq", filesAPIQuery)
+	return parseFiles(s), ok
 }
 
-// maxFiles is where `gh pr view --json files` may stop listing (the API pages at 100): a PR that big is
-// not seen whole, so the checks that need every file fail closed and hold it.
-const maxFiles = 100
+const filesAPIQuery = `.[] | "\(.additions)\t\(.deletions)\t\(.filename)"`
 
 func (c *Client) FilePathsOK(pr string) ([]string, bool) {
-	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
-	ps := lines(strings.TrimRight(s, "\n"))
-	return ps, ok && len(ps) < maxFiles
+	s, ok := c.gh("api", "repos/{owner}/{repo}/pulls/"+pr+"/files?per_page=100", "--paginate", "--jq", ".[] | .filename, (.previous_filename // empty)")
+	return lines(strings.TrimRight(s, "\n")), ok
 }
 
 // HeadRef, URL, Title, Body, State and HeadSHA read one field of a PR.

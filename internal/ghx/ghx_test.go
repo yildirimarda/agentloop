@@ -1,7 +1,6 @@
 package ghx
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -312,17 +311,18 @@ func TestCommentCountAndCloses(t *testing.T) {
 	}
 }
 
-func TestHugePRsAreNotSeenWhole(t *testing.T) {
-	var b strings.Builder
-	for i := 0; i < 100; i++ {
-		b.WriteString("1\t0\tf" + strconv.Itoa(i) + ".go\n")
+func TestFilesComeFromThePaginatedPullsAPI(t *testing.T) {
+	var seen string
+	c, _ := newClient(func(call string) (string, int) {
+		seen = call
+		return "1\t0\ta.go\n", 0
+	})
+	fs, ok := c.FilesOK("7")
+	if !ok || len(fs) != 1 || !strings.Contains(seen, "pulls/7/files") || !strings.Contains(seen, "--paginate") {
+		t.Fatalf("%v %v %q", fs, ok, seen)
 	}
-	c, _ := newClient(func(string) (string, int) { return b.String(), 0 })
-	if _, ok := c.FilesOK("7"); ok {
-		t.Fatal("100 files may be only the first page: the PR must not count as fully seen")
-	}
-	c2, _ := newClient(func(string) (string, int) { return "1\t0\ta.go\n", 0 })
-	if fs, ok := c2.FilesOK("7"); !ok || len(fs) != 1 {
-		t.Fatalf("%v %v", fs, ok)
+	c.FilePathsOK("7")
+	if !strings.Contains(seen, "previous_filename") {
+		t.Fatalf("a renamed file's old path must be read too: %q", seen)
 	}
 }

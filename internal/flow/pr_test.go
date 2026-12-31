@@ -54,6 +54,16 @@ func newPR(t *testing.T, st *ghState) (*PR, *[]string) {
 			return execx.Result{Stdout: st.body + "\n"}
 		case strings.Contains(call, "additions"):
 			return execx.Result{Stdout: st.files}
+		case strings.Contains(call, "pulls/") && strings.Contains(call, "/files") && strings.Contains(call, "previous_filename"):
+			var ps []string
+			for _, l := range strings.Split(strings.TrimSpace(st.files), "\n") {
+				if p := strings.SplitN(l, "\t", 3); len(p) == 3 {
+					ps = append(ps, p[2])
+				}
+			}
+			return execx.Result{Stdout: strings.Join(ps, "\n") + "\n"}
+		case strings.Contains(call, "pulls/") && strings.Contains(call, "/files"):
+			return execx.Result{Stdout: st.files}
 		case strings.Contains(call, "files[].path"):
 			var ps []string
 			for _, l := range strings.Split(strings.TrimSpace(st.files), "\n") {
