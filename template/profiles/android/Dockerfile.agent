@@ -10,7 +10,8 @@
 # for arm64 (below) and Gradle is told to use it. Pin versions with --build-arg.
 # No emulator (see docs/SETUP.md, Manual verification).
 
-FROM ubuntu:24.04
+# pinned by digest (ubuntu:24.04): rebuilds are reproducible; bump it deliberately
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # a failing `curl | bash` must fail the build, not fall through to whatever the distro ships
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]

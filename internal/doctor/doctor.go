@@ -155,6 +155,9 @@ func (d *Doctor) hostChecks() (dockerOK bool) {
 			ver = v[2]
 		}
 		d.ok("git %s", ver)
+		if gitOlderThan(ver, 2, 31) {
+			d.warnf("git %s is older than 2.31: the loop cannot make its own git calls ignore a planted .git/config (GIT_CONFIG_COUNT); update git", ver)
+		}
 	} else {
 		d.failf("git not found")
 	}
@@ -916,4 +919,18 @@ func stripJSONC(b []byte) []byte {
 		res = append(res, c)
 	}
 	return res
+}
+
+// gitOlderThan reports whether a version like "2.39.5" or "2.39.5 (Apple Git-154)" is below major.minor.
+func gitOlderThan(ver string, major, minor int) bool {
+	parts := strings.SplitN(ver, ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	a, err1 := strconv.Atoi(parts[0])
+	b, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return a < major || (a == major && b < minor)
 }
