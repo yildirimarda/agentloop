@@ -283,3 +283,18 @@ func TestAGhFailureHoldsThePRInsteadOfMergingIt(t *testing.T) {
 		t.Fatal("an unknown size must hold the PR")
 	}
 }
+
+func TestTrustedPathsAreAlwaysHeld(t *testing.T) {
+	st := &ghState{files: "1\t0\tsrc/a.go\n2\t0\tDockerfile.agent\n"}
+	p, _ := newPR(t, st)
+	p.MaxLines = 0
+	p.HumanPaths = ""
+	if !p.RiskHold("7") || !strings.Contains(p.HoldWhy, "Dockerfile.agent") || !strings.Contains(p.HoldWhy, "host trusts") {
+		t.Fatalf("a change to Dockerfile.agent must be held even with HUMAN_PATHS empty: %q", p.HoldWhy)
+	}
+	st2 := &ghState{files: "1\t0\tsrc/a.go\n2\t0\ttemplate/Dockerfile.agent\n"}
+	p2, _ := newPR(t, st2)
+	if p2.RiskHold("7") {
+		t.Fatalf("a nested template file is not a root file of the project: %q", p2.HoldWhy)
+	}
+}
