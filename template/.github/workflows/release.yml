@@ -31,7 +31,7 @@ jobs:
     outputs:
       pr: ${{ steps.rp.outputs.pr }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
         id: rp
         with:
           # A PAT (AUTOMERGE_TOKEN), not GITHUB_TOKEN: PRs opened by the
