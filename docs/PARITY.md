@@ -39,12 +39,12 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Show the task position (TASK i/N) in task results and when a run stops or is interrupted | behaviour | loop |  | open |  |
 | plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop |  | open |  |
 | plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config | TestParseLocal | ported |  |
-| plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config |  | open |  |
+| plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config | cli.Parse, TestSettingFlags | ported |  |
 | plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
 | plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits |  | open |  |
 | plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits |  | open |  |
 | plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop |  | open |  |
-| plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop |  | open |  |
+| plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop | TestResumeForms (parsing only; the resume flow is the plan loop item) | ported |  |
 | plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch |  | open |  |
 | plan: Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `do | behaviour | config |  | open |  |
 | plan: Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for the | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -99,89 +99,89 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time | behaviour | watch |  | open |  |
 | plan: Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to | docs | - |  | not-moving | documentation; rewritten by the documentation item |
-| inv:Flags: --add-check | behaviour | args |  | open |  |
-| inv:Flags: --address-review | behaviour | args |  | open |  |
-| inv:Flags: --against | behaviour | args |  | open |  |
-| inv:Flags: --ambitious | behaviour | args |  | open |  |
-| inv:Flags: --auto-replan | behaviour | args |  | open |  |
-| inv:Flags: --base-branch | behaviour | args |  | open |  |
-| inv:Flags: --build | behaviour | args |  | open |  |
-| inv:Flags: --ci-retries | behaviour | args |  | open |  |
-| inv:Flags: --continue-on-blocked | behaviour | args |  | open |  |
-| inv:Flags: --coverage | behaviour | args |  | open |  |
-| inv:Flags: --discover | behaviour | args |  | open |  |
-| inv:Flags: --doctor | behaviour | args |  | open |  |
-| inv:Flags: --emulator | behaviour | args |  | open |  |
-| inv:Flags: --escalate-model | behaviour | args |  | open |  |
-| inv:Flags: --fallback-models | behaviour | args |  | open |  |
-| inv:Flags: --git-guard | behaviour | args |  | open |  |
-| inv:Flags: --github-setup | behaviour | args |  | open |  |
-| inv:Flags: --graph | behaviour | args |  | open |  |
-| inv:Flags: --graph-budget | behaviour | args |  | open |  |
-| inv:Flags: --graph-context | behaviour | args |  | open |  |
-| inv:Flags: --headroom | behaviour | args |  | open |  |
-| inv:Flags: --image | behaviour | args |  | open |  |
-| inv:Flags: --init | behaviour | args |  | open |  |
-| inv:Flags: --issue | behaviour | args |  | open |  |
-| inv:Flags: --itpm | behaviour | args |  | open |  |
-| inv:Flags: --keep-awake | behaviour | args |  | open |  |
-| inv:Flags: --learn | behaviour | args |  | open |  |
-| inv:Flags: --lint-plan | behaviour | args |  | open |  |
-| inv:Flags: --list-checks | behaviour | args |  | open |  |
-| inv:Flags: --max-cost | behaviour | args |  | open |  |
-| inv:Flags: --max-growth | behaviour | args |  | open |  |
-| inv:Flags: --next | behaviour | args |  | open |  |
-| inv:Flags: --no-ambitious | behaviour | args |  | open |  |
-| inv:Flags: --no-auto-replan | behaviour | args |  | open |  |
-| inv:Flags: --no-continue-on-blocked | behaviour | args |  | open |  |
-| inv:Flags: --no-discover | behaviour | args |  | open |  |
-| inv:Flags: --no-git-guard | behaviour | args |  | open |  |
-| inv:Flags: --no-graph | behaviour | args |  | open |  |
-| inv:Flags: --no-graph-context | behaviour | args |  | open |  |
-| inv:Flags: --no-headroom | behaviour | args |  | open |  |
-| inv:Flags: --no-keep-awake | behaviour | args |  | open |  |
-| inv:Flags: --no-learn | behaviour | args |  | open |  |
-| inv:Flags: --no-notify | behaviour | args |  | open |  |
-| inv:Flags: --no-rate-cache | behaviour | args |  | open |  |
-| inv:Flags: --no-wait | behaviour | args |  | open |  |
-| inv:Flags: --notify | behaviour | args |  | open |  |
-| inv:Flags: --otpm | behaviour | args |  | open |  |
-| inv:Flags: --profile | behaviour | args |  | open |  |
-| inv:Flags: --rate-cache | behaviour | args |  | open |  |
-| inv:Flags: --reindex | behaviour | args |  | open |  |
-| inv:Flags: --remove-check | behaviour | args |  | open |  |
-| inv:Flags: --replan | behaviour | args |  | open |  |
-| inv:Flags: --report | behaviour | args |  | open |  |
-| inv:Flags: --resume | behaviour | args |  | open |  |
-| inv:Flags: --retry-errors | behaviour | args |  | open |  |
-| inv:Flags: --retry-wait | behaviour | args |  | open |  |
-| inv:Flags: --review | behaviour | args |  | open |  |
-| inv:Flags: --rpd | behaviour | args |  | open |  |
-| inv:Flags: --rpm | behaviour | args |  | open |  |
-| inv:Flags: --save | behaviour | args | loop-test 64 (--save); TestParseSaveArgs, TestSave*, TestHandlesOnlyWhatItServes | ported |  |
-| inv:Flags: --selftest | behaviour | args |  | open |  |
-| inv:Flags: --set | behaviour | args |  | open |  |
-| inv:Flags: --skills | behaviour | args |  | open |  |
-| inv:Flags: --small-model | behaviour | args |  | open |  |
-| inv:Flags: --stall-timeout | behaviour | args |  | open |  |
-| inv:Flags: --stats | behaviour | args |  | open |  |
-| inv:Flags: --stop | behaviour | args |  | open |  |
-| inv:Flags: --task | behaviour | args |  | open |  |
-| inv:Flags: --tests | behaviour | args |  | open |  |
-| inv:Flags: --timeout | behaviour | args |  | open |  |
-| inv:Flags: --tpd | behaviour | args |  | open |  |
-| inv:Flags: --tpm | behaviour | args |  | open |  |
-| inv:Flags: --trust-input | behaviour | args |  | open |  |
-| inv:Flags: --verify | behaviour | args |  | open |  |
-| inv:Flags: --wait | behaviour | args |  | open |  |
-| inv:Flags: --watch | behaviour | args |  | open |  |
-| inv:Flags: --watch-issues | behaviour | args |  | open |  |
-| inv:Flags: --xcode | behaviour | args |  | open |  |
-| inv:Flags: -e/--engine | behaviour | args |  | open |  |
-| inv:Flags: -f/--file | behaviour | args |  | open |  |
-| inv:Flags: -h/--help | behaviour | args |  | open |  |
-| inv:Flags: -m/--model | behaviour | args |  | open |  |
-| inv:Flags: -n/--tasks | behaviour | args |  | open |  |
+| inv:Flags: --add-check | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --address-review | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --against | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --ambitious | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --auto-replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --base-branch | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --build | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --ci-retries | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --continue-on-blocked | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --coverage | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --discover | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --doctor | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --emulator | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --escalate-model | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --fallback-models | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --git-guard | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --github-setup | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --graph | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --graph-budget | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --graph-context | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --headroom | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --image | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --init | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --issue | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --itpm | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --keep-awake | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --learn | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --lint-plan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --list-checks | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --max-cost | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --max-growth | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --next | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-ambitious | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-auto-replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-continue-on-blocked | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-discover | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-git-guard | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-graph | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-graph-context | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-headroom | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-keep-awake | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-learn | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-notify | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-rate-cache | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --no-wait | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --notify | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --otpm | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --profile | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --rate-cache | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --reindex | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --remove-check | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --report | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --resume | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --retry-errors | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --retry-wait | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --review | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --rpd | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --rpm | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --save | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --selftest | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --set | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --skills | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --small-model | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --stall-timeout | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --stats | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --stop | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --task | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --tests | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --timeout | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --tpd | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --tpm | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --trust-input | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --verify | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --wait | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --watch | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --watch-issues | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --xcode | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: -e/--engine | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: -f/--file | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: -h/--help | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: -m/--model | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: -n/--tasks | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Settings: AMBITIOUS = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
 | inv:Settings: AUTO_REPLAN = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
 | inv:Settings: BASE_BRANCH = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
@@ -338,8 +338,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: working tree is not clean — commit or stash before starting a run. | behaviour | session |  | open |  |
 | inv:Messages: working tree is not clean — commit or stash first (the lint session must not mix with your changes). | behaviour | session |  | open |  |
 | inv:Settings: .agentloop.loc: apply_setting | behaviour | config | Settings.Apply, TestApply | ported |  |
-| inv:Settings: .agentloop.loc: usage | behaviour | args |  | open |  |
-| inv:Argument parsing: _gh_set_action | behaviour | args |  | open |  |
+| inv:Settings: .agentloop.loc: usage | behaviour | args | cli.Usage, TestUsageMatchesRunSh, TestHelpIsTheRunShUsage | ported |  |
+| inv:Argument parsing: _gh_set_action | behaviour | args | cli.Parse, TestWatchIssuesKeepsTheOtherArguments | ported |  |
 | inv:Helpers: die | behaviour | exec |  | open |  |
 | inv:Helpers: info | behaviour | exec |  | open |  |
 | inv:Helpers: rule | behaviour | exec |  | open |  |

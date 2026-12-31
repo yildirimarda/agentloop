@@ -100,33 +100,15 @@ func ParseLocal(r io.Reader) (*Local, error) {
 // KV is one KEY=VALUE pair.
 type KV struct{ Key, Value string }
 
-// ParseSaveArgs recognises an invocation made only of `--save KEY=VALUE` pairs with
-// known keys. Anything else (a malformed pair, an unknown key, another flag) is not
-// handled here: the bash code reports those errors.
-func ParseSaveArgs(args []string) ([]KV, bool) {
-	if len(args) == 0 || len(args)%2 != 0 {
-		return nil, false
-	}
-	var kvs []KV
-	for i := 0; i < len(args); i += 2 {
-		if args[i] != "--save" {
-			return nil, false
-		}
-		k, v, ok := strings.Cut(args[i+1], "=")
-		if !ok || !IsKey(k) {
-			return nil, false
-		}
-		kvs = append(kvs, KV{k, TrimValue(v)})
-	}
-	return kvs, true
-}
-
 // Save writes the pairs to dir/.agentloop.local: an existing line for the key is
 // replaced (it is removed and the new one appended), other lines stay, and the
 // result is announced like run.sh does.
 func Save(dir string, kvs []KV, out io.Writer) error {
 	path := filepath.Join(dir, LocalFile)
 	for _, kv := range kvs {
+		if !IsKey(kv.Key) {
+			return fmt.Errorf("unknown setting '%s' (known: %s)", kv.Key, strings.Join(Keys, " "))
+		}
 		kv.Value = TrimValue(kv.Value)
 		var kept []string
 		if b, err := os.ReadFile(path); err == nil {
