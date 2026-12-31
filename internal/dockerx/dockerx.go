@@ -42,8 +42,9 @@ func (c Config) RunArgs(args ...string) []string {
 	a = append(a, "-v", "agent-claude-home:/home/agent/.claude")
 	opt("-v", c.SkillsMount)
 	opt("-v", c.GuardMount)
-	a = append(a, "-e", "OPENROUTER_API_KEY="+c.OpenRouterKey, "-e", "ANTHROPIC_API_KEY="+c.AnthropicKey,
-		"-e", "CODEX_API_KEY="+c.CodexKey, "-e", "NVIDIA_API_KEY="+c.NvidiaKey, "-e", "GH_TOKEN="+c.GHToken)
+	// the keys travel through the environment of the docker client ("-e NAME" takes the value from it), not through
+	// the argument list, where any local user could read them with ps
+	a = append(a, "-e", "OPENROUTER_API_KEY", "-e", "ANTHROPIC_API_KEY", "-e", "CODEX_API_KEY", "-e", "NVIDIA_API_KEY", "-e", "GH_TOKEN")
 	if c.OCConfig != "" {
 		a = append(a, "-e", "OPENCODE_CONFIG_CONTENT="+c.OCConfig)
 	}
@@ -52,6 +53,17 @@ func (c Config) RunArgs(args ...string) []string {
 	}
 	a = append(a, "-e", "GH_PROMPT_DISABLED=1", "-e", "GH_NO_UPDATE_NOTIFIER=1", "-e", "GRAPHIFY_QUERY_LOG_DISABLE=1", c.Image)
 	return append(a, args...)
+}
+
+// Env is the environment entries the docker client needs for RunArgs: the keys and tokens.
+func (c Config) Env() []string {
+	return []string{"OPENROUTER_API_KEY=" + c.OpenRouterKey, "ANTHROPIC_API_KEY=" + c.AnthropicKey, "CODEX_API_KEY=" + c.CodexKey,
+		"NVIDIA_API_KEY=" + c.NvidiaKey, "GH_TOKEN=" + c.GHToken}
+}
+
+// Cmd is the docker command for one run of args in the image, secrets in its environment.
+func (c Config) Cmd(args ...string) execx.Cmd {
+	return execx.Cmd{Name: "docker", Args: c.RunArgs(args...), Env: c.Env()}
 }
 
 // Docker runs commands in the container.
@@ -63,12 +75,14 @@ type Docker struct {
 
 // InContainer is in_container: docker run with the project mounted, the keys and the gh token set.
 func (d *Docker) InContainer(args ...string) execx.Result {
-	return d.Run.Run(execx.Cmd{Name: "docker", Args: d.Cfg.RunArgs(args...)})
+	return d.Run.Run(d.Cfg.Cmd(args...))
 }
 
 // InContainerCombined is in_container with `2>&1`: the program's standard error comes back in Stdout, in order.
 func (d *Docker) InContainerCombined(args ...string) execx.Result {
-	return d.Run.Run(execx.Cmd{Name: "docker", Args: d.Cfg.RunArgs(args...), Merge: true})
+	c := d.Cfg.Cmd(args...)
+	c.Merge = true
+	return d.Run.Run(c)
 }
 
 // GH is gh_c: all GitHub traffic goes through the container, which holds the token.

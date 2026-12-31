@@ -60,6 +60,15 @@ func TestRunArgsAgainstBash(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		want := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+		for i := 1; i < len(want); i++ { // the bash loop put the values on the command line, the Go loop takes them from the environment
+			if want[i-1] == "-e" {
+				for _, k := range []string{"OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "NVIDIA_API_KEY", "GH_TOKEN"} {
+					if strings.HasPrefix(want[i], k+"=") {
+						want[i] = k
+					}
+				}
+			}
+		}
 		if got := c.RunArgs("git", "status", "a b"); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n go: %q\nbash: %q", name, got, want)
 		}
@@ -158,5 +167,24 @@ func TestImageHashes(t *testing.T) {
 	h, err := DockerfileHash(f, dir) // git fails in the fake: md5 of the file
 	if err != nil || h != fmt.Sprintf("%x", md5.Sum([]byte("FROM x\n"))) {
 		t.Fatalf("%q %v", h, err)
+	}
+}
+
+func TestKeysTravelThroughTheEnvironmentNotTheArguments(t *testing.T) {
+	c := full()
+	cmd := c.Cmd("git", "status")
+	if strings.Contains(strings.Join(cmd.Args, " "), "gh") && strings.Contains(strings.Join(cmd.Args, " "), "GH_TOKEN=gh") {
+		t.Fatal("a token is on the command line")
+	}
+	for _, a := range cmd.Args {
+		for _, secret := range []string{"=or", "=an", "=cx", "=nv", "=gh"} {
+			if strings.HasSuffix(a, "_KEY"+secret) || strings.HasSuffix(a, "TOKEN"+secret) {
+				t.Fatalf("a secret is in the arguments: %s", a)
+			}
+		}
+	}
+	env := strings.Join(cmd.Env, " ")
+	if !strings.Contains(env, "GH_TOKEN=gh") || !strings.Contains(env, "OPENROUTER_API_KEY=or") {
+		t.Fatalf("%s", env)
 	}
 }

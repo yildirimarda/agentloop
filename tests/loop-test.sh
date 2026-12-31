@@ -56,7 +56,13 @@ export PATH="$STUBS:$PATH"
 cat > "$STUBS/docker" <<'STUB'
 #!/usr/bin/env bash
 # docker stub — see tests/loop-test.sh
-echo "docker $*" >> "$FAKE_STATE/docker_calls"
+# the keys reach docker through its environment ("-e NAME"); the log shows them as NAME=value, as before
+_logged=() _prev=""
+for _a in "$@"; do
+  if [[ "$_prev" == -e && "$_a" != *=* ]]; then _a="$_a=${!_a:-}"; fi
+  _logged+=("$_a"); _prev="$_a"
+done
+echo "docker ${_logged[*]}" >> "$FAKE_STATE/docker_calls"
 case "${1:-}" in
   info) [[ -n "${FAKE_DOCKER_ARCH:-}" ]] && echo "$FAKE_DOCKER_ARCH"; exit 0 ;;
   image)

@@ -77,7 +77,9 @@ func (l *Loop) streamContainer(args ...string) int {
 	if !ok {
 		return l.D.InContainer(args...).Code
 	}
-	return st.Stream(execx.Cmd{Name: "docker", Args: l.D.Cfg.RunArgs(args...), Stderr: os.Stderr}, func(line string) { l.println(line) }).Code
+	c := l.D.Cfg.Cmd(args...)
+	c.Stderr = os.Stderr
+	return st.Stream(c, func(line string) { l.println(line) }).Code
 }
 
 // WatchIssues is --watch-issues LABEL: an issue bot on top of --issue. Each poll lists the open issues
