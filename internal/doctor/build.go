@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/yildirimarda/agentloop/internal/dockerx"
@@ -17,7 +18,7 @@ import (
 // Dockerfile.agent fix needs a rebuild, and a forgotten rebuild fails in confusing ways mid-run).
 // It returns the exit code; errors are returned as the text bash prints after "error: ".
 func Build(r execx.Runner, st execx.Streamer, out io.Writer, dir, image, platform, memory string) (int, error) {
-	if _, err := os.Stat("Dockerfile.agent"); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "Dockerfile.agent")); err != nil {
 		return 1, fmt.Errorf("Dockerfile.agent not found in %s", dir)
 	}
 	if !r.Run(execx.Cmd{Name: "docker", Args: []string{"info"}}).OK() {

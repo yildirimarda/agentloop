@@ -26,8 +26,13 @@ type Entry struct {
 // A failing write is ignored, as in bash (`|| true`): the loop must not stop on it.
 func Append(path string, e Entry, now time.Time) {
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	if st, err := os.Stat(path); err != nil || st.Size() == 0 {
-		_ = os.WriteFile(path, []byte(HeaderLine), 0o644)
+	// open once in append mode and write the header only when the file is still empty: a truncating
+	// write could wipe a row a second run appended in between
+	if f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644); err == nil {
+		if st, err := f.Stat(); err == nil && st.Size() == 0 {
+			_, _ = f.WriteString(HeaderLine)
+		}
+		_ = f.Close()
 	}
 	text := strings.Map(func(r rune) rune {
 		if r == '\t' || r == '\n' || r == '\r' {

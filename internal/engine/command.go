@@ -3,7 +3,11 @@
 // tests/oracle/run-legacy.sh; docs/ENGINES.md is the contract.
 package engine
 
-import "strings"
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+)
 
 // Names of the supported engines.
 const (
@@ -46,7 +50,7 @@ func Command(o Options, prompt string) []string {
 	case Codex:
 		a := []string{"codex", "exec", "--json", "--dangerously-bypass-approvals-and-sandbox"}
 		if o.Model != "" {
-			a = append(a, "-c", `model="`+o.Model+`"`)
+			a = append(a, "-c", "model="+strconv.Quote(o.Model))
 		}
 		return append(a, prompt)
 	}
@@ -71,7 +75,8 @@ func Overrides(engine, smallModel string, headroom bool) (ocConfig, claudeSmall 
 	case OpenCode:
 		var parts []string
 		if smallModel != "" {
-			parts = append(parts, `"small_model":"`+smallModel+`"`)
+			q, _ := json.Marshal(smallModel)
+			parts = append(parts, `"small_model":`+string(q))
 		}
 		if headroom {
 			parts = append(parts, `"provider":{"openrouter":{"options":{"baseURL":"http://127.0.0.1:8787/v1"}}}`)
