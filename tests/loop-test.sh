@@ -369,6 +369,13 @@ case "${1:-}" in
     fi
     ep="$2"
     case "$ep" in
+      */pulls/*/files*)   # the changed files of a PR (paginated pulls API); a rename lists both paths
+        n="${ep#*/pulls/}"; n="${n%%/*}"; b="$(cat "$S/pr/$n/branch")"
+        if [[ "$*" == *previous_filename* ]]; then
+          git --git-dir="$FAKE_REMOTE" diff --name-status -M "refs/heads/${FAKE_BASE:-main}...refs/heads/$b" | awk -F'\t' '{ for (i = 2; i <= NF; i++) print $i }'
+        else
+          git --git-dir="$FAKE_REMOTE" diff --numstat --no-renames "refs/heads/${FAKE_BASE:-main}...refs/heads/$b" | awk -F'\t' '{ print $1 "\t" $2 "\t" $3 }'
+        fi ;;
       *required_status_checks)
         [[ -e "$FAKE_STATE/protected" ]] || { echo "gh: Branch not protected (HTTP 404)" >&2; exit 1; }
         cat "$FAKE_STATE/contexts" 2>/dev/null ;;
