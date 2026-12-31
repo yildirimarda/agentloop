@@ -60,7 +60,7 @@ func (r *Repo) RebaseIfPRMerged() bool {
 	r.info(fmt.Sprintf("PR #%s of %s already merged, but the branch has work it did not contain — moving that onto a fresh branch from %s", num, orig, r.Base))
 	stashed := false
 	if r.Dirty() {
-		stashed = r.Git("stash", "push", "-u", "-q", "-m", "agentloop: carry across merged PR #"+num).OK()
+		stashed = r.stashPush("agentloop: carry across merged PR #" + num)
 	}
 	pop := func() {
 		if stashed {
@@ -132,7 +132,7 @@ func (r *Repo) KeepBranchAndReturn(why, pr string) {
 	}
 	stashed := false
 	if r.Dirty() {
-		stashed = r.Git("stash", "push", "-u", "-q", "-m", "agentloop: leftovers from "+br).OK()
+		stashed = r.stashPush("agentloop: leftovers from " + br)
 	}
 	r.out("")
 	opt := func(s, v string) string {
@@ -144,6 +144,9 @@ func (r *Repo) KeepBranchAndReturn(why, pr string) {
 	if !r.Git("switch", r.Base, "--quiet").OK() {
 		r.out(fmt.Sprintf("  Could not switch back to %s%s; still on %s.", r.Base, opt(" (%s)", why), br))
 		r.out("  Check:  git status")
+		if stashed {
+			r.out("  Your uncommitted changes are in:  git stash list")
+		}
 		return
 	}
 	r.KeptBranch = br
@@ -169,4 +172,14 @@ func (r *Repo) KeepBranchAndReturn(why, pr string) {
 	if stashed {
 		r.out("    uncommitted leftovers were stashed:  git stash list   (--resume applies them; by hand: git stash pop)")
 	}
+}
+
+// stashPush stashes the uncommitted changes and says whether a stash was really made: git also exits 0
+// when there was nothing to save, and popping then would apply an older, unrelated stash.
+func (r *Repo) stashPush(msg string) bool {
+	before := r.gitOut("rev-parse", "-q", "--verify", "refs/stash")
+	if !r.Git("stash", "push", "-u", "-q", "-m", msg).OK() {
+		return false
+	}
+	return r.gitOut("rev-parse", "-q", "--verify", "refs/stash") != before
 }
