@@ -1,6 +1,6 @@
 // Package history reads logs/history.tsv (one row per unit of work) and prints the
 // --stats table and the --report summary. It ports the "Stats" and "Report"
-// sections of template/run-legacy.sh, awk arithmetic and byte-based column padding
+// sections of tests/oracle/run-legacy.sh, awk arithmetic and byte-based column padding
 // included: parity first, tidier alignment after the cutover.
 //
 // Columns (1-based, as awk numbers them): 1 ts, 2 mode, 3 engine, 4 model,
@@ -9,6 +9,7 @@ package history
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/strs"
 	"io"
 	"math"
 	"os"
@@ -82,10 +83,7 @@ func lpad(s string, n int) string {
 }
 
 func substr(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
+	return strs.CutBytes(s, n)
 }
 
 const noHistory = "no history yet — logs/history.tsv fills in as the loop works (one row per item)"

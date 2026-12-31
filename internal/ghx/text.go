@@ -2,6 +2,7 @@ package ghx
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/strs"
 	"regexp"
 	"strings"
 )
@@ -37,7 +38,7 @@ func (c *Client) ReviewFeedback(pr string, trustInput bool) string {
 	}
 	out := b.String()
 	if len(out) > 12000 {
-		out = out[len(out)-12000:]
+		out = strs.TailBytes(out, 12000)
 	}
 	return out
 }

@@ -1,6 +1,6 @@
 // Package session runs one agent session and guards it: provider rate limits, retries after
 // transient errors, the stall, token-cap and loop watchdogs. This file ports the "Rate limits"
-// section of template/run-legacy.sh.
+// section of tests/oracle/run-legacy.sh.
 package session
 
 import (

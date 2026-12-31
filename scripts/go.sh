@@ -4,7 +4,7 @@
 #   scripts/go.sh build         static binary for this machine into dist/agentloop
 #   scripts/go.sh fmt           gofmt -w .
 #   scripts/go.sh <go args>     any other go command, e.g. scripts/go.sh list ./...
-# AGENTLOOP_GO=native uses a go on the PATH instead of the container.
+# A go on the PATH is used when there is one (AGENTLOOP_GO=docker forces the container).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASE_IMAGE="golang@sha256:d2d2bc1c84f7e60d7d2438a3836ae7d0c847f4888464e7ec9ba3a1339a1ee804"  # golang:1.24
@@ -17,7 +17,8 @@ ensure_image() {
 }
 
 inside() {   # run a shell snippet where go is available, in the repo
-  if [[ "${AGENTLOOP_GO:-}" == native ]]; then
+  # a go on the PATH is used as it is (CI runners have one); AGENTLOOP_GO=docker forces the container
+  if [[ "${AGENTLOOP_GO:-}" == native ]] || { [[ "${AGENTLOOP_GO:-}" != docker ]] && command -v go >/dev/null 2>&1; }; then
     (cd "$ROOT" && bash -c "$1")
   else
     ensure_image

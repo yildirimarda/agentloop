@@ -250,3 +250,16 @@ func TestOpenFromBash(t *testing.T) {
 		t.Fatal("never open a PR from the base branch")
 	}
 }
+
+func TestAGhFailureHoldsThePRInsteadOfMergingIt(t *testing.T) {
+	st := &ghState{title: "feat: ok", body: "b"}
+	p, _ := newPR(t, st)
+	p.GH.D.Run.(*execx.Fake).Handler = func(c execx.Cmd) execx.Result { return execx.Result{Code: 1} }
+	if p.EnsureAutomergeLabel("7") || p.Flag != "human" || p.HoldWhy != "GitHub did not return the labels of the PR" {
+		t.Fatalf("%q %q", p.Flag, p.HoldWhy)
+	}
+	p.MaxLines = 10
+	if !p.SizeHold("7") {
+		t.Fatal("an unknown size must hold the PR")
+	}
+}

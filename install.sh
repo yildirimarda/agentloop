@@ -23,7 +23,7 @@
 #   --check              report installed version vs the newest release tag,
 #                        change nothing
 #   --only GROUPS        install only a subset (comma-separated groups):
-#                          scripts    run.sh, run-legacy.sh, setup-github.sh
+#                          scripts    run.sh, setup-github.sh
 #                          workflows  automerge.yml, release.yml, ci.yml, ci-proposals/agentloop-run.yml
 #                          config     opencode.json, Dockerfile.agent, .agents/roles/*.md
 #                          plan       PLAN.md, AGENTS.md
@@ -48,7 +48,7 @@
 #   -h, --help           this
 #
 # File classes — nothing of yours is ever silently overwritten:
-#   managed  run.sh, run-legacy.sh, setup-github.sh, workflows/automerge.yml, and the
+#   managed  run.sh, setup-github.sh, workflows/automerge.yml, and the
 #            agentloop-* skills in .agents/skills/ (your own skills there
 #            are never touched)
 #            → replaced on --update. If a FOREIGN file with the same name
@@ -96,7 +96,6 @@ BIN_TMP=""
 
 MANAGED_FILES=(
   run.sh
-  run-legacy.sh
   setup-github.sh
   .github/workflows/automerge.yml
   .agents/skills/agentloop-ci-fix/SKILL.md
@@ -127,6 +126,10 @@ USER_FILES=(
   .github/workflows/release.yml
   ci-proposals/agentloop-run.yml
 )
+# files an earlier release installed that no longer exist: removed on --update and --uninstall
+OBSOLETE_FILES=(
+  run-legacy.sh
+)
 GITIGNORE_LINES=(
   "logs/"
   "graphify-out/"
@@ -156,7 +159,7 @@ filehash() {
 # everything is selected.
 file_group() {
   case "$1" in
-    run.sh|run-legacy.sh|setup-github.sh|scripts/*) echo scripts ;;
+    run.sh|setup-github.sh|scripts/*)         echo scripts ;;
     .github/workflows/*|ci-proposals/*)       echo workflows ;;
     opencode.json|Dockerfile.agent|.agents/roles/*) echo config ;;
     PLAN.md|AGENTS.md)                        echo plan ;;
@@ -234,7 +237,7 @@ fi
 if (( UNINSTALL )); then
   [[ -f "$STAMP" ]] || die "agentloop is not installed here (no .agentloop stamp)."
   echo "> uninstalling agentloop from $TARGET"
-  for f in "${MANAGED_FILES[@]}"; do
+  for f in "${MANAGED_FILES[@]}" "${OBSOLETE_FILES[@]}"; do
     if [[ -e "$TARGET/$f" ]]; then
       if (( DRY )); then note "[dry] remove  $f"; else rm -f "$TARGET/$f"; note "removed   $f"; fi
     fi
@@ -612,6 +615,12 @@ copy_ci() {
 }
 
 for f in "${MANAGED_FILES[@]}"; do if selected "$f"; then copy_managed "$f"; fi; done
+# the bash loop of earlier releases is gone: the Go binary replaced it
+for f in "${OBSOLETE_FILES[@]}"; do
+  if [[ -e "$TARGET/$f" ]] && selected "run.sh"; then
+    if (( DRY )); then note "[dry] remove  $f (obsolete)"; else rm -f "$TARGET/$f"; note "removed   $f (obsolete)"; fi
+  fi
+done
 for f in "${USER_FILES[@]}";    do if selected "$f"; then copy_user "$f" "$(user_src "$f")"; fi; done
 if [[ -n "$PROFILE_MANAGED" ]]; then
   while IFS= read -r f; do
@@ -635,7 +644,7 @@ install_binary
 
 # ── Housekeeping ──────────────────────────────────────────────────────────────
 if (( ! DRY )); then
-  chmod +x "$TARGET/run.sh" "$TARGET/run-legacy.sh" "$TARGET/setup-github.sh" 2>/dev/null || true
+  chmod +x "$TARGET/run.sh" "$TARGET/setup-github.sh" 2>/dev/null || true
 
   touch "$TARGET/.gitignore"
   for line in "${GITIGNORE_LINES[@]}"; do

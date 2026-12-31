@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of the loop in template/run-legacy.sh — no Docker, no GitHub, no
+# End-to-end test of the loop in the loop — no Docker, no GitHub, no
 # model, no network. Run from anywhere: bash tests/loop-test.sh
 #
 # Everything run.sh talks to is replaced by a stub on PATH:
@@ -41,12 +41,11 @@ export GIT_COMMITTER_NAME="agentloop-test" GIT_COMMITTER_EMAIL="test@agentloop.l
 
 # the loop detector is on by default; the stubbed sleep would spin its watchdog, so tests turn it off
 export AGENTLOOP_LOOP_REPEAT=0
-# LOOPTEST_IMPL=go runs the whole suite with the Go binary taking every mode it lists (the shim in
-# run.sh), after scripts/go.sh build; the summary at the end says how much of the suite Go served.
-if [[ "${LOOPTEST_IMPL:-}" == go ]]; then
-  [[ -x "$ROOT/dist/agentloop" ]] || { echo "build it first: scripts/go.sh build" >&2; exit 1; }
-  export AGENTLOOP_IMPL=go AGENTLOOP_BIN="$ROOT/dist/agentloop" AGENTLOOP_IMPL_LOG="$TMP/impl.log"
-  : > "$AGENTLOOP_IMPL_LOG"
+# The loop is the Go binary (scripts/go.sh build makes dist/agentloop through Docker). LOOPTEST_ORACLE=1 runs the
+# frozen bash loop (tests/oracle/run-legacy.sh) instead: tests/parity/diff.sh compares the two.
+if [[ "${LOOPTEST_ORACLE:-}" != 1 ]]; then
+  [[ -x "$ROOT/dist/agentloop" ]] || "$ROOT/scripts/go.sh" build >/dev/null 2>&1 || { echo "build the binary first: scripts/go.sh build" >&2; exit 1; }
+  export AGENTLOOP_BIN="$ROOT/dist/agentloop"
 fi
 export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"   # the installer must not reach the network for the Go binary
 STUBS="$TMP/stubs"
@@ -623,6 +622,7 @@ new_project() {   # new_project NAME [DEFAULT_BRANCH]
     cd "$PROJ"
     git symbolic-ref HEAD "refs/heads/$base"
     "$ROOT/install.sh" . >/dev/null
+    if [[ "${LOOPTEST_ORACLE:-}" == 1 ]]; then cp "$ROOT/tests/oracle/run-legacy.sh" run.sh; chmod +x run.sh; fi
     cat > PLAN.md <<'PLAN'
 # Plan
 
@@ -2764,39 +2764,5 @@ run_sh --task "lock check"
 [[ "$RC" == 0 ]] || fail "lock: a stale lock must not block (exit $RC)"
 expect_out "taking over a lock left by a run that is gone (pid 999999)"
 [[ ! -e "$LK" ]] || fail "lock: not released after the run"
-
-# ── 78. the shim: Go is the default; a command line the binary does not serve, AGENTLOOP_IMPL=bash and a missing binary go to run-legacy.sh ─
-new_project shim
-FAKEBIN="$TMP/fake-agentloop"
-cat > "$FAKEBIN" <<'BIN'
-#!/usr/bin/env bash
-if [[ "${1:-}" == --handles ]]; then [[ "${2:-}" == --stats ]]; exit; fi
-echo "served by the go binary: $*"
-BIN
-chmod +x "$FAKEBIN"
-_saved_impl="${AGENTLOOP_IMPL:-}" _saved_bin="${AGENTLOOP_BIN:-}" _saved_log="${AGENTLOOP_IMPL_LOG:-}"
-export AGENTLOOP_BIN="$FAKEBIN" AGENTLOOP_IMPL_LOG="$TMP/shim.log"; : > "$AGENTLOOP_IMPL_LOG"
-export AGENTLOOP_IMPL=bash
-run_sh --stats
-expect_out "no history yet" "shim: AGENTLOOP_IMPL=bash must run the bash loop"
-unset AGENTLOOP_IMPL
-run_sh --stats extra-arg
-[[ "$RC" == 0 ]] || fail "shim: exit $RC"
-expect_out "served by the go binary: --stats extra-arg" "shim: Go is the default and a listed command line goes to the binary with all its arguments"
-run_sh --report
-expect_out "no history" "shim: a command line the binary does not serve must go to run-legacy.sh"
-grep -qx 'bash --stats' "$AGENTLOOP_IMPL_LOG" || fail "shim: the forced bash run was not logged"
-grep -qx 'go --stats' "$AGENTLOOP_IMPL_LOG" || fail "shim: the handover was not logged"
-grep -qx 'bash --report' "$AGENTLOOP_IMPL_LOG" || fail "shim: the fall-through was not logged"
-AGENTLOOP_BIN="$TMP/does-not-exist" run_sh --stats
-expect_out "no history yet" "shim: a missing binary must fall back to run-legacy.sh"
-if [[ -n "$_saved_impl" ]]; then export AGENTLOOP_IMPL="$_saved_impl"; else unset AGENTLOOP_IMPL; fi
-if [[ -n "$_saved_bin" ]]; then export AGENTLOOP_BIN="$_saved_bin"; else unset AGENTLOOP_BIN; fi
-if [[ -n "$_saved_log" ]]; then export AGENTLOOP_IMPL_LOG="$_saved_log"; else unset AGENTLOOP_IMPL_LOG; fi
-
-if [[ "${LOOPTEST_IMPL:-}" == go ]]; then
-  _go="$(grep -c '^go ' "$TMP/impl.log" || true)"; _all="$(wc -l < "$TMP/impl.log" | tr -d ' ')"
-  echo "go served $_go of $_all run.sh invocations in this suite" >&2
-fi
 
 echo "loop-test OK"

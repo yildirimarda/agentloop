@@ -4,9 +4,9 @@ An "engine" is the coding agent CLI that `run.sh` drives inside the container.
 Three ship today — `opencode` (default), `claude`, and `codex` — and this
 document is the contract any further engine must satisfy.
 
-The guiding principle: **run.sh trusts no engine.** The loop's own guarantees —
+The guiding principle: **The loop trusts no engine.** The loop's own guarantees —
 deterministic item selection, work-branch creation, PR-based verification,
-merge-waiting, CI auto-fix — live in bash and apply identically to every
+merge-waiting, CI auto-fix — live in the loop (Go) and apply identically to every
 engine. An engine only has to (a) take a prompt, (b) act with full permissions
 inside the container, and (c) stream parseable events.
 
@@ -299,9 +299,8 @@ skills that are actually installed.
 The host loop is Go (`docs/GO-MIGRATION.md`). Per engine, `internal/engine` holds the command line
 (`command.go`), the reader of the event stream — tool calls, tokens, cost, graph queries, the terminal view
 (`stream.go`) — and the provider-error detection (`transient.go`); `internal/session` runs a session, enforces
-the rate limits and the watchdogs, and retries after a transient error. The bash loop that preceded it
-(`template/run-legacy.sh`) holds the same logic until it is retired; the tests compare the two (`internal/engine/stream_test.go`
-runs the jq programs of the bash loop on recorded streams).
+the rate limits and the watchdogs, and retries after a transient error. The bash loop that preceded it is kept, frozen, as `tests/oracle/run-legacy.sh`; the unit tests compare the Go
+readers with its jq programs on recorded streams (`internal/engine/stream_test.go`).
 
 ## Checklist for adding an engine
 

@@ -62,7 +62,7 @@ func (s *Settings) Default(k string) string { return s.dflt[k] }
 func (s *Settings) Explicit(k string) bool { return s.explicit[k] }
 
 // Set assigns a value the way a dedicated flag does: no explicit mark, no checks.
-func (s *Settings) Set(k, v string) { s.v[k] = v }
+func (s *Settings) Set(k, v string) { s.v[k] = v; s.explicit[k] = true }
 
 // Apply is apply_setting: trim, drop one pair of quotes, accept only known keys,
 // and mark the key explicit. An unknown key is an error unless origin names a file,
@@ -172,6 +172,11 @@ func (s *Settings) profileKey(profile, k, v string, warn io.Writer) {
 	if !keyShape.MatchString(k) || k == "PROFILE" {
 		return
 	}
+	switch k { // committed files must not weaken the guards of the loop
+	case "GIT_GUARD", "HUMAN_PATHS", "MAX_PR_LINES":
+		fmt.Fprintf(warn, "warning: profiles/%s.env may not set %s (it weakens a guard) — ignored\n", profile, k)
+		return
+	}
 	if k == "HOST_VERIFY_CMD" { // committed files must never choose what runs on the host
 		fmt.Fprintf(warn, "warning: profiles/%s.env may not set HOST_VERIFY_CMD (it runs outside Docker) — ignored\n", profile)
 		return
@@ -252,6 +257,19 @@ func (s *Settings) Validate() error {
 		return err
 	}
 	if err := chk("SMALL_MODEL", reModel, true, "SMALL_MODEL has odd characters (got '%s')"); err != nil {
+		return err
+	}
+	for _, k := range []string{"MODEL", "ESCALATE_MODEL", "REVIEW_MODEL"} {
+		if err := chk(k, reModel, true, k+" has odd characters (got '%s')"); err != nil {
+			return err
+		}
+	}
+	for _, m := range strings.Split(s.v["FALLBACK_MODELS"], ",") {
+		if m = strings.TrimSpace(m); m != "" && !reModel.MatchString(m) {
+			return fmt.Errorf("FALLBACK_MODELS has odd characters (got '%s')", m)
+		}
+	}
+	if err := chk("IMAGE", reTartImg, false, "IMAGE must be an image name like agent or ghcr.io/org/image:tag (got '%s')"); err != nil {
 		return err
 	}
 	if b := s.v["BASE_BRANCH"]; b != "" && !reBranch.MatchString(b) {

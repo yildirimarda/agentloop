@@ -25,7 +25,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits | session.Fallback (the switch itself happens in the plan loop) | ported |  |
 | plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
 | plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session | loop-test | ported |  |
-| plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -50,9 +50,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for the | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md re | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after | behaviour | gates | flow/gates_test.go | ported |  |
-| plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Add a `windows` profile stub that only documents the extension point (no Dockerfile, no te | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, pl | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -62,18 +62,18 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add an Android scenario to tests/loop-test.sh using stubs only | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optio | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/pro | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/pro | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Verify a Roborazzi screenshot test runs in the arm64 android image (Robolectric `GraphicsM | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add template/profiles/apple/Dockerfile.agent (Swift toolchain on Ubuntu, arm64) and verify | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the fir | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add scripts/tart-verify.sh: clone a base image, boot headless, copy the repo in, run the b | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the imag | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the imag | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and clean | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a mac | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Make an installed profile active without a manual step: when PROFILE is unset, run.sh fall | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Add a product-spec template (features, API contract, design tokens, acceptance criteria) t | docs | - |  | not-moving | documentation; rewritten by the documentation item |
@@ -85,7 +85,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow | flow/pr_test.go | ported |  |
 | plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow | flow/pr_test.go | ported |  |
@@ -288,7 +288,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: Docker is not running. Start it with 'colima start' or open Docker Desktop. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: Dockerfile.agent not found in $REPO_DIR | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: Dockerfile.agent not found in $REPO_DIR | behaviour | session | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | inv:Messages: MAX_COST / --max-cost needs an amount in USD, like 5 or 2.50 (got '$MAX_COST') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: PLATFORM must look like linux/amd64 (got '$PLATFORM') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: PR #$REVIEW_PR is $_state — only an open PR can take more commits | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
@@ -316,10 +316,10 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Messages: issue #$ISSUE_NUM is $_state | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: issue #$ISSUE_NUM was opened by @$_author ($_assoc), not by a maintainer. Text from | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: no review feedback on PR #$REVIEW_PR$( (( TRUST_INPUT )) // echo ' from maintainers') — nothing to a | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env) | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env) | behaviour | session | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | inv:Messages: rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or le | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: secret '$2' not found. Add it to the macOS keychain: | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: selftest name must be a plain profile name like android (got '$SELFTEST_NAME') | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: selftest name must be a plain profile name like android (got '$SELFTEST_NAME') | behaviour | session | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | inv:Messages: setup-github.sh not found in $REPO_DIR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: the $kind session changed nothing on PR #$pr | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: the $kind session committed but opened no PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
@@ -371,9 +371,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Git guard: block | behaviour | secrets | - | not-moving | part of the guard script, which stays shell (it runs in containers) |
 | inv:Image build: stamped, so: dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
 | inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
-| inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
-| inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
-| inv:Selftest: verify a profi: selftest_one | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
+| inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
+| inv:Selftest: verify a profi: selftest_one | behaviour | doctor | internal/doctor; loop-test (doctor, selftest, build scenarios) under Go; diff.sh | ported |  |
 | inv:Preflight: graph_sync | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Preflight: graph_context | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Preflight: graph_section | behaviour | doctor | prompts_test.go (compared with the bash functions) | ported |  |

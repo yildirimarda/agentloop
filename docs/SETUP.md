@@ -140,21 +140,21 @@ Two guardrails keep discovery from running away:
 
 ## The Go binary
 
-The host loop is being moved from bash to Go ([GO-MIGRATION.md](GO-MIGRATION.md)). `install.sh`
+The host loop is a Go program ([GO-MIGRATION.md](GO-MIGRATION.md)). `install.sh`
 fetches the binary that belongs to the release you install, verifies it, and keeps it in
 `.agentloop-bin/agentloop` (gitignored):
 
 - the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
   release by `.github/workflows/release-binaries.yml` when release-please publishes it;
 - `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
-- no binary for your platform or release is not an error: the bash `run.sh` keeps working;
+- no binary for your platform or release is not an error for the installer, but `run.sh` then stops and says how to get one;
 - `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
   `dist/agentloop` through Docker, no Go on your machine needed).
 
-The binary is the default when it is installed: `run.sh` is a small shim that hands every command line the binary
-serves to it and everything else (`--doctor`, `--build`, `--selftest`) to `run-legacy.sh`, the bash loop. A run without a binary
-uses `run-legacy.sh` too. `AGENTLOOP_IMPL=bash ./run.sh ...` forces the bash loop for one run: the rollback needs no reinstall
-and no downgrade. To check a download by hand:
+The binary is the loop: `run.sh` is a small shim that starts it. Without a binary `run.sh` stops and says how to get one
+(`./install.sh . --update`). To go back to an older release install its tag: `install.sh . --update --ref vX.Y.Z`.
+
+To check a download by hand:
 
 ```bash
 cd .agentloop-bin && shasum -a 256 agentloop     # compare with sha256sums.txt of the release
@@ -219,7 +219,7 @@ What each is for:
 | `colima` | Runs the Linux VM that Docker needs on macOS. Lighter than Docker Desktop and no licence questions. |
 | `docker` | The CLI only. `colima` provides the engine. |
 | `gh` | **Optional.** The loop never uses host gh — every GitHub call (agent pushes, PR polling, even repo setup via `--github-setup`) runs inside the container with a keychain token. Host gh is only a convenience for one-off commands like `gh pr list`. |
-| `jq` | `run.sh` uses it to summarise which tools the agent called. Without it you lose that summary but nothing breaks. |
+| `jq` | Only for you: reading the transcripts in `logs/` by hand. The loop does not need it (the image has its own). |
 
 If you already run **Docker Desktop**, skip `colima` entirely — everything else
 works unchanged. Just make sure Desktop is running before Phase 3.
@@ -1701,10 +1701,10 @@ Docker, not the permission prompt.
 
 ## How the loop stays honest
 
-**Bash picks the item.** `run.sh` greps the first `- [ ]` from `PLAN.md` and puts
+**The loop picks the item.** It reads the first `- [ ]` from `PLAN.md` and puts
 that exact text in the prompt. Selection never goes through the model.
 
-**The loop waits for the merge.** After the PR opens, `run.sh` polls GitHub —
+**The loop waits for the merge.** After the PR opens, the loop polls GitHub —
 no tokens, no agent turns, one containerized `gh` call per poll using the
 agent's own scoped token, so the host needs no GitHub login at all. This is
 required, not a nicety: until the merge lands, `PLAN.md` on `main` still shows
@@ -1890,7 +1890,7 @@ record history, notify
 stop on failure
 ```
 
-Everything deterministic lives in bash or GitHub. The agent does the parts that
+Everything deterministic lives in the loop (Go) or GitHub. The agent does the parts that
 genuinely need a model: writing code, and noticing what else the project needs.
 
 ---

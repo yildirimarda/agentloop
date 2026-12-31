@@ -234,8 +234,13 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 
 	// Waiting goes through the sleep command, as in bash: the tests stub it (no real waiting, hooks
 	// that run "while the loop sleeps"), and on a real machine it is the system's own sleep.
-	sleeper := func(dur time.Duration) {
+	plainSleep := func(dur time.Duration) {
 		runner.Run(execx.Cmd{Name: "sleep", Args: []string{strconv.Itoa(int(math.Ceil(dur.Seconds())))}})
+	}
+	// the main goroutine notices an interrupt after each wait; goroutines (the watchdog) use plainSleep
+	sleeper := func(dur time.Duration) {
+		plainSleep(dur)
+		loop.CheckInterrupt()
 	}
 	d := &dockerx.Docker{Run: runner, Cfg: cfg, Sleep: sleeper}
 	gh := &ghx.Client{D: d}
@@ -254,7 +259,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		limiter = &session.Limiter{Clock: session.Clock{Sleep: sleeper}, Limits: limits, Ledger: "logs/.rate-usage", Run: runner, Cache: s.Get("RATE_CACHE") == "1",
 			Status: func(l string) { fmt.Fprintln(errw, l) }}
 	}
-	sess := &session.Runner{Docker: d, Stream: runner, Run: runner, Out: out, RunID: cfg.RunID, LogDir: "logs", TmpDir: os.TempDir(), Limiter: limiter, Clock: session.Clock{Sleep: sleeper}, Watch: session.Watchdog{Sleep: sleeper},
+	sess := &session.Runner{Docker: d, Stream: runner, Run: runner, Out: out, RunID: cfg.RunID, LogDir: "logs", TmpDir: os.TempDir(), Limiter: limiter, Clock: session.Clock{Sleep: sleeper}, Watch: session.Watchdog{Sleep: plainSleep},
 		Set: session.Settings{Engine: eng, Model: s.Get("MODEL"), SmallModel: s.Get("SMALL_MODEL"), Headroom: s.Get("HEADROOM") == "1",
 			StallMin: atoi(s.Get("STALL_MIN")), MaxItemTokens: atoi(s.Get("MAX_ITEM_TOKENS")), LoopRepeat: atoi(s.Get("LOOP_REPEAT"))}}
 	retry := &session.Retrier{RetryErr: atoi(s.Get("RETRY_ERR")), RetryWait: atoi(s.Get("RETRY_WAIT")), Sleep: sleeper}
@@ -280,23 +285,25 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
 	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
 		<-sigs
-		signal.Reset()
+		signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 		fmt.Fprintln(out)
 		fmt.Fprintln(out, "  interrupted — stopping the agent container...")
+		loop.Interrupt()
 		dockerx.KillRunContainers(runner, cfg.RunID)
-		repo.KeepBranchAndReturn("interrupted", "")
-		l.Finish(130)
-		lock.Release()
-		os.Exit(130)
+		// the flow in the main goroutine unwinds by itself; the cleanup below keeps the work branch
 	}()
 	defer func() {
 		if caff != nil && caff.Process != nil {
 			caff.Process.Kill()
 		}
 		dockerx.KillRunContainers(runner, cfg.RunID)
+		if loop.Interrupted() {
+			repo.KeepBranchAndReturn("interrupted", "")
+			rc = 130
+		}
 		l.Finish(rc)
 	}()
 	return l.Dispatch(o.Mode, loop.ModeArgs{ArgText: o.ArgText, IssueNum: o.IssueNum, ReviewPR: o.ReviewPR, GHAction: o.GHAction, GHChecks: o.GHChecks, WatchLabel: o.WatchIssuesLabel, WatchPass: o.WatchIssuesPass})

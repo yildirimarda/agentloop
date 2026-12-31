@@ -1,5 +1,5 @@
 // Package prompts builds the texts the loop hands to the agent. The wording lives in
-// tmpl/*.tmpl, generated from the prompt functions of template/run-legacy.sh by scripts/gen-prompts.sh
+// tmpl/*.tmpl, generated from the prompt functions of tests/oracle/run-legacy.sh by scripts/gen-prompts.sh
 // (each function run with @@NAME@@ in place of its inputs); this file fills them in. A project
 // file may later override a template; until the bash loop is retired run.sh stays the source.
 package prompts

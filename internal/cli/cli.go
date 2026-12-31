@@ -12,7 +12,7 @@ import (
 	"github.com/yildirimarda/agentloop/internal/config"
 )
 
-// Usage is the --help text, identical to the heredoc in template/run-legacy.sh
+// Usage is the --help text, identical to the heredoc in tests/oracle/run-legacy.sh
 // (TestUsageMatchesRunSh keeps them equal until the bash code is gone).
 //
 //go:embed usage.txt

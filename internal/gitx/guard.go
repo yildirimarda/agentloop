@@ -11,7 +11,7 @@ import (
 )
 
 // guardBody is the guard script after its two generated header lines. It is the
-// heredoc of write_git_guard in template/run-legacy.sh (TestGuardMatchesRunSh keeps them equal).
+// heredoc of write_git_guard in tests/oracle/run-legacy.sh (TestGuardMatchesRunSh keeps them equal).
 // The guard stays shell: it runs inside containers, ahead of the real git on PATH.
 //
 //go:embed guard.sh

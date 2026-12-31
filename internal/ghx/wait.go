@@ -84,7 +84,7 @@ func (w *Waiter) Wait(pr string) (code int, why string) {
 	if w.Out != nil {
 		w.Out(fmt.Sprintf("> waiting for PR #%s to merge (timeout %dm)", pr, w.TimeoutMin))
 	}
-	for w.Env.Now().Before(deadline) {
+	for first := true; first || w.Env.Now().Before(deadline); first = false { // at least one look, even with a zero timeout
 		v := w.C.View(pr)
 		state := v.State
 		if state == "" {

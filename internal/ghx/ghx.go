@@ -1,5 +1,5 @@
 // Package ghx talks to GitHub through the agent container (gh reads GH_TOKEN there; the host
-// needs no GitHub login). It ports the gh_c calls of template/run-legacy.sh as typed methods, keeping
+// needs no GitHub login). It ports the gh_c calls of tests/oracle/run-legacy.sh as typed methods, keeping
 // the exact gh arguments so the call logs of the bash and Go loops stay comparable.
 package ghx
 
@@ -33,6 +33,23 @@ func (c *Client) CurrentPR() (string, bool) {
 // Labels is pr_labels.
 func (c *Client) Labels(pr string) []string {
 	return lines(c.out("pr", "view", pr, "--json", "labels", "-q", ".labels[].name"))
+}
+
+// LabelsOK is Labels that also says whether gh answered: a failed call must not read as "no labels".
+func (c *Client) LabelsOK(pr string) ([]string, bool) {
+	s, ok := c.gh("pr", "view", pr, "--json", "labels", "-q", ".labels[].name")
+	return lines(strings.TrimRight(s, "\n")), ok
+}
+
+// FilesOK and FilePathsOK are Files and FilePaths with the success of the call.
+func (c *Client) FilesOK(pr string) ([]File, bool) {
+	_, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
+	return c.Files(pr), ok
+}
+
+func (c *Client) FilePathsOK(pr string) ([]string, bool) {
+	s, ok := c.gh("pr", "view", pr, "--json", "files", "-q", ".files[].path")
+	return lines(strings.TrimRight(s, "\n")), ok
 }
 
 // HeadRef, URL, Title, Body, State and HeadSHA read one field of a PR.

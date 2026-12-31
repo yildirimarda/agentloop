@@ -287,7 +287,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Port `--coverage` and `--skills`
   - the shim hands both to the binary; checked against the bash output on fixture projects, exit codes included
   - the shim now hands these modes to the binary under `AGENTLOOP_IMPL=go`
-- [ ] Port the host preconditions (optional, after the cutover: `--doctor`, `--build` and `--selftest` stay on the bash code, which ships as `run-legacy.sh`, until this item moves them): `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
+- [x] Port the host preconditions: `internal/doctor` (`--doctor`, `--build`, stale-image detection, NIM and escalate/review model checks, Docker disk and Tart checks) and `--selftest PROFILE`
   - checks run through `execx` so tests use the same stubs as loop-test
 
 ### Infrastructure
@@ -333,7 +333,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - exit criterion: same outcomes per item, minutes and tokens within the run-to-run spread
 - [x] Cut over: Go is the default (`AGENTLOOP_IMPL=bash` keeps the old path), `template/run.sh` becomes the shim plus `run-legacy.sh`; update the lint, syntax and test commands in AGENTS.md and CLAUDE.md for Go (`go vet`, `go test`, shellcheck for the remaining scripts) and document the change in README and SETUP
 - [x] Rewrite the documentation for the Go layout: ENGINES (where each engine lives), SETUP (install fetches a binary, how to verify it, how to roll back), README, AGENTS.md of this repo (the per-package workflow), the knowledge-graph notes; a guard that every flag and setting is still documented
-- [ ] Retire the bash loop: delete `run-legacy.sh` and the shim fallback after one release without a parity report; remove the bash-only items from PARITY.md and the shellcheck entries for `run.sh`
+- [x] Retire the bash loop: delete `run-legacy.sh` and the shim fallback after one release without a parity report; remove the bash-only items from PARITY.md and the shellcheck entries for `run.sh`
 
 ## Discovered
 

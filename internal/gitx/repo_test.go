@@ -111,6 +111,19 @@ func TestNewWorkBranchAndTick(t *testing.T) {
 	}
 }
 
+func TestTickIsExactNotAPrefix(t *testing.T) {
+	r, dir, _ := newRepo(t)
+	os.WriteFile(filepath.Join(dir, "PLAN.md"), []byte("- [ ] Add tests for the parser\n- [ ] Add tests\n"), 0o644)
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "plan")
+	r.NewWorkBranch("agent", "x")
+	r.TickItem("Add tests")
+	b, _ := os.ReadFile(filepath.Join(dir, "PLAN.md"))
+	if string(b) != "- [ ] Add tests for the parser\n- [x] Add tests\n" {
+		t.Fatalf("%q", b)
+	}
+}
+
 func TestRestoreLockfileDrift(t *testing.T) {
 	r, dir, _ := newRepo(t)
 	os.WriteFile(filepath.Join(dir, "uv.lock"), []byte("a"), 0o644)
@@ -194,9 +207,9 @@ func TestRebaseIfPRMerged(t *testing.T) {
 
 // The closing hints must be the ones run.sh prints.
 func TestKeepBranchAndReturnAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^keep_branch_and_return\(\) \{.*?^\}`).FindString(string(src))
 	for _, c := range []struct {

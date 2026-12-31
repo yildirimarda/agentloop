@@ -3,6 +3,7 @@ package flow
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -76,7 +77,7 @@ func NewSkills(before, dir string) (lines []string, added int) {
 		if r := []rune(d); len(r) > 90 {
 			d = string(r[:90])
 		}
-		name := f[strings.LastIndex(f[:strings.LastIndex(f, "/")], "/")+1 : strings.LastIndex(f, "/")]
+		name := filepath.Base(filepath.Dir(f))
 		lines = append(lines, fmt.Sprintf("    + %s — %s", name, d))
 	}
 	if added == 0 {

@@ -18,9 +18,9 @@ func TestShellQuote(t *testing.T) {
 }
 
 func TestGuardMatchesRunSh(t *testing.T) {
-	b, err := os.ReadFile("../../template/run-legacy.sh")
+	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)cat >> "\$f" <<'GUARD'\n(.*?)\nGUARD\n`).FindSubmatch(b)
 	if m == nil || string(m[1])+"\n" != guardBody {
@@ -30,9 +30,9 @@ func TestGuardMatchesRunSh(t *testing.T) {
 
 // The file Go writes must be the file write_git_guard writes, byte for byte.
 func TestWriteGuardAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^write_git_guard\(\) \{.*?^\}`).FindString(string(src))
 	if fn == "" {
