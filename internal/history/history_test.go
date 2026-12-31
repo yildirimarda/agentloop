@@ -67,7 +67,9 @@ func TestStatsAndReportAgainstBash(t *testing.T) {
 			gotHTML, _ := os.ReadFile(filepath.Join(dir, "logs/report.html"))
 			os.Remove(filepath.Join(dir, "logs/report.html"))
 			os.Chdir(old)
-			if got.String() != string(want) {
+			// awk pads %-Ns by bytes (macOS) or by characters (some Linux awks): compare the text, not the padding
+			squash := func(x string) string { return strings.Join(strings.Fields(x), " ") }
+			if squash(got.String()) != squash(string(want)) {
 				t.Errorf("%s %v:\n--- go\n%s\n--- bash\n%s", name, mode, got.String(), want)
 			}
 			if string(gotHTML) != string(wantHTML) {
