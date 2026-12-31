@@ -95,20 +95,20 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session |  | open |  |
 | plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes |  | open |  |
 | plan: Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a | behaviour | modes |  | open |  |
+| plan: Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a | behaviour | modes | coverage_test TestRunAgainstBash | ported |  |
 | plan: Ship a cloud-run template as `ci-proposals/agentloop-run.yml` plus a short guide: the loop | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add `--watch-issues LABEL`: turn issues carrying a label into pull requests, one at a time | behaviour | watch |  | open |  |
 | plan: Write a ten-minute quick start at the top of docs/SETUP.md: one page from an empty repo to | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | inv:Flags: --add-check | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --address-review | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --against | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --against | behaviour | args | served by the binary | ported |  |
 | inv:Flags: --ambitious | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --auto-replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --base-branch | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --build | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --ci-retries | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --continue-on-blocked | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --coverage | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --coverage | behaviour | args | served by the binary | ported |  |
 | inv:Flags: --discover | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --doctor | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --emulator | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -161,13 +161,13 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: --save | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --selftest | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --set | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --skills | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --skills | behaviour | args | served by the binary | ported |  |
 | inv:Flags: --small-model | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --stall-timeout | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --stats | behaviour | args | served by the binary; TestStatsAndReportAgainstBash | ported |  |
 | inv:Flags: --stop | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --task | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --tests | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --tests | behaviour | args | served by the binary | ported |  |
 | inv:Flags: --timeout | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --tpd | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --tpm | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -351,9 +351,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Helpers: plan_details | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
 | inv:Helpers: plan_details_for | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
 | inv:Helpers: plan_lint | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
-| inv:Skills (.agents/skills/<: skill_field | behaviour | modes |  | open |  |
-| inv:Skills (.agents/skills/<: skill_problems | behaviour | modes |  | open |  |
-| inv:Skills (.agents/skills/<: skills_list | behaviour | modes |  | open |  |
+| inv:Skills (.agents/skills/<: skill_field | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
+| inv:Skills (.agents/skills/<: skill_problems | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
+| inv:Skills (.agents/skills/<: skills_list | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skills_present | behaviour | modes |  | open |  |
 | inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: item_begin | behaviour | history |  | open |  |

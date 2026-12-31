@@ -9,7 +9,10 @@ import (
 
 	"github.com/yildirimarda/agentloop/internal/cli"
 	"github.com/yildirimarda/agentloop/internal/config"
+	"github.com/yildirimarda/agentloop/internal/coverage"
 	"github.com/yildirimarda/agentloop/internal/history"
+	"github.com/yildirimarda/agentloop/internal/plan"
+	"github.com/yildirimarda/agentloop/internal/skills"
 )
 
 // version is stamped by the release build (-ldflags "-X main.version=...").
@@ -17,7 +20,7 @@ var version = "dev"
 
 // modes lists what this binary implements, for humans and for the progress table
 // of the test suite. The shim in run.sh relies on --handles, not on this list.
-var modes = []string{"--help", "--save", "--next", "--stats", "--report"}
+var modes = []string{"--help", "--save", "--next", "--stats", "--report", "--skills", "--coverage"}
 
 // parse reads a run.sh command line against fresh settings (the environment and
 // .agentloop.local are applied by the caller that needs them).
@@ -93,6 +96,10 @@ func run(args []string, out, errw io.Writer) int {
 		return 0
 	}
 	switch o.Mode {
+	case "skills":
+		return skills.Listing(out, skills.Dir)
+	case "coverage":
+		return coverage.Run(out, errw, coverage.Options{Spec: o.CoverageSpec, Plan: plan.File, Against: o.CoverageAgainst, Tests: o.CoverageTests})
 	case "stats":
 		history.Stats(out, history.File)
 		return 0
