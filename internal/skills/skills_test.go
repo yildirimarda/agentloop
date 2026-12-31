@@ -40,9 +40,9 @@ func TestListingAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fixtures := map[string]map[string]string{
 		"none": {},

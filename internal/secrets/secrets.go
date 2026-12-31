@@ -1,6 +1,6 @@
 // Package secrets finds the keys and tokens a run needs: the macOS keychain first, then
 // an environment variable (Linux, WSL, CI). It ports secret_env_name, secret_optional and
-// require_secret of template/run-legacy.sh. A secret is never printed or logged here.
+// require_secret of tests/oracle/run-legacy.sh. A secret is never printed or logged here.
 package secrets
 
 import (

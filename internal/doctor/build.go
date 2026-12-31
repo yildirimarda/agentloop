@@ -1,6 +1,6 @@
 // Package doctor checks every precondition of a run without changing anything (--doctor), builds the
 // agent image (--build) and verifies a platform profile on the host (--selftest). It ports the
-// "Image build", "Selftest" and "Doctor" sections of template/run-legacy.sh.
+// "Image build", "Selftest" and "Doctor" sections of tests/oracle/run-legacy.sh.
 package doctor
 
 import (

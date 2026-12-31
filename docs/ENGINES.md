@@ -299,9 +299,8 @@ skills that are actually installed.
 The host loop is Go (`docs/GO-MIGRATION.md`). Per engine, `internal/engine` holds the command line
 (`command.go`), the reader of the event stream — tool calls, tokens, cost, graph queries, the terminal view
 (`stream.go`) — and the provider-error detection (`transient.go`); `internal/session` runs a session, enforces
-the rate limits and the watchdogs, and retries after a transient error. The bash loop that preceded it
-(`template/run-legacy.sh`) holds the same logic until it is retired; the tests compare the two (`internal/engine/stream_test.go`
-runs the jq programs of the bash loop on recorded streams).
+the rate limits and the watchdogs, and retries after a transient error. The bash loop that preceded it is kept, frozen, as `tests/oracle/run-legacy.sh`; the unit tests compare the Go
+readers with its jq programs on recorded streams (`internal/engine/stream_test.go`).
 
 ## Checklist for adding an engine
 

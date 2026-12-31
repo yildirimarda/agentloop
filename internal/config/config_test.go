@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// The key list must equal SETTING_KEYS of template/run-legacy.sh while that file exists.
+// The key list must equal SETTING_KEYS of tests/oracle/run-legacy.sh while that file exists.
 func TestKeysMatchRunSh(t *testing.T) {
-	b, err := os.ReadFile("../../template/run-legacy.sh")
+	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nSETTING_KEYS="(.*?)"\n`).FindSubmatch(b)
 	if m == nil {

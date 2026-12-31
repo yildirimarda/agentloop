@@ -1,6 +1,6 @@
 // Package flow holds what the loop does around a pull request: titles and labels, the risk and
 // size holds, the verify gates, the review, and the one-off flows. This file ports the PR part of
-// template/run-legacy.sh (pr_title_and_body, ensure_automerge_label, risk_hold, size_hold,
+// tests/oracle/run-legacy.sh (pr_title_and_body, ensure_automerge_label, risk_hold, size_hold,
 // stop_for_flagged_pr, open_pr_from_bash).
 package flow
 

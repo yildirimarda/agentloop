@@ -36,9 +36,9 @@ func ledger(t *testing.T, now int64, lines ...string) string {
 
 // WaitFor must agree with the awk program of rate_wait_for (run with a fixed clock).
 func TestWaitForAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^rate_wait_for\(\) \{.*?^\}`).FindString(string(src))
 	now := int64(1_800_000_000)
@@ -137,9 +137,9 @@ func TestRequestOfAgainstJQ(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("no jq in this environment")
 	}
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)rec="\$\(printf '%s\\n' "\$line" \| jq -Rr --argjson c "\$RATE_CACHE" '(.*?)' 2>/dev/null\)"`).FindSubmatch(src)
 	if m == nil {
@@ -278,9 +278,9 @@ func TestFallbackAndEscalation(t *testing.T) {
 }
 
 func TestErrorRetryPromptAgainstBash(t *testing.T) {
-	src, err := os.ReadFile("../../template/run-legacy.sh")
+	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^prompt_error_retry\(\) \{.*?^\}`).FindString(string(src))
 	for _, c := range [][2]string{{"429", "Too Many Requests"}, {"length", "the model ran out"}, {"", ""}} {

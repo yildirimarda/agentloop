@@ -1,6 +1,6 @@
 // Package coverage implements --coverage: which feature, API and design-token ids
 // of a product spec (F-01, API-01, T-name) appear in no plan item and no test file.
-// Read-only and deterministic. It ports the "Coverage" section of template/run-legacy.sh.
+// Read-only and deterministic. It ports the "Coverage" section of tests/oracle/run-legacy.sh.
 package coverage
 
 import (

@@ -37,9 +37,9 @@ func TestRunArgsAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	b, err := os.ReadFile("../../template/run-legacy.sh")
+	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run-legacy.sh not found")
+		t.Skip("tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^in_container\(\) \{.*?^\}`).FindString(string(b))
 	if fn == "" {

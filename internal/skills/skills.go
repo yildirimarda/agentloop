@@ -1,6 +1,6 @@
 // Package skills lists and validates the portable Agent Skills in
 // .agents/skills/NAME/SKILL.md (--skills). It ports skill_field, skill_problems,
-// skills_list and the "Skills listing" section of template/run-legacy.sh.
+// skills_list and the "Skills listing" section of tests/oracle/run-legacy.sh.
 package skills
 
 import (

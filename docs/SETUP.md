@@ -151,10 +151,10 @@ fetches the binary that belongs to the release you install, verifies it, and kee
 - `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
   `dist/agentloop` through Docker, no Go on your machine needed).
 
-The binary is the default when it is installed: `run.sh` is a small shim that hands every command line the binary
-serves to it and everything else (`--doctor`, `--build`, `--selftest`) to `run-legacy.sh`, the bash loop. A run without a binary
-uses `run-legacy.sh` too. `AGENTLOOP_IMPL=bash ./run.sh ...` forces the bash loop for one run: the rollback needs no reinstall
-and no downgrade. To check a download by hand:
+The binary is the loop: `run.sh` is a small shim that starts it. Without a binary `run.sh` stops and says how to get one
+(`./install.sh . --update`). To go back to an older release install its tag: `install.sh . --update --ref vX.Y.Z`.
+
+To check a download by hand:
 
 ```bash
 cd .agentloop-bin && shasum -a 256 agentloop     # compare with sha256sums.txt of the release
