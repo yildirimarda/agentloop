@@ -900,11 +900,17 @@ git init -q "$TMP/bin-bad" && git -C "$TMP/bin-bad" commit --allow-empty -q -m i
 if AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-bad" >"$TMP/bin-bad.out" 2>&1; then fail "binary: a wrong hash must abort"; fi
 grep -q "does not match its sha256" "$TMP/bin-bad.out" || fail "binary: the mismatch is not explained"
 [[ ! -e "$TMP/bin-bad/.agentloop" && ! -e "$TMP/bin-bad/run.sh" && ! -e "$TMP/bin-bad/.agentloop-bin" ]] || fail "binary: a failed download left files in the project"
-# no release asset: the install goes on, the bash loop keeps running
+# no release asset: the install goes on (run.sh will not start until a binary is installed)
 git init -q "$TMP/bin-none" && git -C "$TMP/bin-none" commit --allow-empty -q -m init
 "$ROOT/install.sh" "$TMP/bin-none" >"$TMP/bin-none.out" || fail "binary: a missing asset must not fail the install"
 grep -q "Go binary: none for" "$TMP/bin-none.out" || fail "binary: a missing asset is not mentioned"
 [[ -x "$TMP/bin-none/run.sh" && ! -e "$TMP/bin-none/.agentloop-bin" ]] || fail "binary: missing asset: wrong result"
+# an old bash run.sh is never replaced by the shim when no binary can be had
+git init -q "$TMP/bin-old" && git -C "$TMP/bin-old" commit --allow-empty -q -m init
+printf '#!/usr/bin/env bash\necho old bash loop\n' > "$TMP/bin-old/run.sh"; chmod +x "$TMP/bin-old/run.sh"
+if "$ROOT/install.sh" "$TMP/bin-old" --update >"$TMP/bin-old.out" 2>&1; then fail "binary: an old run.sh was replaced although no binary was available"; fi
+grep -q "old bash loop" "$TMP/bin-old/run.sh" || fail "binary: the old run.sh was touched"
+grep -q "Nothing was changed" "$TMP/bin-old.out" || fail "binary: the refusal is not explained"
 # --no-binary and --binary PATH
 git init -q "$TMP/bin-skip" && git -C "$TMP/bin-skip" commit --allow-empty -q -m init
 AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-skip" --no-binary >/dev/null

@@ -379,6 +379,13 @@ install_binary() {
   note "installed .agentloop-bin/agentloop (sha256 ${BIN_SHA:0:12})"
 }
 fetch_binary
+# An older install still has the bash loop in run.sh. Replacing it with the shim while no binary is
+# available would leave the project unable to run: stop before anything is touched.
+if [[ "$BINARY_MODE" != none && -z "$BIN_FILE" ]] && (( ! DRY )) && selected "run.sh" \
+   && [[ -f "$TARGET/run.sh" && ! -x "$TARGET/.agentloop-bin/agentloop" ]] \
+   && ! grep -q 'AGENTLOOP_BIN' "$TARGET/run.sh" 2>/dev/null; then
+  die "no Go binary could be fetched, and $TARGET/run.sh is still the old bash loop: replacing it would leave nothing that runs. Nothing was changed. Retry when the release carries binaries, use --binary PATH, or --no-binary to replace run.sh anyway."
+fi
 
 # ── Platform profile (optional): template/profiles/NAME/ ─────────────────────
 # profile.env -> profiles/NAME.env, Dockerfile.agent -> replaces the default,
