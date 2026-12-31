@@ -5,3 +5,4 @@ graphify-out/
 *.agentloop-new
 .agentloop
 .agentloop.local
+dist/
