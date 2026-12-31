@@ -142,7 +142,7 @@ Two guardrails keep discovery from running away:
 
 The host loop is a Go program ([GO-MIGRATION.md](GO-MIGRATION.md)). `install.sh`
 fetches the binary that belongs to the release you install, verifies it, and keeps it in
-`.agentloop-bin/agentloop` (gitignored):
+`.agentloop-bin/agentloop` (gitignored). `AGENTLOOP_BIN=PATH ./run.sh ...` runs another binary instead (for example a local `dist/agentloop`):
 
 - the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
   release by `.github/workflows/release-binaries.yml` when release-please publishes it;
@@ -1263,7 +1263,7 @@ merges bad code. The three common stops:
 `caffeinate` only holds off *idle* sleep: closing the lid, a low battery or a
 manual sleep still stops the machine. For overnight runs use a Mac that stays
 plugged in with the lid open (or a small always-on Linux box). To restart the
-loop after a reboot, supervise `./run.sh --watch` instead of starting it by
+loop after a reboot, supervise `./run.sh --watch 10` instead of starting it by
 hand. These are examples to adapt, not tested files shipped with agentloop.
 
 macOS, `~/Library/LaunchAgents/agentloop.plist` (replace the path; load with
@@ -1276,7 +1276,7 @@ macOS, `~/Library/LaunchAgents/agentloop.plist` (replace the path; load with
   <key>WorkingDirectory</key><string>/path/to/your/project</string>
   <key>ProgramArguments</key><array>
     <string>/bin/bash</string><string>./run.sh</string>
-    <string>--watch</string><string>-n</string><string>all</string>
+    <string>--watch</string><string>10</string><string>-n</string><string>all</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -1293,7 +1293,7 @@ Description=agentloop
 
 [Service]
 WorkingDirectory=/path/to/your/project
-ExecStart=/bin/bash ./run.sh --watch -n all
+ExecStart=/bin/bash ./run.sh --watch 10 -n all
 Restart=on-failure
 RestartSec=300
 
@@ -1570,6 +1570,8 @@ keeps going empty is easy to spot and drop.
 | `--no-graph` | off | Graphify is misbehaving |
 | `--no-graph-context` | off | Don't put the graph's answer for the item into the prompt (`GRAPH_CONTEXT=0`) |
 | `--image NAME` | `agent` | You keep multiple container variants |
+| `--profile NAME` | from the `.agentloop` stamp | Platform profile: defaults from `profiles/NAME.env` (`PROFILE=NAME`); an installed profile is picked up from the stamp, `PROFILE=` switches it off |
+| `--selftest NAME\|all [--xcode] [--emulator]` | off | Builds a profile's image and runs its checks; see "One command: `--selftest`" |
 | `--resume [BRANCH] [N\|all]` | off | A run failed and kept its work branch (`agent/...`). Continue the item instead of starting from `main`: switches to the branch (default: the one checked out, else the newest `agent/` branch), re-applies the leftovers the failed run stashed, tells the session to pick up where the last one stopped, then PR / wait / merge as usual. A count goes on to later items afterwards and includes the resumed item: `--resume all` = it, then the rest of the plan; `--resume 5` or `--resume -n 5` = it plus four more. Every failed run prints the exact command, with the branch name, in its closing box. Run it from the default branch with a clean tree; engine and model flags still apply, so a different `--model` can take over a stuck item |
 | `--small-model ID` | none | Cheap model for titles and summaries: opencode's `small_model` (inline config, `opencode.json` untouched) or Claude's haiku slot; ignored by codex (`SMALL_MODEL=`) |
 | `--rpm N` `--rpd N` `--tpm N` `--tpd N` `--itpm N` `--otpm N` | 0 = unlimited | Free endpoints cap requests and tokens per minute / day. Every request is recorded in `logs/.rate-usage`; just before one more would break a limit the session container is **paused** (`docker pause`) and resumed when the window allows, so nothing errors with a 429. Daily limits can wait for hours (Ctrl+C ends it); the ledger survives between runs. Cached prompt tokens (read and write) count as input, because providers meter the whole prompt; `--no-rate-cache` (`RATE_CACHE=0`) ignores them where cache reads are free, e.g. Anthropic's ITPM. `--doctor` shows the limits and the usage recorded |
