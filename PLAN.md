@@ -305,7 +305,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 - [x] Port the stream parsers: tool calls, token counts including cache read and write, cost, final message, from the recorded fixtures; the same numbers as the jq parsers in bash on every fixture
 - [x] Port rate limits and transient errors: RPM, RPD, TPM, TPD, ITPM, OTPM pauses that freeze the session container, provider-error waits with continue, `--fallback-models`, `ESCALATE_MODEL`
   - a fake clock for tests; no real sleeping in the suite
-- [ ] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection, `--stop` request, interruption, cleanup, caffeinate), with the same stop messages and exit codes
+- [x] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection; the `--stop` request, interruption, cleanup and caffeinate come with the plan loop), with the same stop messages and exit codes
 
 - [ ] Port `--lint-plan`: the prompt, the read-only session with SMALL_MODEL and the report of findings
   - needs the session runner, so it comes right after it; the static plan lint is already in `internal/plan`

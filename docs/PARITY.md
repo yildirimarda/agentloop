@@ -90,9 +90,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session |  | open |  |
 | plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow |  | open |  |
 | plan: Add a PR size guard: `MAX_PR_LINES` (default 0 = off): a PR with more added plus deleted l | behaviour | prflow |  | open |  |
-| plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session |  | open |  |
+| plan: Add a per-item token cap: `MAX_ITEM_TOKENS` (default 0 = off) ends a session whose running | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
 | plan: Add `ESCALATE_MODEL` (`--escalate-model`): CI-fix, verify-fix and conflict sessions use it | behaviour | gates | session.Escalation | ported |  |
-| plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session |  | open |  |
+| plan: Detect a session that loops: end it early when the same tool call (same command or same fi | behaviour | session | session.Watchdog TestWatchdogChecks | ported |  |
 | plan: Add `./run.sh --lint-plan`: a read-only session with SMALL_MODEL that scores every open pl | behaviour | modes |  | open |  |
 | plan: Add a benchmark harness: `tests/bench/` with the taskbox plan from the first real run as a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add `./run.sh --coverage SPEC.md`: list the feature and API ids (F-01, API-01, T-...) of a | behaviour | modes | coverage_test TestRunAgainstBash | ported |  |
@@ -383,8 +383,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Preflight: stream_view | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: session_tokens | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: repeat_tail | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
-| inv:Preflight: agent_watchdog | behaviour | doctor |  | open |  |
-| inv:Preflight: stop_watchdog | behaviour | doctor |  | open |  |
+| inv:Preflight: agent_watchdog | behaviour | doctor | session runner_test.go (watchdog checks, Once) | ported |  |
+| inv:Preflight: stop_watchdog | behaviour | doctor | session runner_test.go (watchdog checks, Once) | ported |  |
 | inv:Rate limits: rate_record | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Rate limits: rate_prune | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Rate limits: rate_wait_for | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
@@ -393,7 +393,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Rate limits: rate_hold | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Rate limits: rate_gate | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Rate limits: maybe_gate | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
-| inv:Rate limits: run_agent_once | behaviour | limits |  | open |  |
+| inv:Rate limits: run_agent_once | behaviour | limits | session runner_test.go (watchdog checks, Once) | ported |  |
 | inv:Transient provider error: session_transient_error | behaviour | limits | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Transient provider error: prompt_error_retry | behaviour | limits | session tests (ratelimit_test.go) | ported |  |
 | inv:Transient provider error: run_agent | behaviour | limits | session tests (ratelimit_test.go) | ported |  |

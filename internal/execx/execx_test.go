@@ -57,3 +57,16 @@ func TestFake(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestStreamDeliversLinesAsTheyComeAndTheExitCode(t *testing.T) {
+	var got []string
+	r := OS{}.Stream(Cmd{Name: "sh", Args: []string{"-c", "echo one; echo two; printf last; exit 4"}}, func(l string) { got = append(got, l) })
+	if strings.Join(got, "|") != "one|two|last" || r.Code != 4 {
+		t.Fatalf("%v %+v", got, r)
+	}
+	f := &Fake{Handler: func(Cmd) Result { return Result{Stdout: "a\nb\n", Code: 2} }}
+	got = nil
+	if r := f.Stream(Cmd{Name: "x"}, func(l string) { got = append(got, l) }); strings.Join(got, "|") != "a|b" || r.Code != 2 || len(f.Calls) != 1 {
+		t.Fatalf("%v %+v", got, r)
+	}
+}
