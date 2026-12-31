@@ -294,7 +294,7 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 - [x] Port process execution: `internal/execx` (timeouts, process groups, signal forwarding, an in-memory fake for unit tests) and `internal/dockerx` (the wrappers, `in_container`, run-container tracking and kill, the image stamp, volumes, PLATFORM, memory and CPU limits, cache volumes)
   - unit tests record the exact `docker` argument lists; the differential harness compares them with bash
-- [ ] Port secrets and the git guard install: keychain on macOS, the environment-variable fallbacks, the `gh-agent` and `gh-admin` tokens, the guard files copied into containers; secrets never appear in logs or call logs (a test greps the logs)
+- [x] Port secrets and the git guard install: keychain on macOS, the environment-variable fallbacks, the `gh-agent` and `gh-admin` tokens, the guard files copied into containers; secrets never appear in logs or call logs (a test greps the logs)
 - [ ] Port the GitHub layer: `internal/ghx` (PR lookup by branch, create, label, merge state, CI verdict from the Actions API with the check-run fallback, default-branch detection, issue and review text with the maintainers-only gate, comments)
   - the `gh` stub of loop-test is the contract; every call the bash code makes is made with the same arguments
 - [ ] Port git operations: `internal/gitx` (work branch creation with the plan tick, stash, resume branches, push, merge of the default branch, conflict detection, the clean-tree and up-to-date guards) and the run lock `.git/agentloop.lock`
