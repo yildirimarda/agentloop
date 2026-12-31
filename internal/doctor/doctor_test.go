@@ -27,3 +27,11 @@ func TestIgnoresPath(t *testing.T) {
 		t.Error("logsx/ is not logs/")
 	}
 }
+
+func TestGitOlderThan(t *testing.T) {
+	for v, want := range map[string]bool{"2.30.9": true, "2.31.0": false, "2.39.5": false, "1.9.1": true, "3.0.0": false, "weird": false} {
+		if got := gitOlderThan(v, 2, 31); got != want {
+			t.Errorf("%s: got %v want %v", v, got, want)
+		}
+	}
+}

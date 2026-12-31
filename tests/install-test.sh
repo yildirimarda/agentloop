@@ -790,7 +790,7 @@ cd "$TMP"
 cd "$TMP"; git init -q proj6 && cd proj6 && git commit --allow-empty -q -m init
 "$ROOT/install.sh" . --profile android >/dev/null || fail "android profile: install failed"
 A=Dockerfile.agent
-grep -q '^FROM ubuntu:24.04$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "android profile: image must be native (no FROM --platform)"
+grep -qE '^FROM ubuntu:24.04(@sha256:[0-9a-f]{64})?$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "android profile: image must be native (no FROM --platform)"
 grep -q 'aapt2FromMavenOverride' "$A" && grep -q 'AAPT2_ARM64_SHA256' "$A" || fail "android profile: pinned arm64 aapt2 override missing"
 grep -q 'openjdk-17-jdk-headless' "$A" || fail "android profile: no JDK"
 grep -q 'ANDROID_HOME=/opt/android-sdk' "$A" && grep -q 'sdkmanager --licenses' "$A" || fail "android profile: SDK not set up"
@@ -832,7 +832,7 @@ cd "$TMP"
 cd "$TMP"; git init -q proj7 && cd proj7 && git commit --allow-empty -q -m init
 "$ROOT/install.sh" . --profile apple >/dev/null || fail "apple profile: install failed"
 A=Dockerfile.agent
-grep -q '^FROM ubuntu:24.04$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "apple profile: image must be native (no FROM --platform)"
+grep -qE '^FROM ubuntu:24.04(@sha256:[0-9a-f]{64})?$' "$A" && ! grep -q '^FROM --platform' "$A" || fail "apple profile: image must be native (no FROM --platform)"
 grep -q 'ARG SWIFT_VERSION=' "$A" && grep -qE 'ARG SWIFT_SHA256=[0-9a-f]{64}$' "$A" && grep -q 'sha256sum -c' "$A" || fail "apple profile: Swift toolchain is not version- and checksum-pinned"
 grep -q 'ubuntu2404-aarch64' "$A" || fail "apple profile: not the Ubuntu 24.04 aarch64 toolchain"
 grep -q '/home/agent/.swiftpm' "$A" || fail "apple profile: .swiftpm mount point not pre-created"
