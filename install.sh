@@ -384,7 +384,8 @@ fetch_binary
 if [[ "$BINARY_MODE" != none && -z "$BIN_FILE" ]] && (( ! DRY )) && (( STAMPED )) && selected "run.sh" \
    && grep -q 'AGENTLOOP_BIN' "$SRC/template/run.sh" 2>/dev/null \
    && [[ -f "$TARGET/run.sh" && ! -x "$TARGET/.agentloop-bin/agentloop" ]] \
-   && ! grep -q 'AGENTLOOP_BIN' "$TARGET/run.sh" 2>/dev/null; then
+   && ! grep -q 'AGENTLOOP_BIN' "$TARGET/run.sh" 2>/dev/null \
+   && grep -qi 'agentloop' "$TARGET/run.sh" 2>/dev/null; then   # ours (the old loop), not a runner of the user
   die "no Go binary could be fetched, and $TARGET/run.sh is still the old bash loop: replacing it would leave nothing that runs. Nothing was changed. Retry when the release carries binaries, use --binary PATH, or --no-binary to replace run.sh anyway."
 fi
 
