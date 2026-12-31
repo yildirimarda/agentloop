@@ -7,12 +7,20 @@
 # AGENTLOOP_GO=native uses a go on the PATH instead of the container.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE="${AGENTLOOP_GO_IMAGE:-golang@sha256:d2d2bc1c84f7e60d7d2438a3836ae7d0c847f4888464e7ec9ba3a1339a1ee804}"  # golang:1.24
+BASE_IMAGE="golang@sha256:d2d2bc1c84f7e60d7d2438a3836ae7d0c847f4888464e7ec9ba3a1339a1ee804"  # golang:1.24
+# The tests compare the Go readers with run.sh's jq programs, so the image needs jq: built once, locally.
+IMAGE="${AGENTLOOP_GO_IMAGE:-agentloop-go-dev:1.24}"
+ensure_image() {
+  [[ "$IMAGE" == agentloop-go-dev:* ]] || return 0
+  docker image inspect "$IMAGE" >/dev/null 2>&1 && return 0
+  printf 'FROM %s\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends jq >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$BASE_IMAGE" | docker build -q -t "$IMAGE" - >/dev/null
+}
 
 inside() {   # run a shell snippet where go is available, in the repo
   if [[ "${AGENTLOOP_GO:-}" == native ]]; then
     (cd "$ROOT" && bash -c "$1")
   else
+    ensure_image
     docker run --rm -v "$ROOT":/src -w /src -v agentloop-gocache:/root/.cache -e CGO_ENABLED=0 "$IMAGE" bash -c "$1"
   fi
 }

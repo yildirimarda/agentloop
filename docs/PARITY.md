@@ -42,7 +42,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config | cli.Parse, TestSettingFlags | ported |  |
 | plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
 | plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits |  | open |  |
-| plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits |  | open |  |
+| plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits | engine.SessionTokens/SessionMetrics (rate accounting comes with the limits item) | ported |  |
 | plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop |  | open |  |
 | plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop | TestResumeForms (parsing only; the resume flow is the plan loop item) | ported |  |
 | plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch |  | open |  |
@@ -380,9 +380,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Preflight: graph_sync | behaviour | doctor |  | open |  |
 | inv:Preflight: graph_context | behaviour | doctor |  | open |  |
 | inv:Preflight: graph_section | behaviour | doctor |  | open |  |
-| inv:Preflight: stream_view | behaviour | doctor |  | open |  |
-| inv:Preflight: session_tokens | behaviour | doctor |  | open |  |
-| inv:Preflight: repeat_tail | behaviour | doctor |  | open |  |
+| inv:Preflight: stream_view | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
+| inv:Preflight: session_tokens | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
+| inv:Preflight: repeat_tail | behaviour | doctor | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Preflight: agent_watchdog | behaviour | doctor |  | open |  |
 | inv:Preflight: stop_watchdog | behaviour | doctor |  | open |  |
 | inv:Rate limits: rate_record | behaviour | limits |  | open |  |
@@ -394,7 +394,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Rate limits: rate_gate | behaviour | limits |  | open |  |
 | inv:Rate limits: maybe_gate | behaviour | limits |  | open |  |
 | inv:Rate limits: run_agent_once | behaviour | limits |  | open |  |
-| inv:Transient provider error: session_transient_error | behaviour | limits |  | open |  |
+| inv:Transient provider error: session_transient_error | behaviour | limits | engine/stream_test.go (compared with the jq programs of run.sh) | ported |  |
 | inv:Transient provider error: prompt_error_retry | behaviour | limits |  | open |  |
 | inv:Transient provider error: run_agent | behaviour | limits |  | open |  |
 | inv:Transient provider error: made_commits | behaviour | limits | gitx tests | ported |  |

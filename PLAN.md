@@ -301,8 +301,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
 
 ### Sessions and engines
 
-- [ ] Port the engine command lines: `internal/engine` for opencode, claude and codex (model, small model, inline config, permission flags, per-engine environment) from the contract in docs/ENGINES.md; table tests of the argument lists
-- [ ] Port the stream parsers: tool calls, token counts including cache read and write, cost, final message, from the recorded fixtures; the same numbers as the jq parsers in bash on every fixture
+- [x] Port the engine command lines: `internal/engine` for opencode, claude and codex (model, small model, inline config, permission flags, per-engine environment) from the contract in docs/ENGINES.md; table tests of the argument lists
+- [x] Port the stream parsers: tool calls, token counts including cache read and write, cost, final message, from the recorded fixtures; the same numbers as the jq parsers in bash on every fixture
 - [ ] Port rate limits and transient errors: RPM, RPD, TPM, TPD, ITPM, OTPM pauses that freeze the session container, provider-error waits with continue, `--fallback-models`, `ESCALATE_MODEL`
   - a fake clock for tests; no real sleeping in the suite
 - [ ] Port the session runner and its watchdogs: `internal/session` (start, stream, stall timeout, `MAX_ITEM_TOKENS`, repeated-tool-call detection, `--stop` request, interruption, cleanup, caffeinate), with the same stop messages and exit codes
