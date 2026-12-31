@@ -49,7 +49,7 @@ gen() {
   echo "## Functions by section"
   echo
   awk '
-    /^# ── /{ s=$0; sub(/^# ── /,"",s); sub(/ ─+$/,"",s); if (s!=cur) {cur=s; print "\n### " cur "\n"} next }
+    /^# ── /{ s=$0; sub(/^# ── /,"",s); sub(/[ \200-\377]+$/,"",s); if (s!=cur) {cur=s; print "\n### " cur "\n"} next }
     /^[a-z_][a-z0-9_]*\(\) *\{/{ n=$1; sub(/\(\).*/,"",n); print "- `" n "`" }
   ' "$SRC"
 }
