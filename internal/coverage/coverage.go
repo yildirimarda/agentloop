@@ -24,8 +24,8 @@ func idsOf(data []byte) []string {
 	for _, line := range bytes.Split(data, []byte("\n")) {
 		for _, m := range idRe.FindAll(line, -1) {
 			s := string(m)
-			if c := s[0]; !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
-				s = s[1:]
+			if i := strings.IndexAny(s, "FAT"); i > 0 { // drop the whole (possibly multi-byte) separator
+				s = s[i:]
 			}
 			out = append(out, s)
 		}

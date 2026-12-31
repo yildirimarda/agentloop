@@ -194,11 +194,11 @@ var (
 	rePlatform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$`)
 	reMemory   = regexp.MustCompile(`^[1-9][0-9]*[bkmgBKMG]?$`)
 	reCPUs     = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
-	reTartImg  = regexp.MustCompile(`^[A-Za-z0-9._/:@-]+$`)
+	reTartImg  = regexp.MustCompile(`^[A-Za-z0-9._/:@][A-Za-z0-9._/:@-]*$`)
 	rePosInt   = regexp.MustCompile(`^[1-9][0-9]*$`)
 	reCost     = regexp.MustCompile(`^[0-9]+([.][0-9]+)?$`)
-	reModel    = regexp.MustCompile(`^[A-Za-z0-9._:/@+-]+$`)
-	reBranch   = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+	reModel    = regexp.MustCompile(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]*$`)
+	reBranch   = regexp.MustCompile(`^[A-Za-z0-9._/][A-Za-z0-9._/-]*$`)
 )
 
 var numberKeys = []string{"MAX_PR_LINES", "MAX_ITEM_TOKENS", "LOOP_REPEAT", "NEED_DISK_GB", "CI_RETRIES", "TIMEOUT_MIN", "STALL_MIN",

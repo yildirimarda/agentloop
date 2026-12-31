@@ -190,11 +190,6 @@ func (d *Doctor) hostChecks() (dockerOK bool) {
 	default:
 		d.failf("docker daemon not running — colima start (or open Docker Desktop)")
 	}
-	if d.has("jq") {
-		d.ok("jq (live view, session summaries, history metrics)")
-	} else {
-		d.warnf("jq not found — the live view, session summaries and history metrics need it (brew install jq)")
-	}
 	if c := d.get("HOST_VERIFY_CMD"); c != "" {
 		d.info("host verify: %s (runs on this machine, outside Docker, after VERIFY_CMD)", c)
 	}

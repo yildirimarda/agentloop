@@ -44,7 +44,8 @@ export AGENTLOOP_LOOP_REPEAT=0
 # The loop is the Go binary (scripts/go.sh build makes dist/agentloop through Docker). LOOPTEST_ORACLE=1 runs the
 # frozen bash loop (tests/oracle/run-legacy.sh) instead: tests/parity/diff.sh compares the two.
 if [[ "${LOOPTEST_ORACLE:-}" != 1 ]]; then
-  [[ -x "$ROOT/dist/agentloop" ]] || "$ROOT/scripts/go.sh" build >/dev/null 2>&1 || { echo "build the binary first: scripts/go.sh build" >&2; exit 1; }
+  # always rebuild: a stale dist/agentloop would test old code
+  "$ROOT/scripts/go.sh" build >/dev/null 2>&1 || { echo "build the binary first: scripts/go.sh build" >&2; exit 1; }
   export AGENTLOOP_BIN="$ROOT/dist/agentloop"
 fi
 export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"   # the installer must not reach the network for the Go binary

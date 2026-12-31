@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates internal/prompts/tmpl/*.tmpl from the prompt functions of tests/oracle/run-legacy.sh: each function
 # runs with sentinel values (@@NAME@@) in place of its inputs, and the output is the template the
-# Go code fills in. Until the bash loop is retired, run.sh is the source of the prompt texts.
+# Go code fills in. The source of the prompt texts is the frozen oracle, tests/oracle/run-legacy.sh.
 #   scripts/gen-prompts.sh           rewrite the templates
 #   scripts/gen-prompts.sh --check   exit 1 when the committed templates are out of date
 set -euo pipefail

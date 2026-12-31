@@ -17,7 +17,7 @@ ownership and build time for no gain here, Python an interpreter on every host.
 | Go (the host loop) | Shell (runs in containers or before any binary exists) |
 |---|---|
 | everything that `run.sh` used to do | `install.sh` (it fetches the binary), `template/setup-github.sh`, the git guard written into containers, `scripts/*-quiet.sh`, `tart-verify.sh`, profile Dockerfiles |
-| prompts (embedded; `internal/prompts/tmpl`) | `template/run.sh`: a ten-line shim that starts `.agentloop-bin/agentloop` |
+| prompts (embedded; `internal/prompts/tmpl`) | `template/run.sh`: a short shim that starts `.agentloop-bin/agentloop` |
 
 ## Rules (they still apply)
 
@@ -81,5 +81,5 @@ A run killed by the old loop can be continued by the new one (`./run.sh --resume
   rate-limit hold and the line it follows, the `Tests`/`tests` directory dedupe of `--coverage` (fixed in bash too), the
   duplicated space in the "unknown setting" message and the trailing space in "available: demo " (both fixed in bash).
 - `docs/PARITY.md`: no open row. Rows marked `not-moving` are tooling (installer, profiles, the git guard and
-  other container scripts, tests), documentation, bash-only items, and and nothing else: `--doctor`, `--build` and `--selftest` moved last, and the bash loop was retired before the first release with the binary.
+  other container scripts, tests), documentation, bash-only items and nothing else; `--doctor`, `--build` and `--selftest` moved last, and the bash loop was retired before the first release with the binary.
 - Real run: three items by each loop on the trial project, 6 of 6 merged, see `docs/SETUP.md` (Recorded results).

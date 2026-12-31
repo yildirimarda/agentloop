@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Go toolchain through Docker, so nobody needs Go installed (docs/GO-MIGRATION.md, rule 8).
+# Go toolchain through Docker, so nobody needs Go installed (docs/GO-MIGRATION.md, rule 6).
 #   scripts/go.sh test          gofmt check, go vet, go test ./...
 #   scripts/go.sh build         static binary for this machine into dist/agentloop
 #   scripts/go.sh fmt           gofmt -w .

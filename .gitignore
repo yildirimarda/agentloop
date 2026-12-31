@@ -6,3 +6,4 @@ graphify-out/
 .agentloop
 .agentloop.local
 dist/
+.agentloop-bin/
