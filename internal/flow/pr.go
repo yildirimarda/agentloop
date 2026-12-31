@@ -1,0 +1,340 @@
+// Package flow holds what the loop does around a pull request: titles and labels, the risk and
+// size holds, the verify gates, the review, and the one-off flows. This file ports the PR part of
+// template/run.sh (pr_title_and_body, ensure_automerge_label, risk_hold, size_hold,
+// stop_for_flagged_pr, open_pr_from_bash).
+package flow
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/yildirimarda/agentloop/internal/dockerx"
+	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/ghx"
+)
+
+// TitleRE is what a pull request title must look like: a squash merge makes it the commit on the
+// default branch, and release-please reads Conventional Commits from those.
+var TitleRE = regexp.MustCompile(`^(feat|fix|chore|docs|test|refactor|perf|ci|build)(\(.+\))?!?: .+`)
+
+// PR works on the pull request of the current item.
+type PR struct {
+	GH   *ghx.Client
+	D    *dockerx.Docker
+	Run  execx.Runner
+	Dir  string
+	Info func(string)
+	Out  func(string)
+
+	Item                string // the plan item text ("" for a task without one)
+	Approve             string // the item's approve: line ("human" holds its PR)
+	HumanPaths          string // HUMAN_PATHS: space separated globs
+	MaxLines            int    // MAX_PR_LINES, 0 = off
+	Base                string
+	Leftover            bool // the work is a follow-up to an already merged PR
+	Flag, HoldWhy       string
+	KeepBranchAndReturn func(why, pr string)
+}
+
+func (p *PR) info(s string) {
+	if p.Info != nil {
+		p.Info(s)
+	}
+}
+func (p *PR) out(s string) {
+	if p.Out != nil {
+		p.Out(s)
+	}
+}
+
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// TitleAndBody gives a PR a Conventional Commit title and a body when it has none. A PR a human
+// will merge later still gets a good title: the squash merge would use the branch name.
+// Keep a title that already matches; else the newest matching commit subject; else "chore: <item>".
+func (p *PR) TitleAndBody(pr string) {
+	title := p.GH.Title(pr)
+	if title == "" {
+		return
+	}
+	heads := p.GH.CommitHeadlines(pr)
+	if !TitleRE.MatchString(title) {
+		newTitle := ""
+		for _, l := range heads {
+			if l == "" || strings.HasPrefix(l, "chore: tick plan item") {
+				continue
+			}
+			if TitleRE.MatchString(l) {
+				newTitle = l // the last match is the newest commit
+			}
+		}
+		if newTitle == "" {
+			short := oneLine(p.Item)
+			if len(short) > 60 {
+				short = short[:60]
+			}
+			if short == "" {
+				short = "agent work"
+			}
+			newTitle = "chore: " + short
+		}
+		if p.GH.SetTitle(pr, newTitle) {
+			p.info(fmt.Sprintf("PR #%s title set to: %s", pr, newTitle))
+		} else {
+			p.info(fmt.Sprintf("could not retitle PR #%s (title: %s)", pr, title))
+		}
+	}
+	if strings.TrimSpace(p.GH.Body(pr)) == "" {
+		var list []string
+		for _, h := range heads {
+			if h != "" {
+				list = append(list, "- "+h)
+			}
+		}
+		item := p.Item
+		if item == "" {
+			item = "agent work"
+		}
+		if p.GH.SetBody(pr, "Plan item: "+item+"\n\nCommits:\n"+strings.Join(list, "\n")) {
+			p.info(fmt.Sprintf("PR #%s had no description — added the item and its commits", pr))
+		}
+	}
+}
+
+// globToRegexp turns a shell case pattern into a regular expression: * matches any characters,
+// slashes included, ? one character, [..] a class ([!..] negated), \ escapes.
+func globToRegexp(g string) *regexp.Regexp {
+	var b strings.Builder
+	b.WriteString("^")
+	for i := 0; i < len(g); i++ {
+		c := g[i]
+		switch c {
+		case '*':
+			b.WriteString("(?s:.*)")
+		case '?':
+			b.WriteString("(?s:.)")
+		case '[':
+			j := i + 1
+			if j < len(g) && (g[j] == '!' || g[j] == '^') {
+				j++
+			}
+			if j < len(g) && g[j] == ']' {
+				j++
+			}
+			for j < len(g) && g[j] != ']' {
+				j++
+			}
+			if j >= len(g) {
+				b.WriteString(`\[`)
+				continue
+			}
+			class := g[i+1 : j]
+			if strings.HasPrefix(class, "!") {
+				class = "^" + class[1:]
+			}
+			b.WriteString("[" + strings.ReplaceAll(class, `\`, `\\`) + "]")
+			i = j
+		case '\\':
+			if i+1 < len(g) {
+				i++
+				b.WriteString(regexp.QuoteMeta(string(g[i])))
+			} else {
+				b.WriteString(`\\`)
+			}
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	b.WriteString("$")
+	re, err := regexp.Compile(b.String())
+	if err != nil {
+		return regexp.MustCompile(`^\x00$`)
+	}
+	return re
+}
+
+var lockfileNames = map[string]bool{"package-lock.json": true, "pnpm-lock.yaml": true, "go.sum": true, "Package.resolved": true}
+
+// SizeHold holds a PR whose added plus deleted lines (GitHub's per-file counts) exceed MaxLines.
+// Lockfiles and files marked linguist-generated in .gitattributes are not counted.
+func (p *PR) SizeHold(pr string) bool {
+	if p.MaxLines <= 0 {
+		return false
+	}
+	total := 0
+	for _, f := range p.GH.Files(pr) {
+		base := f.Path[strings.LastIndex(f.Path, "/")+1:]
+		if strings.HasSuffix(base, ".lock") || lockfileNames[base] {
+			continue
+		}
+		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "linguist-generated", "--", f.Path}, Dir: p.Dir})
+		if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
+			continue
+		}
+		total += f.Added + f.Deleted
+	}
+	if total <= p.MaxLines {
+		return false
+	}
+	p.HoldWhy = fmt.Sprintf("it changes %d lines, over MAX_PR_LINES=%d — please split it", total, p.MaxLines)
+	return true
+}
+
+// RiskHold holds a PR for a human when its item says "approve: human", when it is too big, or when it
+// changes a file matching one of the HUMAN_PATHS globs. HoldWhy says which.
+func (p *PR) RiskHold(pr string) bool {
+	p.HoldWhy = ""
+	if p.Approve == "human" {
+		p.HoldWhy = "the plan item says approve: human"
+		return true
+	}
+	if p.SizeHold(pr) {
+		return true
+	}
+	globs := strings.Fields(p.HumanPaths)
+	if len(globs) == 0 {
+		return false
+	}
+	res := make([]*regexp.Regexp, len(globs))
+	for i, g := range globs {
+		res[i] = globToRegexp(g)
+	}
+	hit := ""
+	for _, f := range p.GH.FilePaths(pr) {
+		if f == "" {
+			continue
+		}
+		for _, re := range res {
+			if re.MatchString(f) {
+				hit += " " + f
+				break
+			}
+		}
+	}
+	if hit == "" {
+		return false
+	}
+	if len(hit) > 160 {
+		hit = hit[:160]
+	}
+	p.HoldWhy = "it changes" + hit + " (HUMAN_PATHS)"
+	return true
+}
+
+// FlagPhrase says in words why the PR will not merge on its own.
+func (p *PR) FlagPhrase() string {
+	if p.Flag == "human" {
+		return "held for a human (" + p.HoldWhy + ")"
+	}
+	return "labelled '" + p.Flag + "'"
+}
+
+// EnsureAutomergeLabel makes sure GitHub will merge the PR once CI is green: the label "automated"
+// is what automerge acts on, and it skips "blocked" and "plan". It returns false (and sets Flag) when
+// the agent asked for a human, or the risk policy holds the PR: nothing will merge such a PR, so
+// waiting for it would only burn the merge timeout.
+func (p *PR) EnsureAutomergeLabel(pr string) bool {
+	labels := p.GH.Labels(pr)
+	has := func(l string) bool {
+		for _, x := range labels {
+			if x == l {
+				return true
+			}
+		}
+		return false
+	}
+	p.Flag = ""
+	if has("blocked") {
+		p.Flag = "blocked"
+		p.TitleAndBody(pr)
+		return false
+	}
+	if has("plan") {
+		p.Flag = "plan"
+		return false
+	}
+	if p.RiskHold(pr) {
+		p.Flag = "human"
+		p.TitleAndBody(pr)
+		// the label is what makes GitHub merge, so a held PR must not carry it
+		if has("automated") {
+			p.GH.RemoveLabel(pr, "automated")
+		}
+		p.GH.Comment(pr, "agentloop did not label this PR 'automated', so it will not auto-merge: "+p.HoldWhy+". Review it, then add the 'automated' label to let it merge.")
+		return false
+	}
+	if !has("automated") {
+		if p.GH.AddLabel(pr, "automated") {
+			p.info(fmt.Sprintf("labelled PR #%s 'automated' (the agent left the label off)", pr))
+		} else {
+			p.info(fmt.Sprintf("could not label PR #%s 'automated' — automerge will ignore it", pr))
+		}
+	}
+	p.TitleAndBody(pr)
+	return true
+}
+
+// StopForFlagged is the shared stop for a PR the agent handed to a human.
+func (p *PR) StopForFlagged(pr string) {
+	url := p.GH.URL(pr)
+	p.out("")
+	switch p.Flag {
+	case "blocked":
+		p.out(fmt.Sprintf("STOPPING: the agent labelled PR #%s 'blocked' — it got stuck and needs you.", pr))
+	case "human":
+		p.out(fmt.Sprintf("STOPPING: PR #%s is %s — it was not labelled 'automated' and will not merge on its own.", pr, p.FlagPhrase()))
+	default:
+		p.out(fmt.Sprintf("STOPPING: the agent labelled PR #%s '%s' — it asked for a human review.", pr, p.Flag))
+	}
+	if url == "" {
+		url = "open it on GitHub"
+	}
+	p.out("Read its description: " + url)
+	if p.KeepBranchAndReturn != nil {
+		p.KeepBranchAndReturn("PR needs a human", pr)
+	}
+}
+
+// OpenFromBash pushes the work and opens the PR the session forgot. It is labelled blocked so a human
+// looks before it merges — unless the work is a follow-up to a PR that already merged. It reports
+// whether a PR exists afterwards.
+func (p *PR) OpenFromBash(item, branch string) bool {
+	if branch == "" || branch == p.Base || branch == "HEAD" {
+		return false
+	}
+	if !p.D.InContainer("git", "push", "-q", "-u", "origin", "HEAD").OK() {
+		return false
+	}
+	title := "feat: " + item
+	if len(item) > 70 {
+		title = "feat: " + item[:70]
+	}
+	if p.Leftover {
+		// follow-up to a PR that already merged: ordinary work, no reason to stop a human
+		if !p.GH.Create(p.Base, branch, title+" (follow-up)", "--body", "Opened by run.sh: commits made after this item's first pull request had already merged.") {
+			return false
+		}
+		_, ok := p.GH.CurrentPR()
+		return ok
+	}
+	if !p.GH.Create(p.Base, branch, title, "--label", "blocked", "--body", "Opened by run.sh: the session committed this work but did not open a pull request. Labelled blocked so a human looks before it merges.") {
+		if !p.GH.Create(p.Base, branch, title, "--body", "Opened by run.sh: the session committed this work but did not open a pull request.") {
+			return false
+		}
+		if n, ok := p.GH.CurrentPR(); ok {
+			p.GH.AddLabel(n, "blocked")
+		} else {
+			p.GH.AddLabel("", "blocked")
+		}
+	}
+	_, ok := p.GH.CurrentPR()
+	return ok
+}
