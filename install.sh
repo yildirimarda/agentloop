@@ -345,6 +345,8 @@ sha256_of() {
 fetch_binary() {
   [[ "$BINARY_MODE" != none ]] || return 0
   selected "run.sh" || return 0
+  # a release whose run.sh is still the bash loop (before the first release with binaries) needs no binary
+  [[ "$BINARY_MODE" == local ]] || grep -q AGENTLOOP_BIN "$SRC/template/run.sh" 2>/dev/null || return 0
   if [[ "$BINARY_MODE" == local ]]; then
     [[ -f "$BINARY_SRC" ]] || die "--binary: no such file: $BINARY_SRC"
     BIN_FILE="$BINARY_SRC"; BIN_SHA="$(sha256_of "$BIN_FILE")"
