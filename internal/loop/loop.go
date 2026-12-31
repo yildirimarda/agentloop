@@ -209,6 +209,13 @@ func (l *Loop) NotifyExit(rc int) {
 	l.Notify("agentloop: "+l.C.Project+" stopped", reason+" — the terminal has details")
 }
 
+// urlConfig is the curl config that carries a webhook URL: the URL is a secret, and on the command line any
+// local user could read it with ps.
+func urlConfig(url string) io.Reader {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", "", "\r", "")
+	return strings.NewReader(`url = "` + r.Replace(url) + `"` + "\n")
+}
+
 func jsonEscape(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `"`, `\"`)
@@ -236,11 +243,11 @@ func (l *Loop) Notify(title, msg string) {
 	}
 	switch {
 	case strings.Contains(url, "hooks.slack.com/"):
-		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Content-Type: application/json", "-d", fmt.Sprintf(`{"text":"%s"}`, jsonEscape(title+" — "+msg)), url}})
+		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Content-Type: application/json", "-d", fmt.Sprintf(`{"text":"%s"}`, jsonEscape(title+" — "+msg)), "-K", "-"}, Stdin: urlConfig(url)})
 	case strings.Contains(url, "discord.com/api/webhooks/") || strings.Contains(url, "discordapp.com/api/webhooks/"):
-		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Content-Type: application/json", "-d", fmt.Sprintf(`{"content":"%s"}`, jsonEscape(title+" — "+msg)), url}})
+		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Content-Type: application/json", "-d", fmt.Sprintf(`{"content":"%s"}`, jsonEscape(title+" — "+msg)), "-K", "-"}, Stdin: urlConfig(url)})
 	default:
-		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Title: " + title, "-d", msg, url}})
+		l.Host.Run(execx.Cmd{Name: "curl", Args: []string{"-fsS", "-m", "10", "-H", "Title: " + title, "-d", msg, "-K", "-"}, Stdin: urlConfig(url)})
 	}
 }
 
