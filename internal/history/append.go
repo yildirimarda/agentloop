@@ -2,6 +2,7 @@ package history
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +29,7 @@ func Append(path string, e Entry, now time.Time) {
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	// open once in append mode and write the header only when the file is still empty: a truncating
 	// write could wipe a row a second run appended in between
-	if f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644); err == nil {
+	if f, err := safefs.OpenAppend(path, 0o644); err == nil {
 		if st, err := f.Stat(); err == nil && st.Size() == 0 {
 			_, _ = f.WriteString(HeaderLine)
 		}
@@ -47,7 +48,7 @@ func Append(path string, e Entry, now time.Time) {
 	if pr == "" {
 		pr = "-"
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	f, err := safefs.OpenAppend(path, 0o644)
 	if err != nil {
 		return
 	}

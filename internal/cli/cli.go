@@ -266,7 +266,7 @@ func (o *Options) Finish() error {
 	return nil
 }
 
-var wholeNumber = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})$`)
+var wholeNumber = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})$`)
 
 // Validate checks -n first (it is the first entry of the number list in run.sh),
 // then every setting.

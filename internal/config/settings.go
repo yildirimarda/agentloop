@@ -107,7 +107,7 @@ func (s *Settings) LoadLocal(dir string, warn io.Writer) error {
 
 var (
 	profileName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-	wholeNumber = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})$`)
+	wholeNumber = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})$`)
 )
 
 // ApplyProfile fills the settings the user left alone from profiles/NAME.env.

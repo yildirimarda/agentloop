@@ -2,6 +2,7 @@ package loop
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"net/url"
 	"os"
 	"strings"
@@ -145,7 +146,7 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 			l.rule()
 			l.printf("--watch-issues: issue #%s\n", n)
 			l.rule()
-			if f, err := os.OpenFile(doneFile, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644); err == nil {
+			if f, err := safefs.OpenAppend(doneFile, 0o644); err == nil {
 				fmt.Fprintln(f, n)
 				f.Close()
 			}

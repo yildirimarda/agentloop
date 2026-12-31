@@ -119,6 +119,11 @@ func (c *Client) AddLabel(pr, label string) bool {
 	_, ok := c.gh("pr", "edit", pr, "--add-label", label)
 	return ok
 }
+
+// DisableAutoMerge cancels a pending auto-merge: GitHub's auto-merge is sticky, so taking the label off a PR
+// that already asked for it does not stop the merge. Best effort (a PR without it just answers an error).
+func (c *Client) DisableAutoMerge(pr string) { c.gh("pr", "merge", pr, "--disable-auto") }
+
 func (c *Client) RemoveLabel(pr, label string) bool {
 	_, ok := c.gh("pr", "edit", pr, "--remove-label", label)
 	return ok

@@ -5,6 +5,7 @@ package dockerx
 
 import (
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/yildirimarda/agentloop/internal/execx"
@@ -122,9 +123,15 @@ func (d *Docker) PullVerified() bool {
 func ProtectedPaths(repoDir string) []string {
 	var out []string
 	for _, p := range []string{".git/hooks", ".agentloop-bin", ".agentloop.local", "run.sh"} {
-		if _, err := os.Stat(repoDir + "/" + p); err == nil {
-			out = append(out, p)
+		if _, err := os.Stat(repoDir + "/" + p); err != nil {
+			continue
 		}
+		// a tracked file git must be able to rewrite (a merge that changes run.sh): a bind mount would make
+		// that fail with EBUSY. Tracked changes show up in the PR diff anyway.
+		if p == "run.sh" && exec.Command("git", "-C", repoDir, "ls-files", "--error-unmatch", "run.sh").Run() == nil {
+			continue
+		}
+		out = append(out, p)
 	}
 	return out
 }

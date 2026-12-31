@@ -5,6 +5,7 @@ package gitx
 import (
 	_ "embed"
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +46,7 @@ func WriteGuard(repoDir, baseBranch string) (mount string, err error) {
 		return "", err
 	}
 	content := fmt.Sprintf("#!/usr/bin/env bash\nGUARD_BASE=%s\n", shellQuote(baseBranch)) + guardBody
-	if err := os.WriteFile(f, []byte(content), 0o755); err != nil {
+	if err := safefs.WriteFile(f, []byte(content), 0o755); err != nil {
 		return "", err
 	}
 	if err := os.Chmod(f, 0o755); err != nil {

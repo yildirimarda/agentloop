@@ -19,3 +19,9 @@ func TestCutAndTailKeepValidUTF8(t *testing.T) {
 		t.Fatal("plain ascii")
 	}
 }
+
+func TestNegativeLengthsDoNotPanic(t *testing.T) {
+	if CutBytes("abc", -1) != "" || TailBytes("abc", -1) != "" {
+		t.Fatal("a negative length must give an empty string")
+	}
+}

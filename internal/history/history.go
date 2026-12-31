@@ -9,6 +9,7 @@ package history
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"github.com/yildirimarda/agentloop/internal/strs"
 	"io"
 	"math"
@@ -337,7 +338,7 @@ func Report(w io.Writer, path string, html bool) error {
 				escHTML(substr(r.F(1), 16)), escHTML(r.F(2)), cls, escHTML(r.F(5)), pr, escHTML(r.F(3)+" · "+r.F(4)), escHTML(r.F(7)), Num(r.F(11))/60, escHTML(r.F(9)), Num(r.F(10)), escHTML(r.F(13)))
 		}
 		b.WriteString("</table>\n")
-		if err := os.WriteFile("logs/report.html", []byte(b.String()), 0o644); err != nil {
+		if err := safefs.WriteFile("logs/report.html", []byte(b.String()), 0o644); err != nil {
 			return err
 		}
 		fmt.Fprintln(w)

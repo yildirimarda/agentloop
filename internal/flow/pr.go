@@ -21,6 +21,7 @@ var TitleRE = regexp.MustCompile(`^(feat|fix|chore|docs|test|refactor|perf|ci|bu
 
 // PR works on the pull request of the current item.
 type PR struct {
+	genPatterns []*regexp.Regexp // linguist-generated patterns of the base branch (old-git fallback), read once
 	// Blocked reports a failed item or host verify gate: such a PR is held even when labelling it failed.
 	Blocked func() bool
 	GH      *ghx.Client
@@ -186,7 +187,11 @@ func (p *PR) SizeHold(pr string) bool {
 		// attributes come from the base branch: the PR's own .gitattributes must not exempt its files from the cap
 		// (--source needs git 2.40; where it fails the file simply counts)
 		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "--source=origin/" + p.Base, "linguist-generated", "--", f.Path}, Dir: p.Dir})
-		if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
+		if r.OK() {
+			if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
+				continue
+			}
+		} else if p.baseGenerated(f.Path) { // git older than 2.40: read the base branch's root .gitattributes ourselves
 			continue
 		}
 		total += f.Added + f.Deleted
@@ -273,6 +278,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 	p.Flag = ""
 	if has("blocked") || (p.Blocked != nil && p.Blocked()) {
 		p.Flag = "blocked"
+		p.GH.DisableAutoMerge(pr) // a PR the agent opened with auto-merge already armed must not merge
 		p.TitleAndBody(pr)
 		return false
 	}
@@ -294,6 +300,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 				p.info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
 			}
 		}
+		p.GH.DisableAutoMerge(pr)
 		p.GH.Comment(pr, "agentloop did not label this PR 'automated', so it will not auto-merge: "+p.HoldWhy+". Review it, then add the 'automated' label to let it merge.")
 		return false
 	}
@@ -363,4 +370,36 @@ func (p *PR) OpenFromBash(item, branch string) bool {
 	}
 	_, ok := p.GH.CurrentPR()
 	return ok
+}
+
+// baseGenerated reports whether the root .gitattributes of the base branch marks path linguist-generated.
+// It understands the common forms only (one pattern, then attributes, no macros); anything else counts the file.
+func (p *PR) baseGenerated(path string) bool {
+	if p.genPatterns == nil {
+		p.genPatterns = []*regexp.Regexp{}
+		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"show", "origin/" + p.Base + ":.gitattributes"}, Dir: p.Dir})
+		if r.OK() {
+			for _, l := range strings.Split(r.Stdout, "\n") {
+				f := strings.Fields(l)
+				if len(f) < 2 || strings.HasPrefix(f[0], "#") {
+					continue
+				}
+				for _, a := range f[1:] {
+					if a == "linguist-generated" || a == "linguist-generated=true" {
+						g := f[0]
+						if !strings.Contains(g, "/") {
+							g = "**/" + g
+						}
+						p.genPatterns = append(p.genPatterns, globToRegexp(strings.TrimPrefix(g, "**/")))
+					}
+				}
+			}
+		}
+	}
+	for _, re := range p.genPatterns {
+		if re.MatchString(path) {
+			return true
+		}
+	}
+	return false
 }

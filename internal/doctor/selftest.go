@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"os"
 	"os/exec"
@@ -128,14 +129,14 @@ func (s *Selftest) One(name string) bool {
 	}
 	tag := "agentloop-selftest-" + name
 	_ = os.MkdirAll(filepath.Join(s.Dir, "logs"), 0o755)
-	_ = os.WriteFile(out, nil, 0o644)
+	_ = safefs.WriteFile(out, nil, 0o644)
 	// every step is printed as it happens (a first emulated build takes many minutes) and also recorded in the file
 	var record strings.Builder
 	say := func(f string, a ...any) {
 		line := fmt.Sprintf(f, a...)
 		s.printf("%s\n", line)
 		record.WriteString(line + "\n")
-		_ = os.WriteFile(out, []byte(record.String()), 0o644)
+		_ = safefs.WriteFile(out, []byte(record.String()), 0o644)
 	}
 	fails := 0
 	say("selftest %s — %s", name, s.now().Format("2006-01-02 15:04:05"))
