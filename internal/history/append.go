@@ -30,7 +30,7 @@ func Append(path string, e Entry, now time.Time) {
 		_ = os.WriteFile(path, []byte(HeaderLine), 0o644)
 	}
 	text := strings.Map(func(r rune) rune {
-		if r == '\t' || r == '\n' {
+		if r == '\t' || r == '\n' || r == '\r' {
 			return ' '
 		}
 		return r

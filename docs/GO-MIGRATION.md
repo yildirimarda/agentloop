@@ -35,7 +35,7 @@ ownership and build time for no gain here, Python an interpreter on every host.
 ## Layout
 
 ```
-cmd/agentloop/main.go       flag parsing and mode dispatch; run.go wires a run; hostmodes.go the host modes
+cmd/agentloop/main.go       entry point; modes.go and hostmodes.go mode dispatch; run.go wires a run
 internal/config             settings, .agentloop.local, profiles, validation
 internal/cli                the command line and its --help text
 internal/plan               PLAN.md parser, details, depends, pick, lint
@@ -46,6 +46,7 @@ internal/dockerx            docker run arguments, container helpers, cache volum
 internal/gitx               branches, stash, the push guard writer, the run lock
 internal/ghx                gh calls in the container: PR reads and writes, waiting for a merge, CI logs
 internal/secrets            keychain and environment
+internal/strs               rune-safe string helpers
 internal/engine             opencode, claude, codex: command lines, stream readers, transient errors
 internal/session            one agent session: watchdogs, rate limits, retries, fallback models
 internal/prompts            the prompts (templates generated once from the bash loop)
@@ -58,7 +59,7 @@ tests/parity/               the differential harness: bash oracle against Go ove
 
 ## Test approach
 
-- **Black box:** `tests/loop-test.sh` (76 scenarios) runs the installed `run.sh` with the Go binary.
+- **Black box:** `tests/loop-test.sh` (the end-to-end scenarios) runs the installed `run.sh` with the Go binary.
 - **Differential:** `tests/parity/diff.sh` runs the same suite once with the frozen bash loop (`LOOPTEST_ORACLE=1`) and once with Go, records every
   `run.sh` invocation (arguments, exit code, normalised output, history, call logs, git graph) and compares them; `tests/parity/allow.txt` lists the understood differences.
 - **Unit:** table tests per package; the readers and formatters are compared with the bash/awk/jq code of the oracle where that code is the specification.

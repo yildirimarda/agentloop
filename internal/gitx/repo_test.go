@@ -277,6 +277,9 @@ func TestPruneMergedBranches(t *testing.T) {
 			if a == "agent" {
 				rest := c.Args[k+1:]
 				if rest[0] == "gh" {
+					if strings.Contains(strings.Join(rest, " "), "headRefOid") {
+						return execx.Result{Stdout: strings.TrimSpace(sh(t, dir, "git", "rev-parse", "gone-branch")) + "\n"}
+					}
 					return execx.Result{Stdout: "MERGED\n"}
 				}
 				return execx.OS{}.Run(execx.Cmd{Name: "git", Args: rest[1:], Dir: dir})
@@ -290,5 +293,32 @@ func TestPruneMergedBranches(t *testing.T) {
 	}
 	if got := strings.Join(*infos, "|"); got != "housekeeping: deleted 1 local branch(es) whose pull request already merged" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestPruneKeepsABranchWithUnmergedCommits(t *testing.T) {
+	r, dir, _ := newRepo(t)
+	sh(t, dir, "git", "switch", "-q", "-c", "gone-branch")
+	sh(t, dir, "git", "push", "-q", "-u", "origin", "gone-branch")
+	sh(t, dir, "git", "switch", "-q", "main")
+	sh(t, dir, "git", "push", "-q", "origin", "--delete", "gone-branch")
+	r.D.Run.(*execx.Fake).Handler = func(c execx.Cmd) execx.Result {
+		for k, a := range c.Args {
+			if a == "agent" {
+				rest := c.Args[k+1:]
+				if rest[0] == "gh" {
+					if strings.Contains(strings.Join(rest, " "), "headRefOid") {
+						return execx.Result{Stdout: "0000000000000000000000000000000000000000\n"} // GitHub merged another tip
+					}
+					return execx.Result{Stdout: "MERGED\n"}
+				}
+				return execx.OS{}.Run(execx.Cmd{Name: "git", Args: rest[1:], Dir: dir})
+			}
+		}
+		return execx.OS{}.Run(execx.Cmd{Name: c.Name, Args: c.Args, Dir: c.Dir})
+	}
+	r.PruneMergedBranches()
+	if exec.Command("git", "-C", dir, "rev-parse", "--verify", "-q", "refs/heads/gone-branch").Run() != nil {
+		t.Fatal("a branch with commits GitHub did not merge must stay")
 	}
 }

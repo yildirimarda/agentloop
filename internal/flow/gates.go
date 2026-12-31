@@ -50,6 +50,8 @@ type Gates struct {
 	CIRetries int
 	// RunAgent runs a session on a prompt (with the provider-error retries) and returns its exit code.
 	RunAgent func(prompt string) int
+	// Recheck re-applies the risk policy to a PR a fix session pushed to; true = held (the label is gone).
+	Recheck func(pr string) bool
 	// Check unwinds the run when it was interrupted (nil in tests).
 	Check func()
 	// EscalateOn and EscalateOff bracket a fix session: it runs on the stronger model.
@@ -269,6 +271,9 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 				g.AwaitRC, g.AwaitSyncs = ghx.NeedsUpdate, g.CIRetries
 				return
 			}
+			if g.held(pr) {
+				return
+			}
 			continue
 		}
 		if g.AwaitRC != ghx.CIFailed {
@@ -292,7 +297,19 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 			log = "<log unavailable — reproduce locally>"
 		}
 		g.fix(prompts.CIFix(g.Skills, desc, pr, log))
+		if g.held(pr) {
+			return
+		}
 	}
+}
+
+// held re-checks the risk policy after a session changed the PR; a held PR ends the wait.
+func (g *Gates) held(pr string) bool {
+	if g.Recheck != nil && g.Recheck(pr) {
+		g.AwaitRC = ghx.TimedOut
+		return true
+	}
+	return false
 }
 
 func (g *Gates) check() {

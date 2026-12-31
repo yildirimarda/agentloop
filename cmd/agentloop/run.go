@@ -147,6 +147,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 	store := &secrets.Store{Run: runner, Getenv: os.Getenv}
 	cfg := dockerx.Config{Image: image, Platform: s.Get("PLATFORM"), Memory: s.Get("DOCKER_MEMORY"), CPUs: s.Get("DOCKER_CPUS"), RepoDir: repoDir,
 		RunID: fmt.Sprintf("%d-%d", os.Getpid(), time.Now().Unix())}
+	cfg.ReadOnly = dockerx.ProtectedPaths(repoDir)
 	var err error
 	if cfg.GradleMount, cfg.SwiftPMMount, err = dockerx.CacheMounts(repoDir, s.Get("CACHE_VOLUMES")); err != nil {
 		return die(err.Error())
@@ -210,6 +211,8 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		if cfg.GuardMount, err = gitx.WriteGuard(repoDir, base); err != nil {
 			return die(err.Error())
 		}
+		// the guard is mounted read-only at its container path; the same file must not be writable through /work either
+		cfg.ReadOnly = append(cfg.ReadOnly, "logs/.git-guard")
 	}
 
 	// ── one-shot modes: keep awake, the run lock, the signal handler ──
@@ -285,6 +288,17 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
 	l.G.Check = loop.CheckInterrupt
+	l.G.Recheck = func(pr string) bool {
+		if !l.PR.RiskHold(pr) {
+			return false
+		}
+		for i := 0; i < 3 && !l.GH.RemoveLabel(pr, "automated"); i++ {
+		}
+		l.GH.Comment(pr, "agentloop removed the 'automated' label: after a fix session this PR is held — "+l.PR.HoldWhy+". Review it, then add the label to let it merge.")
+		l.SetWaitWhy("a fix session changed the PR and now it is held: " + l.PR.HoldWhy)
+		return true
+	}
+	l.PR.Blocked = func() bool { return l.G.ItemVerifyFailed || l.G.HostVerifyFailed }
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {

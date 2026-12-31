@@ -103,7 +103,7 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 		}
 		listing := l.D.GH("api", "repos/{owner}/{repo}/issues?state=open&labels="+url.QueryEscape(label)+"&per_page=50", "--jq",
 			`.[] | select(.pull_request == null) | [.number, .author_association, .user.login] | @tsv`)
-		heads := strings.Split(l.D.GH("pr", "list", "--state", "open", "--json", "headRefName", "-q", ".[].headRefName").Stdout, "\n")
+		heads := strings.Split(l.D.GH("pr", "list", "--state", "open", "--limit", "200", "--json", "headRefName", "-q", ".[].headRefName").Stdout, "\n")
 		done := map[string]bool{}
 		if b, err := os.ReadFile(doneFile); err == nil {
 			for _, x := range strings.Split(string(b), "\n") {
@@ -159,7 +159,7 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 			}
 			l.Repo.Git("switch", l.C.Base, "--quiet")
 			url := ""
-			for _, line := range strings.Split(l.D.GH("pr", "list", "--state", "all", "--json", "url,headRefName", "-q",
+			for _, line := range strings.Split(l.D.GH("pr", "list", "--state", "all", "--limit", "200", "--json", "url,headRefName", "-q",
 				`.[] | select(.headRefName | startswith("issue/`+n+`-")) | .url`).Stdout, "\n") {
 				if line != "" {
 					url = line

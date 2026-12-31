@@ -1,6 +1,8 @@
 package doctor
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -256,7 +258,10 @@ func (d *Doctor) profileChecks(dockerOK bool) {
 	}
 	if plat := d.get("PLATFORM"); plat != "" && dockerOK {
 		arch := strings.TrimSpace(d.docker("info", "--format", "{{.Architecture}}").Stdout)
-		want := plat[strings.Index(plat, "/")+1:]
+		want := strings.Split(plat, "/")[len(strings.Split(plat, "/"))-1]
+		if parts := strings.Split(plat, "/"); len(parts) > 1 {
+			want = parts[1]
+		}
 		switch {
 		case (arch == "x86_64" && want == "amd64") || (arch == "aarch64" && want == "arm64") || (arch == "arm64" && want == "arm64"):
 			d.ok("docker engine matches %s", plat)
@@ -363,7 +368,7 @@ func (d *Doctor) repositoryChecks() {
 	for _, g := range []string{"logs/", "graphify-out/", ".agentloop.local"} {
 		found := false
 		for _, l := range strings.Split(string(gi), "\n") {
-			if l == g {
+			if ignoresPath(strings.TrimSpace(l), g) {
 				found = true
 			}
 		}
@@ -413,10 +418,7 @@ func (d *Doctor) agentConfig() {
 		}
 	}
 	if oc, err := os.ReadFile(filepath.Join(d.Dir, "opencode.json")); err == nil {
-		valid := true
-		if d.has("python3") {
-			valid = d.Run.Run(execx.Cmd{Name: "python3", Args: []string{"-c", "import json, sys; json.load(open(sys.argv[1]))", filepath.Join(d.Dir, "opencode.json")}}).OK()
-		}
+		valid := json.Valid(stripJSONC(oc)) // opencode reads JSONC: comments and trailing commas are fine
 		switch {
 		case !valid:
 			d.failf("opencode.json is not valid JSON")
@@ -831,4 +833,81 @@ func (d *Doctor) settingsChecks() {
 			d.ok("small model: %s", m)
 		}
 	}
+}
+
+// ignoresPath reports whether a .gitignore line covers the directory or file g ("logs/").
+func ignoresPath(line, g string) bool {
+	line = strings.TrimPrefix(strings.TrimPrefix(line, "**/"), "/")
+	base := strings.TrimSuffix(g, "/")
+	for _, ok := range []string{g, base, base + "/*", base + "/**"} {
+		if line == ok {
+			return true
+		}
+	}
+	return false
+}
+
+// stripJSONC removes a BOM, // and /* */ comments and trailing commas so encoding/json can check the rest.
+func stripJSONC(b []byte) []byte {
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	var out []byte
+	inStr := false
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		switch {
+		case inStr:
+			out = append(out, c)
+			if c == '\\' && i+1 < len(b) {
+				i++
+				out = append(out, b[i])
+			} else if c == '"' {
+				inStr = false
+			}
+		case c == '"':
+			inStr = true
+			out = append(out, c)
+		case c == '/' && i+1 < len(b) && b[i+1] == '/':
+			for i < len(b) && b[i] != '\n' {
+				i++
+			}
+			out = append(out, '\n')
+		case c == '/' && i+1 < len(b) && b[i+1] == '*':
+			i += 2
+			for i+1 < len(b) && !(b[i] == '*' && b[i+1] == '/') {
+				i++
+			}
+			i++
+		default:
+			out = append(out, c)
+		}
+	}
+	// trailing commas: a comma followed (after blanks) by } or ]
+	var res []byte
+	inStr = false
+	for i := 0; i < len(out); i++ {
+		c := out[i]
+		if inStr {
+			res = append(res, c)
+			if c == '\\' && i+1 < len(out) {
+				i++
+				res = append(res, out[i])
+			} else if c == '"' {
+				inStr = false
+			}
+			continue
+		}
+		if c == '"' {
+			inStr = true
+		} else if c == ',' {
+			j := i + 1
+			for j < len(out) && (out[j] == ' ' || out[j] == '\t' || out[j] == '\n' || out[j] == '\r') {
+				j++
+			}
+			if j < len(out) && (out[j] == '}' || out[j] == ']') {
+				continue
+			}
+		}
+		res = append(res, c)
+	}
+	return res
 }

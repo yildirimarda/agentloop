@@ -4,6 +4,7 @@
 package dockerx
 
 import (
+	"os"
 	"time"
 
 	"github.com/yildirimarda/agentloop/internal/execx"
@@ -15,10 +16,13 @@ type Config struct {
 	RepoDir, RunID, Name          string // Name is the container name ("" = none)
 	GradleMount, SwiftPMMount     string // "volume:path" or ""
 	SkillsMount, GuardMount       string
-	OpenRouterKey, AnthropicKey   string
-	CodexKey, NvidiaKey           string
-	GHToken                       string // GH_RUN_TOKEN when set, else the agent token
-	OCConfig, ClaudeSmall         string // inline engine config and the haiku slot, "" = off
+	// ReadOnly are the paths of the project (relative to RepoDir) the host trusts and executes later: the
+	// agent may read them but a prompt-injected session must not rewrite them.
+	ReadOnly                    []string
+	OpenRouterKey, AnthropicKey string
+	CodexKey, NvidiaKey         string
+	GHToken                     string // GH_RUN_TOKEN when set, else the agent token
+	OCConfig, ClaudeSmall       string // inline engine config and the haiku slot, "" = off
 }
 
 // RunArgs is the argument list of `docker` for one run of args in the image, in the
@@ -42,6 +46,9 @@ func (c Config) RunArgs(args ...string) []string {
 	a = append(a, "-v", "agent-claude-home:/home/agent/.claude")
 	opt("-v", c.SkillsMount)
 	opt("-v", c.GuardMount)
+	for _, p := range c.ReadOnly {
+		a = append(a, "-v", c.RepoDir+"/"+p+":/work/"+p+":ro")
+	}
 	// the keys travel through the environment of the docker client ("-e NAME" takes the value from it), not through
 	// the argument list, where any local user could read them with ps
 	a = append(a, "-e", "OPENROUTER_API_KEY", "-e", "ANTHROPIC_API_KEY", "-e", "CODEX_API_KEY", "-e", "NVIDIA_API_KEY", "-e", "GH_TOKEN")
@@ -107,4 +114,17 @@ func (d *Docker) PullVerified() bool {
 		sleep(5 * time.Second)
 	}
 	return false
+}
+
+// ProtectedPaths are the files and directories of the project that the host executes or reads for its
+// own decisions (git hooks, the binary, the shim, the local settings). Only those that exist are listed:
+// docker would create a missing mount source as a directory on the host.
+func ProtectedPaths(repoDir string) []string {
+	var out []string
+	for _, p := range []string{".git/hooks", ".agentloop-bin", ".agentloop.local", "run.sh"} {
+		if _, err := os.Stat(repoDir + "/" + p); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }

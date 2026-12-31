@@ -38,6 +38,7 @@ func Field(path, key string) string {
 		line := sc.Text()
 		if first {
 			first = false
+			line = strings.TrimPrefix(line, "\ufeff")
 			if !fenceRe.MatchString(line) {
 				return ""
 			}
@@ -62,6 +63,9 @@ func Field(path, key string) string {
 func Problems(path string) []string {
 	dir := filepath.Base(filepath.Dir(path))
 	name, desc := Field(path, "name"), Field(path, "description")
+	if strings.Trim(desc, ">|-+") == "" && desc != "" { // a YAML block scalar: the engines read a multi-line value
+		desc = ""
+	}
 	var p []string
 	if name == "" {
 		p = append(p, "no 'name' in the frontmatter")

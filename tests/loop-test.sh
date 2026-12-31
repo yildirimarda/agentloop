@@ -299,7 +299,7 @@ case "${1:-}" in
             fi
             mg=MERGEABLE; [[ "$mss" == DIRTY ]] && mg=CONFLICTING
             echo "$st $mss $mg $(pr_oid "$n")" ;;
-          *headRefOid*)  head_sha "$b" ;;
+          *headRefOid*)  o="$(head_sha "$b")"; [[ -n "$o" ]] || o="$(cat "$S/pr/$n/merged_oid" 2>/dev/null)"; echo "$o" ;;
           *headRefName*) echo "$b" ;;
           *"json number"*) echo "$n" ;;
           *"json url"*)  echo "https://github.com/test/repo/pull/$n" ;;
@@ -1600,6 +1600,7 @@ new_project prune
   && git push -q -u origin HEAD 2>/dev/null && gh pr create --fill >/dev/null \
   && git switch -q main)
 echo MERGED > "$FAKE_STATE/gh/pr/1/state"
+git -C "$PROJ" rev-parse agent/old-merged > "$FAKE_STATE/gh/pr/1/merged_oid"   # what GitHub merged
 git --git-dir="$FAKE_REMOTE" update-ref -d refs/heads/agent/old-merged
 git --git-dir="$FAKE_REMOTE" update-ref -d refs/heads/agent/old-open      # remote gone, PR still OPEN: must be kept
 run_sh -n 1

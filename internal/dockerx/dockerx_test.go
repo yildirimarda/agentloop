@@ -188,3 +188,20 @@ func TestKeysTravelThroughTheEnvironmentNotTheArguments(t *testing.T) {
 		t.Fatalf("%s", env)
 	}
 }
+
+func TestProtectedPathsAreMountedReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(dir+"/.git/hooks", 0o755)
+	os.WriteFile(dir+"/run.sh", []byte("x"), 0o755)
+	got := ProtectedPaths(dir)
+	if len(got) != 2 || got[0] != ".git/hooks" || got[1] != "run.sh" { // .agentloop-bin and .agentloop.local do not exist
+		t.Fatalf("got %v", got)
+	}
+	c := Config{Image: "img", RepoDir: dir, ReadOnly: got}
+	joined := strings.Join(c.RunArgs("x"), " ")
+	for _, want := range []string{dir + "/.git/hooks:/work/.git/hooks:ro", dir + "/run.sh:/work/run.sh:ro"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %s in %s", want, joined)
+		}
+	}
+}

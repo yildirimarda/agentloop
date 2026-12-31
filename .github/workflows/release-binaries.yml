@@ -5,10 +5,13 @@ name: release-binaries
 on:
   release:
     types: [published]
+  workflow_dispatch:      # rebuild the assets of a release that was created without triggering the workflow
+    inputs:
+      tag:
+        description: release tag, e.g. v1.0.0
+        required: true
 permissions:
-  contents: write       # upload the assets to the release
-  id-token: write       # the attestation is signed with the workflow's identity
-  attestations: write
+  contents: read        # each job asks for more only where it needs it
 jobs:
   build:
     strategy:
@@ -20,10 +23,10 @@ jobs:
           - { goos: linux, goarch: amd64 }
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: 11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
         with:
-          ref: ${{ github.event.release.tag_name }}
-      - uses: actions/setup-go@v5
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: 40f1582b2485089dde7abd97c1529aa768e1baff # actions/setup-go v5
         with:
           go-version-file: go.mod
       - name: build
@@ -31,28 +34,33 @@ jobs:
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          VERSION: ${{ github.event.release.tag_name }}
+          VERSION: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           mkdir -p dist
           go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "dist/agentloop-${GOOS}-${GOARCH}" ./cmd/agentloop
-      - uses: actions/upload-artifact@v4
+      - uses: ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact v4
         with:
           name: agentloop-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/agentloop-${{ matrix.goos }}-${{ matrix.goarch }}
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write       # upload the assets to the release
+      id-token: write       # the attestation is signed with the workflow's identity
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: d3f86a106a0bac45b974a628896c90dbdf5c8093 # actions/download-artifact v4
         with:
           path: dist
           merge-multiple: true
       - name: checksums
         run: cd dist && sha256sum agentloop-* > sha256sums.txt
-      - uses: actions/attest-build-provenance@v2
+      - uses: e8998f949152b193b063cb0ec769d69d929409be # actions/attest-build-provenance v2
         with:
           subject-path: dist/agentloop-*
       - name: attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/agentloop-* dist/sha256sums.txt --clobber --repo "${{ github.repository }}"
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/agentloop-* dist/sha256sums.txt --clobber --repo "${{ github.repository }}"
