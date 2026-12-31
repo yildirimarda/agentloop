@@ -4,12 +4,14 @@
 package execx
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -23,6 +25,7 @@ type Cmd struct {
 	Env     []string // extra KEY=VALUE entries on top of the current environment
 	Stdin   io.Reader
 	Timeout time.Duration // 0 = none; the whole process group is killed when it passes
+	Stderr  io.Writer     // Stream only: where the program's stderr goes (nil = discarded)
 }
 
 // Result is what a finished command left behind. Code is -1 when the program could
@@ -94,6 +97,41 @@ func finish(out, errb string, err, forced error) Result {
 	return r
 }
 
+// Streamer runs a command and hands its standard output over line by line while it runs (the
+// engines print one JSON event per line, and the loop shows them as they come).
+type Streamer interface {
+	Stream(c Cmd, line func(string)) Result
+}
+
+// Stream runs the program in its own process group and calls line for every line of its output.
+// The returned Result has no Stdout: the lines went to the callback.
+func (OS) Stream(c Cmd, line func(string)) Result {
+	cmd := exec.Command(c.Name, c.Args...)
+	cmd.Dir = c.Dir
+	cmd.Env = append(os.Environ(), c.Env...)
+	cmd.Stdin = c.Stdin
+	cmd.Stderr = c.Stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return Result{Code: -1, Err: err}
+	}
+	if err := cmd.Start(); err != nil {
+		return Result{Code: -1, Err: err}
+	}
+	rd := bufio.NewReaderSize(pipe, 1<<20)
+	for {
+		l, rerr := rd.ReadString('\n')
+		if l != "" {
+			line(strings.TrimSuffix(l, "\n"))
+		}
+		if rerr != nil {
+			break
+		}
+	}
+	return finish("", "", cmd.Wait(), nil)
+}
+
 // Fake records calls and answers them from a handler; it is the test double of every package.
 type Fake struct {
 	mu      sync.Mutex
@@ -126,4 +164,16 @@ func (f *Fake) Lines() []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+// Stream records the call like Run and emits the handler's Stdout line by line.
+func (f *Fake) Stream(c Cmd, line func(string)) Result {
+	r := f.Run(c)
+	if r.Stdout != "" {
+		for _, l := range strings.Split(strings.TrimSuffix(r.Stdout, "\n"), "\n") {
+			line(l)
+		}
+	}
+	r.Stdout = ""
+	return r
 }
