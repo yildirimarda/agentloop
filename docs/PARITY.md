@@ -21,13 +21,13 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Let sessions record project skills, report new ones after each merge, list/validate them w | behaviour | modes |  | open |  |
 | plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan |  | open |  |
 | plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff |  | open |  |
-| plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets |  | open |  |
+| plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets | gitx.WriteGuard (the guard script itself stays shell) | ported |  |
 | plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits |  | open |  |
 | plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
 | plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session |  | open |  |
 | plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
 | plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff |  | open |  |
-| plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets |  | open |  |
+| plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Detect the default branch instead of hardcoding main in run.sh, setup-github.sh and the gi | behaviour | secrets |  | open |  |
 | plan: Add a local verify gate: VERIFY_CMD runs in the container after a session and a red result | behaviour | gates |  | open |  |
@@ -361,16 +361,16 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Run accounting: logs/his: json_escape | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: notify | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: notify_exit | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: secret_env_name | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: secret_optional | behaviour | history |  | open |  |
-| inv:Run accounting: logs/his: require_secret | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: secret_env_name | behaviour | history | secrets_test TestAgainstBash | ported |  |
+| inv:Run accounting: logs/his: secret_optional | behaviour | history | secrets_test TestAgainstBash | ported |  |
+| inv:Run accounting: logs/his: require_secret | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: rate_enabled | behaviour | history |  | open |  |
 | inv:Run accounting: logs/his: detect_base_branch | behaviour | history |  | open |  |
 | inv:Docker wrappers: in_container | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: gh_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: git_pull_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: git_pull_verified | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
-| inv:Git guard: write_git_guard | behaviour | secrets |  | open |  |
+| inv:Git guard: write_git_guard | behaviour | secrets | gitx guard_test TestWriteGuardAgainstBash, TestGuardMatchesRunSh | ported |  |
 | inv:Git guard: block | behaviour | secrets |  | open |  |
 | inv:Image build: stamped, so: dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
 | inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
