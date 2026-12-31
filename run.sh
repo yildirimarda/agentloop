@@ -820,6 +820,7 @@ if [[ -n "$PROFILE" ]]; then
   [[ "$PROFILE" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "PROFILE must be a plain name like android (got '$PROFILE')"
   if [[ ! -f "$REPO_DIR/profiles/$PROFILE.env" ]]; then
     _avail="$(cd "$REPO_DIR/profiles" 2>/dev/null && ls ./*.env 2>/dev/null | sed 's|^\./||; s|\.env$||' | tr '\n' ' ')"
+    _avail="${_avail% }"
     die "unknown PROFILE '$PROFILE' (no profiles/$PROFILE.env; available: ${_avail:-none})"
   fi
   while IFS='=' read -r _k _v || [[ -n "$_k" ]]; do

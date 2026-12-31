@@ -130,7 +130,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Flags: --list-checks | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --max-cost | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --max-growth | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
-| inv:Flags: --next | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
+| inv:Flags: --next | behaviour | args | served by the binary | ported |  |
 | inv:Flags: --no-ambitious | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --no-auto-replan | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
 | inv:Flags: --no-continue-on-blocked | behaviour | args | cli.Parse; TestEveryFlagOfRunShIsKnown (the behaviour of a mode flag is tracked under its mode) | ported |  |
@@ -343,14 +343,14 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Helpers: die | behaviour | exec |  | open |  |
 | inv:Helpers: info | behaviour | exec |  | open |  |
 | inv:Helpers: rule | behaviour | exec |  | open |  |
-| inv:Helpers: plan_count | behaviour | exec |  | open |  |
-| inv:Helpers: plan_remaining | behaviour | exec |  | open |  |
-| inv:Helpers: plan_done_count | behaviour | exec |  | open |  |
-| inv:Helpers: plan_pick | behaviour | exec |  | open |  |
-| inv:Helpers: plan_next | behaviour | exec |  | open |  |
-| inv:Helpers: plan_details | behaviour | exec |  | open |  |
-| inv:Helpers: plan_details_for | behaviour | exec |  | open |  |
-| inv:Helpers: plan_lint | behaviour | exec |  | open |  |
+| inv:Helpers: plan_count | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_remaining | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_done_count | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_pick | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_next | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_details | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_details_for | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
+| inv:Helpers: plan_lint | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
 | inv:Skills (.agents/skills/<: skill_field | behaviour | modes |  | open |  |
 | inv:Skills (.agents/skills/<: skill_problems | behaviour | modes |  | open |  |
 | inv:Skills (.agents/skills/<: skills_list | behaviour | modes |  | open |  |
@@ -401,8 +401,8 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Transient provider error: use_fallback_model | behaviour | limits |  | open |  |
 | inv:Transient provider error: current_pr | behaviour | limits |  | open |  |
 | inv:Transient provider error: pr_labels | behaviour | limits |  | open |  |
-| inv:Per-item routing: detail_value | behaviour | plan |  | open |  |
-| inv:Per-item routing: strip_route_lines | behaviour | plan |  | open |  |
+| inv:Per-item routing: detail_value | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
+| inv:Per-item routing: strip_route_lines | behaviour | plan | plan details_test TestDetailHelpersAgainstBash | ported |  |
 | inv:Per-item routing: engine_secrets | behaviour | plan |  | open |  |
 | inv:Per-item routing: role_load | behaviour | plan |  | open |  |
 | inv:Per-item routing: route_apply | behaviour | plan |  | open |  |
