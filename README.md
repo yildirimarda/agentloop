@@ -40,7 +40,7 @@ same loop — see [the engine contract](docs/ENGINES.md).
   tests locally first (one fix session before CI, pushed by the loop if the
   model forgets); `--escalate-model` runs fix sessions on a stronger model;
   `--review` lets a second model check each PR; work that was committed but
-  never turned into a PR is pushed and opened from bash, flagged `blocked`.
+  never turned into a PR is pushed and opened by the loop, flagged `blocked`.
   Every PR the loop labels gets a Conventional Commit title, so release-please
   counts the squash merge.
 - **It respects free-tier quotas.** `--rpm/--rpd/--tpm/--tpd/--itpm/--otpm` (off
@@ -137,7 +137,8 @@ Three file classes — **nothing of yours is ever silently overwritten**:
 
 | File | Class | Behaviour when the file already exists |
 |---|---|---|
-| `run.sh` | managed | Refreshed on `--update` if it's ours (`.agentloop` stamp). A foreign file with the same name is kept; ours lands as `.agentloop-new` with a warning |
+| `run.sh` | managed | A thin shim that starts the Go binary. Refreshed on `--update` if it's ours (`.agentloop` stamp). A foreign file with the same name is kept; ours lands as `.agentloop-new` with a warning |
+| `.agentloop-bin/agentloop` | managed | The Go binary of the release, fetched and checked against its sha256 by `install.sh` (never committed: gitignored) |
 | `setup-github.sh` | managed | Same |
 | `.github/workflows/automerge.yml` | managed | Same |
 | `.agents/skills/agentloop-*/SKILL.md` | managed | Same. Your own skills in `.agents/skills/` (and ones sessions record) are never touched |
@@ -309,8 +310,10 @@ procedures carry forward. `./run.sh --skills` lists and validates them.
 ## Repository layout
 
 ```
-install.sh          the installer (local and remote mode)
-template/           everything that lands in a target project
+install.sh          the installer (local and remote mode; fetches the Go binary)
+cmd/, internal/     the loop itself, in Go (layout and rules: docs/GO-MIGRATION.md)
+scripts/go.sh       Go through Docker: test, build, fmt (no Go on your machine)
+template/           everything that lands in a target project (run.sh is a shim)
 template/profiles/  platform profiles (android, apple): image, defaults, scripts,
                     skills, AGENTS.md section, selftest samples
 docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference,
@@ -318,7 +321,8 @@ docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference,
 docs/ENGINES.md     the engine contract — what a third engine must satisfy
 docs/product-spec-template.md   the spec both platform repos copy
 tests/              installer tests + the end-to-end loop test (stubbed
-                    docker/gh/engine, real git) — both run in CI
+                    docker/gh/engine, real git) — both run in CI;
+                    tests/oracle/ the frozen bash loop the Go port was checked against
 tests/bench/        the benchmark fixture (the plan of the first real run) and
 scripts/bench.sh    the script that runs it and prints a result table (needs a
                     key and an empty GitHub repo; never runs in CI)
@@ -341,7 +345,9 @@ per-item `verify:`, `role:`, `approve:` and `depends:` lines, `--report`,
 `--lint-plan`, `--coverage`, `--save`, `--watch-issues`, the risk policy, size
 and token guards, escalation, the loop detector, the benchmark and a cloud-run
 proposal (12 to 15; the findings are in
-[Recorded results](docs/SETUP.md#recorded-results)). Still open, all optional: a
+[Recorded results](docs/SETUP.md#recorded-results)); and the move of the whole host
+loop from bash to Go, one static binary per platform (16, see
+[docs/GO-MIGRATION.md](docs/GO-MIGRATION.md)). Still open, all optional: a
 fourth engine, validating Codex end to end, a remote-Mac verify script, a
 multi-architecture Swift image, and verifying the loop on Linux and WSL2.
 

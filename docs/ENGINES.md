@@ -4,9 +4,9 @@ An "engine" is the coding agent CLI that `run.sh` drives inside the container.
 Three ship today — `opencode` (default), `claude`, and `codex` — and this
 document is the contract any further engine must satisfy.
 
-The guiding principle: **run.sh trusts no engine.** The loop's own guarantees —
+The guiding principle: **The loop trusts no engine.** The loop's own guarantees —
 deterministic item selection, work-branch creation, PR-based verification,
-merge-waiting, CI auto-fix — live in bash and apply identically to every
+merge-waiting, CI auto-fix — live in the loop (Go) and apply identically to every
 engine. An engine only has to (a) take a prompt, (b) act with full permissions
 inside the container, and (c) stream parseable events.
 
