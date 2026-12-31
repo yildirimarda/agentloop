@@ -110,6 +110,12 @@ func (c *Client) SetBody(pr, body string) bool {
 	return ok
 }
 
+// IssueComment comments on an issue.
+func (c *Client) IssueComment(issue, body string) bool {
+	_, ok := c.gh("issue", "comment", issue, "--body", body)
+	return ok
+}
+
 // Create opens a PR; extra are more gh flags (for example --label blocked, --body ...).
 func (c *Client) Create(base, head, title string, extra ...string) bool {
 	args := append([]string{"pr", "create", "--base", base, "--head", head, "--title", title}, extra...)

@@ -78,15 +78,17 @@ func (w *Watchdog) Loop(done <-chan struct{}) {
 	if iv == 0 {
 		iv = 30 * time.Second
 	}
+	sleep := w.Sleep
+	if sleep == nil {
+		sleep = time.Sleep
+	}
 	for {
-		if w.Sleep != nil {
-			w.Sleep(iv)
-		} else {
-			select {
-			case <-done:
-				return
-			case <-time.After(iv):
-			}
+		woke := make(chan struct{})
+		go func() { sleep(iv); close(woke) }() // an external sleep cannot be interrupted: stop waiting for it instead
+		select {
+		case <-done:
+			return
+		case <-woke:
 		}
 		select {
 		case <-done:

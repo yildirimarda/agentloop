@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 W="${TMPDIR:-/tmp}/agentloop-parity.$$"; mkdir -p "$W/bash" "$W/go"
-trap 'rm -rf "$W"' EXIT
+if [[ -n "${KEEP_PARITY:-}" ]]; then echo "recordings kept in $W" >&2; else trap 'rm -rf "$W"' EXIT; fi
 LOOPTEST_RECORD="$W/bash" bash "$ROOT/tests/loop-test.sh" > "$W/bash.out" 2>&1 || { tail -5 "$W/bash.out"; echo "the bash run failed"; exit 1; }
 LOOPTEST_IMPL=go LOOPTEST_RECORD="$W/go" bash "$ROOT/tests/loop-test.sh" > "$W/go.out" 2>&1 || { tail -5 "$W/go.out"; echo "the Go run failed"; exit 1; }
 grep 'go served' "$W/go.out" || true

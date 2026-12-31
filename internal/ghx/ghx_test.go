@@ -295,7 +295,7 @@ func TestCommentCountAndCloses(t *testing.T) {
 	}
 	var info []string
 	c.EnsureClosesIssue("5", "12", func(s string) { info = append(info, s) })
-	if !strings.HasSuffix(edited, "Closes #12\n") || info[0] != `linked PR #5 to issue #12 (added "Closes #12")` {
+	if !strings.HasSuffix(edited, "Closes #12") || info[0] != `linked PR #5 to issue #12 (added "Closes #12")` {
 		t.Fatalf("%q %v", edited, info)
 	}
 	body = "Fixes #12 already"

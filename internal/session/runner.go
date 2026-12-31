@@ -111,15 +111,16 @@ func (r *Runner) Once(prompt string) int {
 	cmd := engine.Command(engine.Options{Engine: r.Set.Engine, Model: r.Set.Model, Headroom: r.Set.Headroom}, prompt)
 	var text strings.Builder
 	rc := r.Stream.Stream(execx.Cmd{Name: "docker", Args: r.Docker.Cfg.RunArgs(cmd...), Stderr: os.Stderr}, func(line string) {
-		if r.Limiter != nil && r.Limiter.Limits.Any() {
-			r.Limiter.Gate(line)
-		}
 		fmt.Fprintln(logFile, line)
 		text.WriteString(line + "\n")
 		if e, ok := engine.ParseLine(line); ok {
 			for _, l := range engine.ViewLines(e) {
 				r.printf("%s\n", l)
 			}
+		}
+		// the line is passed on first; then the gate records the request and holds if the next one would break a limit
+		if r.Limiter != nil && r.Limiter.Limits.Any() {
+			r.Limiter.Gate(line)
 		}
 	}).Code
 	r.Docker.Cfg.OCConfig, r.Docker.Cfg.ClaudeSmall, r.Docker.Cfg.Name = "", "", ""

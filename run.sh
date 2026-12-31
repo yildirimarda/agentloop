@@ -13,13 +13,13 @@ cd "$REPO_DIR" || exit 1
 # (agentloop --handles ARGS); everything else, and any run without the binary,
 # stays on this script. AGENTLOOP_BIN overrides the binary's path and
 # AGENTLOOP_IMPL_LOG appends one line per run saying who served it.
-if [[ "${AGENTLOOP_IMPL:-}" == go && $# -gt 0 ]]; then
+if [[ "${AGENTLOOP_IMPL:-}" == go ]]; then
   _bin="${AGENTLOOP_BIN:-$REPO_DIR/.agentloop-bin/agentloop}"
   if [[ -x "$_bin" ]] && "$_bin" --handles "$@" >/dev/null 2>&1; then
-    if [[ -n "${AGENTLOOP_IMPL_LOG:-}" ]]; then echo "go $1" >> "$AGENTLOOP_IMPL_LOG"; fi
+    if [[ -n "${AGENTLOOP_IMPL_LOG:-}" ]]; then echo "go ${1:-plan}" >> "$AGENTLOOP_IMPL_LOG"; fi
     exec "$_bin" "$@"
   fi
-  if [[ -n "${AGENTLOOP_IMPL_LOG:-}" ]]; then echo "bash $1" >> "$AGENTLOOP_IMPL_LOG"; fi
+  if [[ -n "${AGENTLOOP_IMPL_LOG:-}" ]]; then echo "bash ${1:-plan}" >> "$AGENTLOOP_IMPL_LOG"; fi
 fi
 
 PLAN="PLAN.md"
@@ -1095,9 +1095,10 @@ if [[ "$MODE" == "coverage" ]]; then
     _seen=""
     for _d in tests test Tests app/src/test app/src/androidTest; do
       [[ -d "$_d" ]] || continue
-      _real="$(cd "$_d" && pwd -P)"   # tests and Tests are one directory on a case-insensitive disk
-      case "$_seen" in *"|$_real|"*) continue ;; esac
-      _seen="$_seen|$_real|"; _tdirs="$_tdirs$_d"$'\n'
+      _dup=0   # tests and Tests are one directory on a case-insensitive disk: -ef compares the directories themselves
+      for _p in $_seen; do if [[ "$_d" -ef "$_p" ]]; then _dup=1; break; fi; done
+      (( _dup )) && continue
+      _seen="$_seen $_d"; _tdirs="$_tdirs$_d"$'\n'
     done
   fi
   _tested=""

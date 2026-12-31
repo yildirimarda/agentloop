@@ -71,7 +71,7 @@ func (c *Client) EnsureClosesIssue(pr, issue string, info func(string)) {
 	if re.MatchString(body) {
 		return
 	}
-	if c.SetBody(pr, fmt.Sprintf("%s\n\nCloses #%s\n", body, issue)) {
+	if c.SetBody(pr, strings.TrimRight(fmt.Sprintf("%s\n\nCloses #%s\n", body, issue), "\n")) {
 		info(fmt.Sprintf("linked PR #%s to issue #%s (added \"Closes #%s\")", pr, issue, issue))
 	} else {
 		info(fmt.Sprintf("could not add \"Closes #%s\" to PR #%s — link it by hand", issue, pr))

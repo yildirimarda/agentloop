@@ -20,7 +20,7 @@ var version = "dev"
 
 // modes lists what this binary implements, for humans and for the progress table
 // of the test suite. The shim in run.sh relies on --handles, not on this list.
-var modes = []string{"--help", "--save", "--next", "--stats", "--report", "--skills", "--coverage"}
+var modes = []string{"--help", "--save", "--next", "--stats", "--report", "--skills", "--coverage", "--task", "--issue", "--address-review", "--replan", "--init", "--lint-plan", "--github-setup", "--watch-issues", "--reindex", "--stop", "(plan loop)"}
 
 // parse reads a run.sh command line against fresh settings (the environment and
 // .agentloop.local are applied by the caller that needs them).
@@ -34,7 +34,7 @@ func parse(args []string, s *config.Settings) (*cli.Options, error) {
 
 // served says whether this binary implements what the parsed command line asks for.
 func served(o *cli.Options) bool {
-	return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" || o.Mode == "stats" || o.Mode == "report"
+	return o.Help || len(o.SaveKVs) > 0 || o.Mode == "next" || o.Mode == "stats" || o.Mode == "report" || o.Mode == "skills" || o.Mode == "coverage" || o.Mode == "stop" || loopModes[o.Mode]
 }
 
 // handles says whether this binary serves exactly this command line. The shim in
@@ -96,6 +96,12 @@ func run(args []string, out, errw io.Writer) int {
 		return 0
 	}
 	switch o.Mode {
+	case "stop":
+		_ = os.MkdirAll("logs", 0o755)
+		_ = os.WriteFile("logs/.stop-request", nil, 0o644)
+		fmt.Fprintln(out, "stop requested: the run in this checkout ends after its current item")
+		fmt.Fprintln(out, "(nothing running? the request is cleared when the next run starts)")
+		return 0
 	case "skills":
 		return skills.Listing(out, skills.Dir)
 	case "coverage":
@@ -109,6 +115,9 @@ func run(args []string, out, errw io.Writer) int {
 			return 1
 		}
 		return 0
+	}
+	if loopModes[o.Mode] {
+		return runLoop(o, s, out, errw)
 	}
 	fmt.Fprintf(errw, "agentloop: mode %q is not implemented in the Go port yet; use ./run.sh\n", o.Mode)
 	return 2
