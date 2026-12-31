@@ -132,6 +132,9 @@ loses detail), and burned request quota.
 - Do not modify anything under `.github/workflows/`. Plan items about CI are
   delivered as proposals under `ci-proposals/` (`agentloop-ci-proposals`).
 - Do not create or edit `agentloop-*` skills.
+- Do not edit `run.sh`, `setup-github.sh`, `Dockerfile.agent`, `opencode.json`, `.claude/`, `.mcp.json`,
+  `.agentloop*` or `profiles/`: the host runs them, so a PR that changes them is held for a human and
+  waits. If the item needs one, make the smallest change, say why in the PR description, and expect the review.
 - Do not restructure `PLAN.md`. You may tick your own item and append new ones
   (see "Growing the plan") — nothing else. If the plan itself is wrong, say so
   in the PR description and stop.

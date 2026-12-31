@@ -14,7 +14,9 @@ on:
     # synchronize matters: on repos using the watch-fallback (no native
     # auto-merge), a push after open/label would otherwise leave the PR
     # unwatched forever. Native --auto repos are unaffected (it is sticky).
-    types: [opened, labeled, reopened, synchronize]
+    # unlabeled matters too: taking "automated" off (a risk hold) cancels a running
+    # watcher through the concurrency group, and the job's `if` then skips it.
+    types: [opened, labeled, unlabeled, reopened, synchronize]
 
 # One watcher per PR — a new push cancels the stale watcher and starts a
 # fresh one against the new head.
@@ -85,7 +87,13 @@ jobs:
                   exit 1
                 fi
                 if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
-                  GH_TOKEN="$MERGE_TOKEN" gh pr merge --squash "$PR" --repo "$REPO"
+                  # the labels may have changed while we waited (a risk hold removes "automated")
+                  labels="$(gh pr view "$PR" --repo "$REPO" --json labels -q '.labels[].name')" || labels=""
+                  if echo "$labels" | grep -qx automated && ! echo "$labels" | grep -qxE 'blocked|plan'; then
+                    GH_TOKEN="$MERGE_TOKEN" gh pr merge --squash "$PR" --repo "$REPO"
+                  else
+                    echo "the PR is no longer labelled for auto-merge — leaving it to a human"
+                  fi
                   exit 0
                 fi
               fi

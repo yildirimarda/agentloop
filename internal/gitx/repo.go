@@ -33,7 +33,8 @@ type Repo struct {
 	WorkBranch, BranchBase, KeptBranch string
 	LeftoverPR, ResumeActive           bool
 	ResumeBranch                       string
-	baseline                           map[string][]string // risky .git/config settings before any session
+	baseline                           map[string][]string // .git/config settings before any session
+	hadWorktreeConfig                  bool
 }
 
 func (r *Repo) info(s string) {

@@ -6,6 +6,7 @@ package flow
 
 import (
 	"fmt"
+	"github.com/yildirimarda/agentloop/internal/gitx"
 	"github.com/yildirimarda/agentloop/internal/strs"
 	"regexp"
 	"strings"
@@ -221,8 +222,8 @@ func (p *PR) RiskHold(pr string) bool {
 		trusted bool
 	}
 	var rules []rule
-	for _, g := range trustedPaths {
-		rules = append(rules, rule{globToRegexp(g), true})
+	for _, g := range gitx.TrustedPaths {
+		rules = append(rules, rule{regexp.MustCompile("(?i)" + globToRegexp(g).String()), true}) // a case-insensitive checkout reaches the same file
 	}
 	for _, g := range strings.Fields(p.HumanPaths) {
 		rules = append(rules, rule{globToRegexp(g), false})
@@ -258,11 +259,6 @@ func (p *PR) RiskHold(pr string) bool {
 	}
 	return true
 }
-
-// trustedPaths are the files of a project that the loop or the host executes or reads for its own decisions.
-// A session can rewrite them, and a merged change would then run on the host with its tokens.
-var trustedPaths = []string{"setup-github.sh", "run.sh", "Dockerfile.agent", "opencode.json", ".claude/*", ".mcp.json",
-	".agentloop*", "profiles/*", "scripts/tart-verify.sh", "scripts/gradle-quiet.sh", "scripts/swift-quiet.sh"}
 
 // FlagPhrase says in words why the PR will not merge on its own.
 func (p *PR) FlagPhrase() string {
@@ -313,6 +309,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 			}
 			if !removed {
 				p.info("could not remove the 'automated' label from PR #" + pr + " — remove it by hand or GitHub will merge a held PR")
+				p.GH.AddLabel(pr, "blocked") // automerge skips blocked PRs
 			}
 		}
 		p.GH.DisableAutoMerge(pr)
@@ -321,7 +318,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 	}
 	if !has("automated") {
 		if p.GH.AddLabel(pr, "automated") {
-			p.info(fmt.Sprintf("labelled PR #%s 'automated' (the agent left the label off)", pr))
+			p.info(fmt.Sprintf("labelled PR #%s 'automated' (it is only set once the checks and the risk policy passed)", pr))
 		} else {
 			p.info(fmt.Sprintf("could not label PR #%s 'automated' — automerge will ignore it", pr))
 		}
@@ -417,4 +414,23 @@ func (p *PR) baseGenerated(path string) bool {
 		}
 	}
 	return false
+}
+
+// Disarm takes the automated label and any pending auto-merge off a PR the moment it is opened. The agent
+// may have opened it with the label, and GitHub would merge it as soon as CI is green, before the host has
+// looked at it. EnsureAutomergeLabel puts the label back once the checks and the risk policy passed.
+func (p *PR) Disarm(pr string) {
+	labels, ok := p.GH.LabelsOK(pr)
+	if !ok {
+		p.GH.DisableAutoMerge(pr)
+		return
+	}
+	for _, l := range labels {
+		if l == "automated" {
+			for i := 0; i < 3 && !p.GH.RemoveLabel(pr, "automated"); i++ {
+			}
+			break
+		}
+	}
+	p.GH.DisableAutoMerge(pr)
 }

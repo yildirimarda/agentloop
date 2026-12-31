@@ -205,3 +205,14 @@ func TestProtectedPathsAreMountedReadOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestAfterRunFollowsContainerCommandsButNotGH(t *testing.T) {
+	n := 0
+	d := &Docker{Run: &execx.Fake{}, Cfg: Config{Image: "img", RepoDir: "/r"}, AfterRun: func() { n++ }}
+	d.InContainer("git", "status")
+	d.InContainerCombined("bash", "-lc", "make test")
+	d.GH("pr", "view")
+	if n != 2 {
+		t.Fatalf("AfterRun ran %d times, want 2 (not after gh)", n)
+	}
+}

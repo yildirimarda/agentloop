@@ -112,6 +112,9 @@ func (l *Loop) OneOff(kind, short, prompt string) int {
 	}
 	l.info(fmt.Sprintf("PR #%s opened", pr))
 	l.itemPR = pr
+	if onMain {
+		l.PR.Disarm(pr)
+	}
 	if kind == "issue" && l.C.IssueNum != "" {
 		l.GH.EnsureClosesIssue(pr, l.C.IssueNum, l.info)
 	}
