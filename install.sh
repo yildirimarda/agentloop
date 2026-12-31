@@ -244,6 +244,7 @@ if (( UNINSTALL )); then
   done
   while IFS= read -r pf; do
     [[ -n "$pf" && -e "$TARGET/$pf" ]] || continue
+    [[ "$pf" == /* || "$pf" == *..* ]] && continue   # a stamp is data: never delete outside the project
     if (( DRY )); then note "[dry] remove  $pf"; else rm -f "$TARGET/$pf"; note "removed   $pf"; fi
   done < <({ grep '^profile-file:' "$STAMP" 2>/dev/null || true; } | cut -d: -f2-)
   while IFS= read -r nf; do
@@ -257,7 +258,7 @@ if (( UNINSTALL )); then
   # Emptied agentloop-* skill directories go too; .agents/skills and .agents
   # only when nothing of yours is left in them (rmdir refuses non-empty dirs).
   if (( ! DRY )); then
-    for d in "$TARGET"/.agents/skills/agentloop-* "$TARGET/.agents/skills" "$TARGET/.agents" "$TARGET/profiles"; do
+    for d in "$TARGET"/.agents/skills/agentloop-* "$TARGET/.agents/skills" "$TARGET/.agents" "$TARGET/profiles" "$TARGET/scripts"; do
       if [[ -d "$d" ]]; then rmdir "$d" 2>/dev/null || true; fi
     done
   fi
@@ -356,8 +357,8 @@ fetch_binary() {
   if (( DRY )); then note "[dry] fetch    Go binary $name from $base"; return 0; fi
   command -v curl >/dev/null 2>&1 || { note "Go binary: curl not found — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0; }
   BIN_TMP="$(mktemp -d)"
-  if ! curl -fsSL "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
-     || ! curl -fsSL "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
+  if ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
+     || ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
      || [[ ! -s "$BIN_TMP/sha256sums.txt" || ! -s "$BIN_TMP/$name" ]]; then
     note "Go binary: none for $(bin_os)/$(bin_arch) in release $tag — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"
     return 0

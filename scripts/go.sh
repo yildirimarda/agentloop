@@ -31,7 +31,7 @@ case "${1:-}" in
   build) # the binary must run on this machine, not in the container: default GOOS and GOARCH to the host's
          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"; _arch="$(uname -m)"; [[ "$_arch" == x86_64 ]] && _arch=amd64; [[ "$_arch" == aarch64 ]] && _arch=arm64
          export GOOS="${GOOS:-$_os}" GOARCH="${GOARCH:-$_arch}"
-         inside "GOOS=$GOOS GOARCH=$GOARCH "'go build -trimpath -ldflags "-s -w -X main.version=${VERSION:-dev}" -o dist/agentloop ./cmd/agentloop' ;;
+         inside "GOOS=$GOOS GOARCH=$GOARCH VERSION=${VERSION:-dev} "'go build -trimpath -ldflags "-s -w -X main.version=${VERSION:-dev}" -o dist/agentloop ./cmd/agentloop' ;;
   fmt)   inside 'gofmt -w .' ;;
   "")    echo "usage: scripts/go.sh test|build|fmt|<go args>" >&2; exit 2 ;;
   *)     args=""; for a in "$@"; do args="$args $(printf '%q' "$a")"; done; inside "go$args" ;;

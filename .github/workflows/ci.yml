@@ -1,9 +1,6 @@
-# PROPOSED replacement for .github/workflows/ci.yml (inert here — GitHub only
-# runs workflows from .github/workflows/). Apply it with:
-#   git mv ci-proposals/raise-shellcheck-warning.yml .github/workflows/ci.yml
-# Changes vs the live ci.yml: shellcheck at warning severity (what AGENTS.md
-# already asks for locally) and tests/loop-test.sh in the syntax/lint lists.
-# install-test.sh already chains loop-test.sh, so the tests run either way.
+# agentloop's own CI: shell syntax and shellcheck (warning severity) over the installer, the tests, the
+# dev scripts and the shims, JSON and YAML validity, and the installer test suite (which chains the
+# end-to-end loop test against the Go binary). The Go packages are checked by go-ci.yml.
 name: ci
 
 on:
@@ -22,7 +19,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install shellcheck
         run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck
@@ -34,10 +31,11 @@ jobs:
           bash -n tests/loop-test.sh
           bash -n template/run.sh
           bash -n template/setup-github.sh
+          bash -n scripts/*.sh tests/parity/*.sh internal/gitx/guard.sh
 
       # Severity raised to warning so only actionable findings break CI.
       - name: Shellcheck
-        run: shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh
+        run: shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh scripts/*.sh tests/parity/*.sh
 
       - name: JSON validity
         run: |

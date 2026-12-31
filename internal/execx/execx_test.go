@@ -1,6 +1,7 @@
 package execx
 
 import (
+	"bufio"
 	"errors"
 	"strings"
 	"testing"
@@ -68,5 +69,17 @@ func TestStreamDeliversLinesAsTheyComeAndTheExitCode(t *testing.T) {
 	got = nil
 	if r := f.Stream(Cmd{Name: "x"}, func(l string) { got = append(got, l) }); strings.Join(got, "|") != "a|b" || r.Code != 2 || len(f.Calls) != 1 {
 		t.Fatalf("%v %+v", got, r)
+	}
+}
+
+func TestReadCappedDropsTheRestOfAHugeLine(t *testing.T) {
+	rd := bufio.NewReaderSize(strings.NewReader(strings.Repeat("x", 100)+"\nnext\n"), 16)
+	l, err := readCapped(rd, 40)
+	if err != nil || len(l) != 40 {
+		t.Fatalf("len %d err %v", len(l), err)
+	}
+	l, err = readCapped(rd, 40)
+	if err != nil || l != "next\n" {
+		t.Fatalf("%q %v", l, err)
 	}
 }

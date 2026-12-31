@@ -2013,7 +2013,7 @@ suggestion). Symptom: `git push` fails with `403`. Regenerate and update the
 keychain entry.
 
 **File permission errors.** If container-written files show up with odd
-ownership, add `--user "$(id -u):$(id -g)"` to the `docker run` in `run.sh`.
+ownership, build the image with your user id (a `useradd -u $(id -u)` step in `Dockerfile.agent`), or `chown` the files afterwards: the loop starts the container as the image's `agent` user.
 
 ---
 

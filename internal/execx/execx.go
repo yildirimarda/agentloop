@@ -136,7 +136,7 @@ func (OS) Stream(c Cmd, line func(string)) Result {
 	}
 	rd := bufio.NewReaderSize(pipe, 1<<20)
 	for {
-		l, rerr := rd.ReadString('\n')
+		l, rerr := readCapped(rd, maxLine)
 		if l != "" {
 			line(strings.TrimSuffix(l, "\n"))
 		}
@@ -195,4 +195,26 @@ func (f *Fake) Stream(c Cmd, line func(string)) Result {
 	}
 	r.Stdout = ""
 	return r
+}
+
+// maxLine is the longest line Stream hands over whole; the rest of a longer one is dropped, so an engine
+// that prints endlessly without a newline cannot exhaust the memory of the loop.
+const maxLine = 8 << 20
+
+// readCapped reads up to and including the next newline, keeping at most max bytes of it.
+func readCapped(rd *bufio.Reader, max int) (string, error) {
+	var buf []byte
+	for {
+		frag, err := rd.ReadSlice('\n')
+		if len(buf) < max {
+			room := max - len(buf)
+			if len(frag) > room {
+				frag = frag[:room]
+			}
+			buf = append(buf, frag...)
+		}
+		if err != bufio.ErrBufferFull {
+			return string(buf), err
+		}
+	}
 }

@@ -42,6 +42,9 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 	runner := execx.OS{}
 	cwd, _ := os.Getwd()
 	repoDir, _ := filepath.Abs(cwd)
+	if strings.Contains(repoDir, ":") { // docker would read the rest of the path as mount options
+		return die("the project path contains a colon (" + repoDir + "); docker cannot mount it — move or rename the directory")
+	}
 	info := func(msg string) { fmt.Fprintf(out, "  %s\n", msg) }
 
 	// the Tart settings reach scripts/tart-verify.sh (the host gate) through the environment
