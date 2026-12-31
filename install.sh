@@ -37,6 +37,9 @@
 #                        (profiles/NAME.env, its Dockerfile.agent in place of the
 #                        default, an AGENTS.md section, its skills and scripts, CI proposals). Remembered
 #                        in the stamp, so --update refreshes it without the flag
+#   --no-binary          do not fetch the Go binary (the bash loop keeps running)
+#   --binary PATH        install this Go binary instead of downloading one
+#                        (local builds: scripts/go.sh build, then --binary dist/agentloop)
 #   --uninstall          remove agentloop's managed files and the .agentloop
 #                        stamp; your files (PLAN.md, AGENTS.md, opencode.json,
 #                        Dockerfile.agent, ci.yml, release.yml) and the merged
@@ -85,6 +88,11 @@ PROFILE_NAME=""
 MODEL=""
 SMALL_MODEL=""
 CONFLICTS=0
+BINARY_MODE="auto"   # auto | none (--no-binary) | local (--binary PATH)
+BINARY_SRC=""
+BIN_FILE=""          # the verified binary, ready to install
+BIN_SHA=""
+BIN_TMP=""
 
 MANAGED_FILES=(
   run.sh
@@ -124,6 +132,7 @@ GITIGNORE_LINES=(
   ".opencode/"
   "*.agentloop-new"
   ".agentloop.local"
+  ".agentloop-bin/"
 )
 
 die()  { echo "error: $*" >&2; exit 1; }
@@ -170,6 +179,8 @@ while (( $# )); do
     --dry-run)      DRY=1; shift ;;
     --check)        CHECKMODE=1; shift ;;
     --uninstall)    UNINSTALL=1; shift ;;
+    --no-binary)    BINARY_MODE="none"; shift ;;
+    --binary)       BINARY_MODE="local"; BINARY_SRC="${2:?--binary needs a path}"; shift 2 ;;
     --profile)      PROFILE_NAME="${2:?--profile needs a name}"; shift 2 ;;
     --only)         ONLY="${2:?--only needs a comma-separated group list}"; shift 2 ;;
     --model)        MODEL="${2:?--model needs an id}"; shift 2 ;;
@@ -199,6 +210,8 @@ if (( CHECKMODE )); then
   inst_ver="$({ grep '^version=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2)"
   inst_ref="$({ grep '^ref='     "$STAMP" 2>/dev/null || true; } | cut -d= -f2)"
   echo "installed: ${inst_ver:-unknown} (ref: ${inst_ref:-unknown})"
+  inst_bin="$({ grep '^binary=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2-)"
+  echo "go binary: ${inst_bin:-none (the bash loop runs)}"
   if [[ "$REPO" == *"CHANGE""_ME"* ]]; then
     echo "latest:    cannot query — repo URL not configured"
     exit 0
@@ -233,6 +246,9 @@ if (( UNINSTALL )); then
     [[ -n "$nf" ]] || continue
     if (( DRY )); then note "[dry] remove  ${nf#"$TARGET"/}"; else rm -f "$nf"; note "removed   ${nf#"$TARGET"/}"; fi
   done < <(find "$TARGET" -maxdepth 5 -name '*.agentloop-new' -not -path "$TARGET/.git/*" 2>/dev/null)
+  if [[ -d "$TARGET/.agentloop-bin" ]]; then
+    if (( DRY )); then note "[dry] remove  .agentloop-bin/"; else rm -rf "$TARGET/.agentloop-bin"; note "removed   .agentloop-bin/"; fi
+  fi
   if (( DRY )); then note "[dry] remove  .agentloop"; else rm -f "$STAMP"; note "removed   .agentloop"; fi
   # Emptied agentloop-* skill directories go too; .agents/skills and .agents
   # only when nothing of yours is left in them (rmdir refuses non-empty dirs).
@@ -255,7 +271,10 @@ TMP=""
 REF_USED="local"
 # Note: must end with status 0 — an EXIT trap's failing last command would
 # override the script's own exit code under `set -e`.
-cleanup() { if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi; }
+cleanup() {
+  if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi
+  if [[ -n "$BIN_TMP" ]]; then rm -rf "$BIN_TMP"; fi
+}
 trap cleanup EXIT
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-}"
@@ -303,6 +322,57 @@ if ! git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
   (( FORCE )) || die "$TARGET is not a git repository.
 The loop needs git + GitHub to work. Use --force to install anyway."
 fi
+
+# ── The Go binary (docs/GO-MIGRATION.md) ─────────────────────────────────────
+# Fetched and verified BEFORE the project is touched: a download that does not match its
+# sha256 aborts the install with nothing written. No binary for this platform or release
+# is not an error: the bash loop keeps running.
+bin_os()   { uname -s | tr '[:upper:]' '[:lower:]'; }
+bin_arch() { case "$(uname -m)" in x86_64|amd64) echo amd64 ;; arm64|aarch64) echo arm64 ;; *) uname -m ;; esac; }
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{ print $1 }'
+  else shasum -a 256 "$1" | awk '{ print $1 }'; fi
+}
+fetch_binary() {
+  [[ "$BINARY_MODE" != none ]] || return 0
+  selected "run.sh" || return 0
+  if [[ "$BINARY_MODE" == local ]]; then
+    [[ -f "$BINARY_SRC" ]] || die "--binary: no such file: $BINARY_SRC"
+    BIN_FILE="$BINARY_SRC"; BIN_SHA="$(sha256_of "$BIN_FILE")"
+    return 0
+  fi
+  local tag base name expect got
+  case "$REF_USED" in
+    local) tag="v$VERSION" ;;
+    default-branch) note "Go binary: no release tag to fetch it from — the bash loop keeps running"; return 0 ;;
+    *) tag="$REF_USED" ;;
+  esac
+  base="${AGENTLOOP_BIN_BASE_URL:-${REPO%.git}/releases/download/$tag}"
+  name="agentloop-$(bin_os)-$(bin_arch)"
+  if (( DRY )); then note "[dry] fetch    Go binary $name from $base"; return 0; fi
+  command -v curl >/dev/null 2>&1 || { note "Go binary: curl not found — the bash loop keeps running"; return 0; }
+  BIN_TMP="$(mktemp -d)"
+  if ! curl -fsSL "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
+     || ! curl -fsSL "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
+     || [[ ! -s "$BIN_TMP/sha256sums.txt" || ! -s "$BIN_TMP/$name" ]]; then
+    note "Go binary: none for $(bin_os)/$(bin_arch) in release $tag — the bash loop keeps running"
+    return 0
+  fi
+  expect="$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$BIN_TMP/sha256sums.txt")"
+  [[ -n "$expect" ]] || { note "Go binary: $name is not listed in the release's sha256sums.txt — the bash loop keeps running"; return 0; }
+  got="$(sha256_of "$BIN_TMP/$name")"
+  [[ "$expect" == "$got" ]] || die "the Go binary $name does not match its sha256 (expected $expect, got $got). Nothing was installed."
+  BIN_FILE="$BIN_TMP/$name"; BIN_SHA="$got"
+}
+install_binary() {
+  [[ -n "$BIN_FILE" ]] || return 0
+  if (( DRY )); then note "[dry] install  .agentloop-bin/agentloop"; return 0; fi
+  mkdir -p "$TARGET/.agentloop-bin"
+  cp "$BIN_FILE" "$TARGET/.agentloop-bin/agentloop"
+  chmod +x "$TARGET/.agentloop-bin/agentloop"
+  note "installed .agentloop-bin/agentloop (sha256 ${BIN_SHA:0:12})"
+}
+fetch_binary
 
 # ── Platform profile (optional): template/profiles/NAME/ ─────────────────────
 # profile.env -> profiles/NAME.env, Dockerfile.agent -> replaces the default,
@@ -560,6 +630,8 @@ if selected "CLAUDE.md"; then merge_claude_md; fi
 if selected ".mcp.json"; then merge_json ".mcp.json" "$MERGE_MCP"; fi
 if selected ".claude/settings.json"; then merge_json ".claude/settings.json" "$MERGE_SETTINGS"; fi
 
+install_binary
+
 # ── Housekeeping ──────────────────────────────────────────────────────────────
 if (( ! DRY )); then
   chmod +x "$TARGET/run.sh" "$TARGET/setup-github.sh" 2>/dev/null || true
@@ -576,6 +648,7 @@ if (( ! DRY )); then
     echo "installed=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     [[ -n "$ONLY" ]] && echo "only=$ONLY"
     [[ -n "$PROFILE_NAME" ]] && echo "profile=$PROFILE_NAME"
+    if [[ -n "$BIN_SHA" ]]; then echo "binary=sha256:$BIN_SHA"; fi
     while IFS= read -r f; do
       [[ -n "$f" ]] && echo "profile-file:$f"
     done <<<"$PROFILE_MANAGED"

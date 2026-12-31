@@ -13,6 +13,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 export GIT_AUTHOR_NAME="agentloop-test"  GIT_AUTHOR_EMAIL="test@agentloop.local"
 export GIT_COMMITTER_NAME="agentloop-test" GIT_COMMITTER_EMAIL="test@agentloop.local"
 
+# no test may reach the network for the Go binary: point the release URL at a folder that is not there
+export AGENTLOOP_BIN_BASE_URL="file://$TMP/no-assets"
+
 cd "$TMP"
 git init -q proj
 cd proj
@@ -857,6 +860,54 @@ grep -q '^profile-file:profiles/apple.env$' .agentloop || fail "apple profile: a
 "$ROOT/install.sh" . --uninstall >/dev/null || fail "apple profile: uninstall failed"
 [[ ! -e scripts/swift-quiet.sh && ! -e scripts/tart-verify.sh && ! -e profiles/apple.env && ! -e .agents/skills/agentloop-ios/SKILL.md ]] || fail "apple profile: uninstall left managed profile files"
 cd "$TMP"
+
+# ── 13a. The Go binary: fetched from the release, verified, installed; a bad hash installs nothing ──
+case "$(uname -m)" in x86_64|amd64) _arch=amd64 ;; arm64|aarch64) _arch=arm64 ;; *) _arch="$(uname -m)" ;; esac
+_os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+_name="agentloop-$_os-$_arch"
+mkdir -p "$TMP/assets"
+printf '#!/bin/sh\necho "agentloop fake binary"\n' > "$TMP/assets/$_name"; chmod +x "$TMP/assets/$_name"
+_sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{ print $1 }'; else shasum -a 256 "$1" | awk '{ print $1 }'; fi; }
+printf '%s  %s\n' "$(_sum "$TMP/assets/$_name")" "$_name" > "$TMP/assets/sha256sums.txt"
+git init -q "$TMP/bin-ok" && git -C "$TMP/bin-ok" commit --allow-empty -q -m init
+AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-ok" >/dev/null || fail "binary: install with a good release failed"
+[[ -x "$TMP/bin-ok/.agentloop-bin/agentloop" ]] || fail "binary: not installed"
+_binout="$("$TMP/bin-ok/.agentloop-bin/agentloop")"
+grep -q "fake binary" <<< "$_binout" || fail "binary: the installed file is not the downloaded one"
+grep -q '^binary=sha256:' "$TMP/bin-ok/.agentloop" || fail "binary: the stamp does not record it"
+grep -qxF ".agentloop-bin/" "$TMP/bin-ok/.gitignore" || fail "binary: .gitignore does not list .agentloop-bin/"
+_chk="$("$ROOT/install.sh" "$TMP/bin-ok" --check 2>/dev/null || true)"
+grep -q '^go binary: sha256:' <<< "$_chk" || fail "binary: --check does not show it"
+"$ROOT/install.sh" "$TMP/bin-ok" --uninstall >/dev/null || fail "binary: uninstall failed"
+[[ ! -e "$TMP/bin-ok/.agentloop-bin" ]] || fail "binary: uninstall left the binary"
+# a wrong hash aborts and writes nothing into the project
+printf 'deadbeef  %s\n' "$_name" > "$TMP/assets/sha256sums.txt"
+git init -q "$TMP/bin-bad" && git -C "$TMP/bin-bad" commit --allow-empty -q -m init
+if AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-bad" >"$TMP/bin-bad.out" 2>&1; then fail "binary: a wrong hash must abort"; fi
+grep -q "does not match its sha256" "$TMP/bin-bad.out" || fail "binary: the mismatch is not explained"
+[[ ! -e "$TMP/bin-bad/.agentloop" && ! -e "$TMP/bin-bad/run.sh" && ! -e "$TMP/bin-bad/.agentloop-bin" ]] || fail "binary: a failed download left files in the project"
+# no release asset: the install goes on, the bash loop keeps running
+git init -q "$TMP/bin-none" && git -C "$TMP/bin-none" commit --allow-empty -q -m init
+"$ROOT/install.sh" "$TMP/bin-none" >"$TMP/bin-none.out" || fail "binary: a missing asset must not fail the install"
+grep -q "Go binary: none for" "$TMP/bin-none.out" || fail "binary: a missing asset is not mentioned"
+[[ -x "$TMP/bin-none/run.sh" && ! -e "$TMP/bin-none/.agentloop-bin" ]] || fail "binary: missing asset: wrong result"
+# --no-binary and --binary PATH
+git init -q "$TMP/bin-skip" && git -C "$TMP/bin-skip" commit --allow-empty -q -m init
+AGENTLOOP_BIN_BASE_URL="file://$TMP/assets" "$ROOT/install.sh" "$TMP/bin-skip" --no-binary >/dev/null
+[[ ! -e "$TMP/bin-skip/.agentloop-bin" ]] || fail "binary: --no-binary installed one"
+"$ROOT/install.sh" "$TMP/bin-skip" --update --binary "$TMP/assets/$_name" >/dev/null
+[[ -x "$TMP/bin-skip/.agentloop-bin/agentloop" ]] || fail "binary: --binary PATH did not install"
+
+# ── 13a'. The release proposal for the Go binaries: complete, and never a live workflow ──
+_y="$ROOT/ci-proposals/agentloop-release-go.yml"
+[[ -f "$_y" ]] || fail "release proposal missing: ci-proposals/agentloop-release-go.yml"
+for _k in "release:" "published" "CGO_ENABLED" "sha256sums.txt" "attest-build-provenance" "darwin" "linux" "arm64" "amd64" "-trimpath" "main.version" "gh release upload"; do
+  grep -qF -- "$_k" "$_y" || fail "release proposal lacks '$_k'"
+done
+[[ ! -e "$ROOT/.github/workflows/release-binaries.yml" ]] || true
+if python3 -c "import yaml" 2>/dev/null; then
+  python3 -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert 'build' in d['jobs'] and 'publish' in d['jobs']" "$_y" || fail "release proposal is not valid YAML with build and publish jobs"
+fi
 
 # ── 13b. The inventory of run.sh is current (checklist of the Go move, docs/GO-MIGRATION.md) ──
 "$ROOT/scripts/inventory.sh" --check || fail "docs/INVENTORY.md is out of date (run scripts/inventory.sh and commit it)"

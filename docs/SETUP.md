@@ -138,6 +138,28 @@ Two guardrails keep discovery from running away:
 
 ---
 
+## The Go binary
+
+The host loop is being moved from bash to Go ([GO-MIGRATION.md](GO-MIGRATION.md)). `install.sh`
+fetches the binary that belongs to the release you install, verifies it, and keeps it in
+`.agentloop-bin/agentloop` (gitignored):
+
+- the files are `agentloop-<os>-<arch>` for darwin and linux, arm64 and amd64, with `sha256sums.txt`, attached to each
+  release (the build workflow is a proposal: `ci-proposals/agentloop-release-go.yml`, a human moves it
+  into `.github/workflows/`);
+- `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
+- no binary for your platform or release is not an error: the bash `run.sh` keeps working;
+- `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
+  `dist/agentloop` through Docker, no Go on your machine needed).
+
+Until the cutover the binary is opt-in: `AGENTLOOP_IMPL=go ./run.sh ...` lets it serve every mode it
+implements and leaves the rest to bash. To check a download by hand:
+
+```bash
+cd .agentloop-bin && shasum -a 256 agentloop     # compare with sha256sums.txt of the release
+gh attestation verify agentloop --repo yildirimarda/agentloop   # the build provenance
+```
+
 ## Files
 
 ```
