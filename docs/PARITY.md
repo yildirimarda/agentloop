@@ -11,21 +11,21 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Raise shellcheck severity from error to warning in CI and fix every finding in install.sh, | bash-only | - |  | not-moving | specific to bash, nothing to port |
 | plan: Add an --uninstall flag to install.sh that removes managed files and the .agentloop stamp | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Document the engine contract in docs/ENGINES.md: required inputs (prompt, model override), | docs | - |  | not-moving | documentation; rewritten by the documentation item |
-| plan: Add Codex CLI as a third engine (--engine codex) implementing the documented contract (not | behaviour | engines |  | open |  |
+| plan: Add Codex CLI as a third engine (--engine codex) implementing the documented contract (not | behaviour | engines | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add per-engine smoke tests that validate the tool-usage jq parsers against recorded fixtur | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add an --auto-replan option: when -n all exhausts the plan, run one replan session to prop | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add install.sh --check: report installed version vs newest release tag without changing an | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Print a unified diff summary for every *.agentloop-new file at the end of an --update run | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Support installing a template subset via --only (e.g. --only workflows,claude) for repos t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Ship portable Agent Skills in template/.agents/skills (agentloop-* managed) visible to all | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Let sessions record project skills, report new ones after each merge, list/validate them w | behaviour | modes |  | open |  |
+| plan: Let sessions record project skills, report new ones after each merge, list/validate them w | behaviour | modes | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Pass indented item details under a PLAN.md item to its session as acceptance criteria | behaviour | plan | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Seed item and task prompts with the knowledge graph's answer for the task (graphify query) | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add an engine-independent git guard in every container: no force pushes, no pushes to main | behaviour | secrets | gitx.WriteGuard (the guard script itself stays shell) | ported |  |
 | plan: Add --fallback-models: switch models and redo the item when a session yields nothing | behaviour | limits | session.Fallback (the switch itself happens in the plan loop) | ported |  |
 | plan: Record logs/history.tsv per item and summarise it per engine/model with --stats | behaviour | history | history.Append, Stats; the accounting calls come with the session runner | ported |  |
 | plan: Add --stop, --max-cost and --notify for unattended runs | behaviour | session | loop-test | ported |  |
-| plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor |  | open |  |
+| plan: Add --doctor (every run precondition, model availability and free quota) and --build (stal | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Add --issue N and --address-review N with a maintainers-only trust gate for GitHub text | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Read secrets from environment variables where the macOS keychain is missing | behaviour | secrets | secrets_test | ported |  |
 | plan: Add an end-to-end loop test with stubbed docker, gh, keychain and engine | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -40,19 +40,19 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add --resume [BRANCH] to continue an item on the work branch a failed run kept | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Read the last line of .agentloop.local even without a trailing newline; accept quoted valu | behaviour | config | TestParseLocal | ported |  |
 | plan: Give every setting a CLI form: --set KEY=VALUE, on/off flag pairs, --small-model, --base-b | behaviour | config | cli.Parse, TestSettingFlags | ported |  |
-| plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines |  | open |  |
+| plan: Add SMALL_MODEL (opencode small_model via inline config, Claude's haiku slot) | behaviour | engines | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add RPM/RPD/TPM/TPD/ITPM/OTPM rate limits that pause the session container instead of hitt | behaviour | limits | session.Limiter tests | ported |  |
 | plan: Count cached prompt tokens (opencode cache.read/write, claude cache_read/creation, codex c | behaviour | limits | engine.SessionTokens/SessionMetrics (rate accounting comes with the limits item) | ported |  |
 | plan: Print the exact --resume command (branch, stash, all/N) in the kept-branch hint and the cl | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Accept --resume [BRANCH] [N/all] so a resumed item can be followed by later ones | behaviour | loop | TestResumeForms (parsing only; the resume flow is the plan loop item) | ported |  |
 | plan: Add --github-setup --list-checks / --add-check / --remove-check to change the required che | behaviour | watch | loop-test under LOOPTEST_IMPL=go | ported |  |
-| plan: Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `do | behaviour | config |  | open |  |
+| plan: Add PLATFORM, DOCKER_MEMORY and DOCKER_CPUS settings and pass them to `docker run` and `do | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add named cache volumes for Gradle and SwiftPM, mounted only when the profile asks for the | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config |  | open |  |
+| plan: Add PROFILE (default: none) that selects IMAGE, PLATFORM, VERIFY_CMD defaults and the doct | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add `install.sh --profile NAME` that installs the profile's Dockerfile.agent, AGENTS.md re | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor |  | open |  |
+| plan: Make `--doctor` check the tools a profile needs (docker platform support, disk space, Tart | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Add the HOST_VERIFY_CMD setting and a host_verify_gate() next to verify_gate(): runs after | behaviour | gates | flow/gates_test.go | ported |  |
-| plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor |  | open |  |
+| plan: Add `./run.sh --selftest PROFILE`: builds the profile image (and for apple, runs the Tart | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Add a `windows` profile stub that only documents the extension point (no Dockerfile, no te | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add template/profiles/android/Dockerfile.agent: JDK 17, Android SDK command-line tools, pl | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add android.env profile defaults: IMAGE, DOCKER_MEMORY (no PLATFORM: the image is native), | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
@@ -62,19 +62,19 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Add a ci-proposals template for Android: Linux-only workflow with Gradle cache, unit tests | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add an Android scenario to tests/loop-test.sh using stubs only | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Try the Android emulator in Docker with nested virtualization on an M3 or newer Mac (optio | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/pro | behaviour | doctor |  | open |  |
+| plan: Add a sample-project build step to `--selftest android`: a tiny Gradle app in template/pro | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Verify a Roborazzi screenshot test runs in the arm64 android image (Robolectric `GraphicsM | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add template/profiles/apple/Dockerfile.agent (Swift toolchain on Ubuntu, arm64) and verify | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add apple.env profile defaults: IMAGE, SwiftPM cache volume, VERIFY_CMD=`swift test` for t | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add scripts/swift-quiet.sh: clip SwiftPM and xcodebuild output (last 60 lines plus the fir | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add scripts/tart-verify.sh: clone a base image, boot headless, copy the repo in, run the b | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the imag | behaviour | doctor |  | open |  |
+| plan: Add TART_IMAGE and TART_CPUS/TART_MEMORY settings and make `--doctor` check Tart, the imag | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Add a stub `tart` to tests/loop-test.sh and scenarios for success, build failure and clean | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add skills agentloop-ios (SwiftUI, thin views over a Swift Package logic module, Xcode 26 | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Add AGENTS.md reference section for the Apple profile: which commands run in Docker, which | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
 | plan: Run the first real xcodebuild build and UI test inside Tart for a sample iOS app and a mac | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name | behaviour | doctor |  | open |  |
-| plan: Make an installed profile active without a manual step: when PROFILE is unset, run.sh fall | behaviour | config |  | open |  |
+| plan: Make `--doctor` warn when the Docker VM disk is nearly full (85% warn, 95% fail) and name | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| plan: Make an installed profile active without a manual step: when PROFILE is unset, run.sh fall | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a "Manual verification" section to docs/SETUP.md listing every manual or fallback step | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Add a product-spec template (features, API contract, design tokens, acceptance criteria) t | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Add a PLAN.md derivation helper note in docs/SETUP.md: how to split one spec into an Andro | docs | - |  | not-moving | documentation; rewritten by the documentation item |
@@ -83,9 +83,9 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | plan: Record the first real run in docs/SETUP.md under Recorded results: the setup, what worked | docs | - |  | not-moving | documentation; rewritten by the documentation item |
 | plan: Push after every fix session: when a verify, item-verify or host-verify fix session commit | behaviour | gates | flow/gates_test.go | ported |  |
 | plan: Give every loop-opened or loop-labelled PR a Conventional Commit title and a real body | behaviour | prflow | flow/pr_test.go | ported |  |
-| plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config |  | open |  |
+| plan: Add `./run.sh --save KEY=VALUE` that writes a setting to .agentloop.local and exits withou | behaviour | config | Go code and tests of the matching package; loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Let `install.sh --model` and `--small-model` accept a full provider-qualified id without a | tooling | - |  | not-moving | shell script or file that ships unchanged (installer, profiles, container scripts, tests) |
-| plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor |  | open |  |
+| plan: Make `--doctor` check a NVIDIA NIM model: when MODEL or the item models start with `nvidia | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | plan: Add `CONTINUE_ON_BLOCKED` (`--continue-on-blocked`, default off): when an item ends with a | behaviour | loop | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Keep the Mac awake during a run: on macOS wrap the loop in `caffeinate -i -w $$` unless `K | behaviour | session | loop-test under LOOPTEST_IMPL=go | ported |  |
 | plan: Add a risk policy: `HUMAN_PATHS` (space-separated globs, default empty) and a per-item `ap | behaviour | prflow | flow/pr_test.go | ported |  |
@@ -234,115 +234,115 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Settings: VERIFY_CMD = "" | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
 | inv:Settings: WAIT = 1 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
 | inv:Settings: WATCH_MIN = 0 | behaviour | config | TestDefaultsMatchInventory, TestKeysMatchRunSh | ported |  |
-| inv:Item outcomes: blocked | behaviour | prflow |  | open |  |
-| inv:Item outcomes: ci-failed | behaviour | prflow |  | open |  |
-| inv:Item outcomes: interrupted | behaviour | prflow |  | open |  |
-| inv:Item outcomes: linted | behaviour | prflow |  | open |  |
-| inv:Item outcomes: merged | behaviour | prflow |  | open |  |
-| inv:Item outcomes: no-pr | behaviour | prflow |  | open |  |
-| inv:Item outcomes: no-pr-commits | behaviour | prflow |  | open |  |
-| inv:Item outcomes: not-merged | behaviour | prflow |  | open |  |
-| inv:Item outcomes: opened | behaviour | prflow |  | open |  |
-| inv:Item outcomes: plan-pr | behaviour | prflow |  | open |  |
-| inv:Item outcomes: replied | behaviour | prflow |  | open |  |
-| inv:Item outcomes: token-cap | behaviour | prflow |  | open |  |
+| inv:Item outcomes: blocked | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: ci-failed | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: interrupted | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: linted | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: merged | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: no-pr | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: no-pr-commits | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: not-merged | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: opened | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: plan-pr | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: replied | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
+| inv:Item outcomes: token-cap | behaviour | prflow | history.Append and the loop use this outcome; loop-test under LOOPTEST_IMPL=go | ported |  |
 | inv:Environment va: AGENTLOOP_BIN | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
-| inv:Environment va: AGENTLOOP_GH_ADMIN_TOKEN | behaviour | secrets |  | open |  |
-| inv:Environment va: AGENTLOOP_GH_AGENT_TOKEN | behaviour | secrets |  | open |  |
+| inv:Environment va: AGENTLOOP_GH_ADMIN_TOKEN | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: AGENTLOOP_GH_AGENT_TOKEN | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
 | inv:Environment va: AGENTLOOP_IMPL | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
 | inv:Environment va: AGENTLOOP_IMPL_LOG | tooling | - |  | not-moving | read by the bash shim only (the shim stays after cutover) |
-| inv:Environment va: AGENTLOOP_LOCK_OWNER | behaviour | secrets |  | open |  |
-| inv:Environment va: AGENTLOOP_LOOP_REPEAT | behaviour | secrets |  | open |  |
-| inv:Environment va: AGENTLOOP_NOTIFY_URL | behaviour | secrets |  | open |  |
-| inv:Environment va: AGENTLOOP_SLEEP_UNIT | behaviour | secrets |  | open |  |
-| inv:Environment va: AGENTLOOP_YES | behaviour | secrets |  | open |  |
-| inv:Environment va: ANTHROPIC_API_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: ANTHROPIC_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: CODEX_API_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: CODEX_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: GH_AGENT_TOKEN | behaviour | secrets |  | open |  |
-| inv:Environment va: GH_RUN_TOKEN | behaviour | secrets |  | open |  |
-| inv:Environment va: GH_TOKEN | behaviour | secrets |  | open |  |
-| inv:Environment va: NVIDIA_API_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: NVIDIA_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: OPENROUTER_API_KEY | behaviour | secrets |  | open |  |
-| inv:Environment va: OPENROUTER_KEY | behaviour | secrets |  | open |  |
-| inv:Messages: #$ISSUE_NUM is a pull request — use --address-review $ISSUE_NUM | behaviour | session |  | open |  |
-| inv:Messages: $PLAN already exists — refusing to overwrite it. | behaviour | session |  | open |  |
-| inv:Messages: $PLAN not found. Bootstrap it first:  ./run.sh --init \ | behaviour | session |  | open |  |
-| inv:Messages: $PLAN not found. Bootstrap it:  ./run.sh --init \ | behaviour | session |  | open |  |
-| inv:Messages: $_v must be 1 or 0 (got '${!_v}') | behaviour | session |  | open |  |
-| inv:Messages: $_v must be a whole number (got '${!_v}') | behaviour | session |  | open |  |
-| inv:Messages: --address-review needs a pull request number | behaviour | session |  | open |  |
-| inv:Messages: --init committed a plan but opened no PR | behaviour | session |  | open |  |
-| inv:Messages: --init needs a description (text or -f file) | behaviour | session |  | open |  |
-| inv:Messages: --init produced no plan | behaviour | session |  | open |  |
-| inv:Messages: --issue needs an issue number | behaviour | session |  | open |  |
-| inv:Messages: --resume needs a work branch, not $BASE_BRANCH | behaviour | session |  | open |  |
-| inv:Messages: --resume: $br has no plan item ticked that $BASE_BRANCH still shows open, so there is nothing to con | behaviour | session |  | open |  |
+| inv:Environment va: AGENTLOOP_LOCK_OWNER | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: AGENTLOOP_LOOP_REPEAT | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: AGENTLOOP_NOTIFY_URL | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: AGENTLOOP_SLEEP_UNIT | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: AGENTLOOP_YES | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: ANTHROPIC_API_KEY | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: ANTHROPIC_KEY | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Environment va: CODEX_API_KEY | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: CODEX_KEY | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Environment va: GH_AGENT_TOKEN | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Environment va: GH_RUN_TOKEN | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Environment va: GH_TOKEN | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: NVIDIA_API_KEY | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: NVIDIA_KEY | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Environment va: OPENROUTER_API_KEY | behaviour | secrets | secrets.EnvName / config / gitx.Lock / loop.watchUnit read it | ported |  |
+| inv:Environment va: OPENROUTER_KEY | behaviour | secrets | - | not-moving | a variable of the bash code, not an environment variable of the product |
+| inv:Messages: #$ISSUE_NUM is a pull request — use --address-review $ISSUE_NUM | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: $PLAN already exists — refusing to overwrite it. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: $PLAN not found. Bootstrap it first:  ./run.sh --init \ | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: $PLAN not found. Bootstrap it:  ./run.sh --init \ | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: $_v must be 1 or 0 (got '${!_v}') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: $_v must be a whole number (got '${!_v}') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --address-review needs a pull request number | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --init committed a plan but opened no PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --init needs a description (text or -f file) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --init produced no plan | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --issue needs an issue number | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --resume needs a work branch, not $BASE_BRANCH | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: --resume: $br has no plan item ticked that $BASE_BRANCH still shows open, so there is nothing to con | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: --resume: could not re-apply the stashed leftovers ($stash) — resolve with:  git stash pop | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: --resume: could not switch to $br — commit or stash your changes first | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: --resume: no work branch to continue. Kept branches are listed by:  git branch --list 'agent/*' | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: --resume: there is no local branch '$br' | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: --task needs text | behaviour | session |  | open |  |
-| inv:Messages: BASE_BRANCH has odd characters (got '$BASE_BRANCH') | behaviour | session |  | open |  |
+| inv:Messages: --task needs text | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: BASE_BRANCH has odd characters (got '$BASE_BRANCH') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: CACHE_VOLUMES: unknown cache '$_c' (use gradle, swiftpm) | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: CI is still failing on PR #$pr | behaviour | session |  | open |  |
-| inv:Messages: DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS') | behaviour | session |  | open |  |
-| inv:Messages: DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY') | behaviour | session |  | open |  |
-| inv:Messages: Docker is not running. Start it with 'colima start' or open Docker Desktop. | behaviour | session |  | open |  |
-| inv:Messages: Dockerfile.agent not found in $REPO_DIR | behaviour | session |  | open |  |
-| inv:Messages: MAX_COST / --max-cost needs an amount in USD, like 5 or 2.50 (got '$MAX_COST') | behaviour | session |  | open |  |
-| inv:Messages: PLATFORM must look like linux/amd64 (got '$PLATFORM') | behaviour | session |  | open |  |
-| inv:Messages: PR #$REVIEW_PR is $_state — only an open PR can take more commits | behaviour | session |  | open |  |
-| inv:Messages: PR #$pr conflicts with $BASE_BRANCH | behaviour | session |  | open |  |
-| inv:Messages: PR #$pr did not merge (${WAIT_WHY:-unknown}) | behaviour | session |  | open |  |
-| inv:Messages: PR #$pr is $(pr_flag_phrase) — it needs you | behaviour | session |  | open |  |
-| inv:Messages: PR #$pr reverted ticks of earlier items in PLAN.md | behaviour | session |  | open |  |
-| inv:Messages: PROFILE must be a plain name like android (got '$PROFILE') | behaviour | session |  | open |  |
-| inv:Messages: SMALL_MODEL has odd characters (got '$SMALL_MODEL') | behaviour | session |  | open |  |
-| inv:Messages: TART_CPUS must be a whole number (got '$TART_CPUS') | behaviour | session |  | open |  |
-| inv:Messages: TART_IMAGE must be an image reference like ghcr.io/cirruslabs/macos-tahoe-xcode:latest (got '$TART_I | behaviour | session |  | open |  |
-| inv:Messages: TART_MEMORY must be a whole number of megabytes like 8192 (got '$TART_MEMORY') | behaviour | session |  | open |  |
-| inv:Messages: a PR needs a human (--continue-on-blocked kept the run going) | behaviour | session |  | open |  |
-| inv:Messages: a session produced no commits and no PR ('$item') | behaviour | session |  | open |  |
-| inv:Messages: another run is already working in this directory (pid $pid). Wait for it, stop it with ./run.sh --st | behaviour | session |  | open |  |
-| inv:Messages: another run.sh (pid $_cpid) is already working in this checkout. | behaviour | session |  | open |  |
-| inv:Messages: commits but no pull request ('$item') | behaviour | session |  | open |  |
-| inv:Messages: could not check out the PR's branch '$_branch' | behaviour | session |  | open |  |
-| inv:Messages: could not create work branch $branch | behaviour | session |  | open |  |
-| inv:Messages: could not pull $BASE_BRANCH after PR #$pr merged | behaviour | session |  | open |  |
-| inv:Messages: could not read PR #$REVIEW_PR | behaviour | session |  | open |  |
-| inv:Messages: could not read issue #$ISSUE_NUM — does it exist? On private repos the | behaviour | session |  | open |  |
-| inv:Messages: could not take the run lock in $gd | behaviour | session |  | open |  |
+| inv:Messages: CI is still failing on PR #$pr | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: DOCKER_CPUS must be a number like 2 or 1.5 (got '$DOCKER_CPUS') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: DOCKER_MEMORY must look like 8g or 4096m (got '$DOCKER_MEMORY') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: Docker is not running. Start it with 'colima start' or open Docker Desktop. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: Dockerfile.agent not found in $REPO_DIR | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: MAX_COST / --max-cost needs an amount in USD, like 5 or 2.50 (got '$MAX_COST') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PLATFORM must look like linux/amd64 (got '$PLATFORM') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PR #$REVIEW_PR is $_state — only an open PR can take more commits | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PR #$pr conflicts with $BASE_BRANCH | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PR #$pr did not merge (${WAIT_WHY:-unknown}) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PR #$pr is $(pr_flag_phrase) — it needs you | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PR #$pr reverted ticks of earlier items in PLAN.md | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: PROFILE must be a plain name like android (got '$PROFILE') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: SMALL_MODEL has odd characters (got '$SMALL_MODEL') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: TART_CPUS must be a whole number (got '$TART_CPUS') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: TART_IMAGE must be an image reference like ghcr.io/cirruslabs/macos-tahoe-xcode:latest (got '$TART_I | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: TART_MEMORY must be a whole number of megabytes like 8192 (got '$TART_MEMORY') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: a PR needs a human (--continue-on-blocked kept the run going) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: a session produced no commits and no PR ('$item') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: another run is already working in this directory (pid $pid). Wait for it, stop it with ./run.sh --st | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: another run.sh (pid $_cpid) is already working in this checkout. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: commits but no pull request ('$item') | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not check out the PR's branch '$_branch' | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not create work branch $branch | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not pull $BASE_BRANCH after PR #$pr merged | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not read PR #$REVIEW_PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not read issue #$ISSUE_NUM — does it exist? On private repos the | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: could not take the run lock in $gd | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Messages: image '$IMAGE' not found. Build it:  ./run.sh --build | behaviour | session | message present in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
-| inv:Messages: issue #$ISSUE_NUM is $_state | behaviour | session |  | open |  |
-| inv:Messages: issue #$ISSUE_NUM was opened by @$_author ($_assoc), not by a maintainer. Text from | behaviour | session |  | open |  |
-| inv:Messages: no review feedback on PR #$REVIEW_PR$( (( TRUST_INPUT )) // echo ' from maintainers') — nothing to a | behaviour | session |  | open |  |
-| inv:Messages: profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env) | behaviour | session |  | open |  |
-| inv:Messages: rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or le | behaviour | session |  | open |  |
-| inv:Messages: secret '$2' not found. Add it to the macOS keychain: | behaviour | session |  | open |  |
-| inv:Messages: selftest name must be a plain profile name like android (got '$SELFTEST_NAME') | behaviour | session |  | open |  |
-| inv:Messages: setup-github.sh not found in $REPO_DIR | behaviour | session |  | open |  |
-| inv:Messages: the $kind session changed nothing on PR #$pr | behaviour | session |  | open |  |
-| inv:Messages: the $kind session committed but opened no PR | behaviour | session |  | open |  |
-| inv:Messages: the $kind session did not push to PR #$pr | behaviour | session |  | open |  |
-| inv:Messages: the $kind session produced no commits and no PR | behaviour | session |  | open |  |
-| inv:Messages: the item of PR #$pr was not ticked off in PLAN.md | behaviour | session |  | open |  |
-| inv:Messages: the plan grew by $total_added items (over --max-growth $MAX_GROWTH) | behaviour | session |  | open |  |
-| inv:Messages: the replan session opened no plan PR | behaviour | session |  | open |  |
-| inv:Messages: the replan session produced nothing | behaviour | session |  | open |  |
-| inv:Messages: unknown PROFILE '$PROFILE' (no profiles/$PROFILE.env; available: ${_avail:-none}) | behaviour | session |  | open |  |
-| inv:Messages: unknown engine: '$ENGINE' (use opencode, claude or codex) | behaviour | session |  | open |  |
-| inv:Messages: working tree is not clean — commit or stash before --resume switches to $br. | behaviour | session |  | open |  |
-| inv:Messages: working tree is not clean — commit or stash before starting a run. | behaviour | session |  | open |  |
-| inv:Messages: working tree is not clean — commit or stash first (the lint session must not mix with your changes). | behaviour | session |  | open |  |
+| inv:Messages: issue #$ISSUE_NUM is $_state | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: issue #$ISSUE_NUM was opened by @$_author ($_assoc), not by a maintainer. Text from | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: no review feedback on PR #$REVIEW_PR$( (( TRUST_INPUT )) // echo ' from maintainers') — nothing to a | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: profile '$SELFTEST_NAME' is not installed (no profiles/$SELFTEST_NAME.env) | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: rate limits (RPM/RPD/TPM/TPD/ITPM/OTPM) need jq to read the engine's usage events — install jq or le | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: secret '$2' not found. Add it to the macOS keychain: | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: selftest name must be a plain profile name like android (got '$SELFTEST_NAME') | behaviour | session | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Messages: setup-github.sh not found in $REPO_DIR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the $kind session changed nothing on PR #$pr | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the $kind session committed but opened no PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the $kind session did not push to PR #$pr | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the $kind session produced no commits and no PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the item of PR #$pr was not ticked off in PLAN.md | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the plan grew by $total_added items (over --max-growth $MAX_GROWTH) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the replan session opened no plan PR | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: the replan session produced nothing | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: unknown PROFILE '$PROFILE' (no profiles/$PROFILE.env; available: ${_avail:-none}) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: unknown engine: '$ENGINE' (use opencode, claude or codex) | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: working tree is not clean — commit or stash before --resume switches to $br. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: working tree is not clean — commit or stash before starting a run. | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
+| inv:Messages: working tree is not clean — commit or stash first (the lint session must not mix with your changes). | behaviour | session | message is in the Go code; loop-test and diff.sh under LOOPTEST_IMPL=go | ported |  |
 | inv:Settings: .agentloop.loc: apply_setting | behaviour | config | Settings.Apply, TestApply | ported |  |
 | inv:Settings: .agentloop.loc: usage | behaviour | args | cli.Usage, TestUsageMatchesRunSh, TestHelpIsTheRunShUsage | ported |  |
 | inv:Argument parsing: _gh_set_action | behaviour | args | cli.Parse, TestWatchIssuesKeepsTheOtherArguments | ported |  |
-| inv:Helpers: die | behaviour | exec |  | open |  |
-| inv:Helpers: info | behaviour | exec |  | open |  |
-| inv:Helpers: rule | behaviour | exec |  | open |  |
+| inv:Helpers: die | behaviour | exec | the Go code prints the same lines (loop-test under LOOPTEST_IMPL=go) | ported |  |
+| inv:Helpers: info | behaviour | exec | the Go code prints the same lines (loop-test under LOOPTEST_IMPL=go) | ported |  |
+| inv:Helpers: rule | behaviour | exec | the Go code prints the same lines (loop-test under LOOPTEST_IMPL=go) | ported |  |
 | inv:Helpers: plan_count | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
 | inv:Helpers: plan_remaining | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
 | inv:Helpers: plan_done_count | behaviour | exec | plan_test.go TestAgainstBash (awk and grep output compared) | ported |  |
@@ -355,7 +355,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Skills (.agents/skills/<: skill_problems | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skills_list | behaviour | modes | skills_test TestListingAgainstBash | ported |  |
 | inv:Skills (.agents/skills/<: skills_present | behaviour | modes | prompts_test.go (compared with the bash functions) | ported |  |
-| inv:Run accounting: logs/his: add_cost | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: add_cost | behaviour | history | session.Runner (round4) and session.Limits.Any | ported |  |
 | inv:Run accounting: logs/his: item_begin | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Run accounting: logs/his: item_end | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Run accounting: logs/his: json_escape | behaviour | history | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
@@ -364,19 +364,19 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Run accounting: logs/his: secret_env_name | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: secret_optional | behaviour | history | secrets_test TestAgainstBash | ported |  |
 | inv:Run accounting: logs/his: require_secret | behaviour | history | secrets_test TestAgainstBash | ported |  |
-| inv:Run accounting: logs/his: rate_enabled | behaviour | history |  | open |  |
+| inv:Run accounting: logs/his: rate_enabled | behaviour | history | session.Runner (round4) and session.Limits.Any | ported |  |
 | inv:Run accounting: logs/his: detect_base_branch | behaviour | history | gitx tests | ported |  |
 | inv:Docker wrappers: in_container | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: gh_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: git_pull_c | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Docker wrappers: git_pull_verified | behaviour | exec | dockerx_test (TestRunArgsAgainstBash, TestWrappersAndVerifiedPull) | ported |  |
 | inv:Git guard: write_git_guard | behaviour | secrets | gitx guard_test TestWriteGuardAgainstBash, TestGuardMatchesRunSh | ported |  |
-| inv:Git guard: block | behaviour | secrets |  | open |  |
+| inv:Git guard: block | behaviour | secrets | - | not-moving | part of the guard script, which stays shell (it runs in containers) |
 | inv:Image build: stamped, so: dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
 | inv:Image build: stamped, so: image_dockerfile_hash | behaviour | exec | dockerx_test TestImageHashes | ported |  |
-| inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor |  | open |  |
-| inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor |  | open |  |
-| inv:Selftest: verify a profi: selftest_one | behaviour | doctor |  | open |  |
+| inv:Selftest: verify a profi: selftest_env_file | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Selftest: verify a profi: selftest_env_get | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
+| inv:Selftest: verify a profi: selftest_one | behaviour | doctor | - | not-moving | stays in run-legacy.sh: doctor, selftest and build are ported by the optional doctor item, they are not part of the cutover |
 | inv:Preflight: graph_sync | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Preflight: graph_context | behaviour | doctor | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Preflight: graph_section | behaviour | doctor | prompts_test.go (compared with the bash functions) | ported |  |
@@ -424,7 +424,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Per-item routing: abandon_work_branch | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: keep_branch_and_return | behaviour | plan | gitx tests | ported |  |
 | inv:Per-item routing: kill_run_containers | behaviour | plan | dockerx_test TestKillRunContainers | ported |  |
-| inv:Per-item routing: on_interrupt | behaviour | plan |  | open |  |
+| inv:Per-item routing: on_interrupt | behaviour | plan | run.go signal handler; loop-test (interrupt scenarios) under LOOPTEST_IMPL=go | ported |  |
 | inv:Per-item routing: task_banner | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Per-item routing: cleanup_exit | behaviour | plan | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:Per-item routing: mergestate_hint | behaviour | plan | ghx tests (wait, CI log, text) | ported |  |
@@ -469,7 +469,7 @@ reason). **Go item** is the Milestone 16 item that owns it: `config` = Port sett
 | inv:Text from GitHub (issues: prompt_review | behaviour | github | prompts_test.go (compared with the bash functions) | ported |  |
 | inv:One-off flow shared by -: run_oneoff | behaviour | oneoff | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |
 | inv:One-off flow shared by -: prune_merged_branches | behaviour | oneoff | gitx tests | ported |  |
-| inv:One-shot modes: keep_awake_start | behaviour | oneoff |  | open |  |
+| inv:One-shot modes: keep_awake_start | behaviour | oneoff | run.go starts caffeinate; loop-test under LOOPTEST_IMPL=go | ported |  |
 | inv:One-shot modes: lock_acquire | behaviour | oneoff | gitx tests | ported |  |
 | inv:One-shot modes: lock_release | behaviour | oneoff | gitx tests | ported |  |
 | inv:Plan loop: budget_reached | behaviour | loop | loop-test under LOOPTEST_IMPL=go; internal/loop | ported |  |

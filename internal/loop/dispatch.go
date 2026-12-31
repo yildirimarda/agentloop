@@ -160,7 +160,7 @@ func (l *Loop) doReview() int {
 			planPR = true
 		}
 	}
-	feedback := l.GH.ReviewFeedback(n, l.C.TrustInput)
+	feedback := strings.TrimRight(l.GH.ReviewFeedback(n, l.C.TrustInput), "\n") // $(review_feedback ...)
 	if feedback == "" {
 		who := " from maintainers"
 		if l.C.TrustInput {

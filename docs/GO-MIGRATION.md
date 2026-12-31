@@ -108,3 +108,16 @@ LOOPTEST_IMPL=go bash tests/loop-test.sh    # the whole suite; the last line say
 first argument when it is listed. Without the variable nothing changes. The binary's default
 location is `.agentloop-bin/agentloop` in the project (`.agentloop` itself is the stamp file);
 `AGENTLOOP_BIN` overrides it and `AGENTLOOP_IMPL_LOG` appends `go MODE` or `bash MODE` per run.
+
+## Audit record (2026-12-31)
+
+- `tests/loop-test.sh` passes with `LOOPTEST_IMPL=go` (every mode the binary lists is served by it).
+- `tests/parity/diff.sh`: 0 unexplained differences over 2802 recorded files; allow-list entries: two timing
+  races of the stubs (`tests/parity/allow.txt`). The differences found on the way were all behaviour or formatting of the
+  port: trailing newlines of prompts (`$(...)` drops them), `uniq -c` padding (4 on macOS, 7 elsewhere), the order of a
+  rate-limit hold and the line it follows, the `Tests`/`tests` directory dedupe of `--coverage` (fixed in bash too), the
+  duplicated space in the "unknown setting" message and the trailing space in "available: demo " (both fixed in bash).
+- `docs/PARITY.md`: no open row. Rows marked `not-moving` are tooling (installer, profiles, the git guard and
+  other container scripts, tests), documentation, bash-only items, and `--doctor`, `--build` and `--selftest`, which stay in
+  `run-legacy.sh` until the optional doctor item moves them.
+- Real run: three items by each loop on the trial project, 6 of 6 merged, see `docs/SETUP.md` (Recorded results).

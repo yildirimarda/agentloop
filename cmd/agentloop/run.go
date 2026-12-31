@@ -277,7 +277,7 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		SetModel: func(m string) func() { prev := l.C.Model; l.SetModel(m); return func() { l.SetModel(prev) } },
 		Wait:     func(pr string) (int, string) { c, w := waiter.Wait(pr); l.SetWaitWhy(w); return c, w },
 		FailLog: func(pr string) string {
-			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) }) + "\n"
+			return ci.Failing(pr, func(m string) { fmt.Fprintf(errw, "  %s\n", m) })
 		}}
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
