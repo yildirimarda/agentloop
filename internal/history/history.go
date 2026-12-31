@@ -1,6 +1,6 @@
 // Package history reads logs/history.tsv (one row per unit of work) and prints the
 // --stats table and the --report summary. It ports the "Stats" and "Report"
-// sections of template/run.sh, awk arithmetic and byte-based column padding
+// sections of template/run-legacy.sh, awk arithmetic and byte-based column padding
 // included: parity first, tidier alignment after the cutover.
 //
 // Columns (1-based, as awk numbers them): 1 ts, 2 mode, 3 engine, 4 model,

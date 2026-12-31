@@ -1,6 +1,6 @@
 // Package engine knows how to start each agent engine (opencode, claude, codex) and how to read
 // what a session left behind. It ports run_agent_once's command lines and the jq readers of
-// template/run.sh; docs/ENGINES.md is the contract.
+// template/run-legacy.sh; docs/ENGINES.md is the contract.
 package engine
 
 import "strings"

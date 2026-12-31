@@ -28,9 +28,9 @@ func TestRunAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	src, err := os.ReadFile("../../template/run.sh")
+	src, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "run.sh"), src, 0o755)

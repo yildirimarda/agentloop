@@ -25,7 +25,7 @@ git commit --allow-empty -q -m init
 "$ROOT/install.sh" . >/dev/null
 
 EXPECTED=(
-  run.sh setup-github.sh CLAUDE.md .mcp.json .claude/settings.json
+  run.sh run-legacy.sh setup-github.sh CLAUDE.md .mcp.json .claude/settings.json
   .github/workflows/automerge.yml .github/workflows/release.yml
   PLAN.md AGENTS.md opencode.json Dockerfile.agent .github/workflows/ci.yml
   .agentloop .gitignore ci-proposals/agentloop-run.yml
@@ -46,7 +46,7 @@ for f in "${EXPECTED[@]}"; do
 done
 [[ -x run.sh && -x setup-github.sh ]] || fail "scripts not executable"
 
-bash -n run.sh && bash -n setup-github.sh || fail "installed scripts have syntax errors"
+bash -n run.sh && bash -n run-legacy.sh && bash -n setup-github.sh || fail "installed scripts have syntax errors"
 python3 -c "import json;[json.load(open(f)) for f in ['opencode.json','.mcp.json','.claude/settings.json']]" \
   || fail "installed JSON invalid"
 
@@ -101,7 +101,7 @@ grep -qE '\./run\.sh --save' <<< "$_qs" && grep -qF -- '--save' <<< "$_run_help"
 [[ "$(grep -c '^[0-9]\. \*\*' <<< "$_qs")" == 8 ]] || fail "quick start should have its eight numbered steps"
 
 # ── Every setting key of run.sh is documented (SETUP.md or README.md) ──────────
-_keys="$(python3 - "$ROOT/template/run.sh" <<'PY'
+_keys="$(python3 - "$ROOT/template/run-legacy.sh" <<'PY'
 import re, sys
 m = re.search(r'SETTING_KEYS="(.*?)"\n', open(sys.argv[1]).read(), re.S)
 print(m.group(1))
@@ -275,7 +275,7 @@ grep -q "local customisation" AGENTS.md || fail "--uninstall touched a user file
 # ── 11. Live-stream parsers handle both engines' recorded event shapes ───────
 # Extract stream_view from the installed run.sh and feed it fixture lines
 # captured from real sessions. Guards the parsers against schema regressions.
-eval "$(sed -n '/^stream_view()/,/^}$/p' run.sh)"
+eval "$(sed -n '/^stream_view()/,/^}$/p' run-legacy.sh)"
 sv_out="$(printf '%s\n' \
   '{"type":"tool_use","part":{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"git status"}},"metadata":{"openrouter":{"reasoning_details":[{"type":"reasoning.text","text":"Check the branch first."}]}}}}' \
   '{"type":"step_finish","part":{"type":"step-finish","tokens":{"total":10309}}}' \
@@ -344,12 +344,12 @@ grep -q '^only=workflows,claude' .agentloop || fail "--only: subset not recorded
 
 # ── 13. Token-budget config landed intact ─────────────────────────────────────
 cd "$TMP/proj"
-grep -q -- "--headroom" run.sh || fail "run.sh lacks --headroom flag"
-grep -q "OPENCODE_CONFIG_CONTENT" run.sh || fail "run.sh lacks headroom config override"
+grep -q -- "--headroom" run-legacy.sh || fail "run.sh lacks --headroom flag"
+grep -q "OPENCODE_CONFIG_CONTENT" run-legacy.sh || fail "run.sh lacks headroom config override"
 # ── 13b. Failure handling, watchdog, NVIDIA wiring ───────────────────────────
-grep -q "NVIDIA_API_KEY" run.sh      || fail "run.sh lacks NVIDIA_API_KEY passthrough"
-grep -q -- "--stall-timeout" run.sh  || fail "run.sh lacks --stall-timeout"
-grep -q "agentloop.run" run.sh       || fail "run.sh does not label its containers"
+grep -q "NVIDIA_API_KEY" run-legacy.sh      || fail "run.sh lacks NVIDIA_API_KEY passthrough"
+grep -q -- "--stall-timeout" run-legacy.sh  || fail "run.sh lacks --stall-timeout"
+grep -q "agentloop.run" run-legacy.sh       || fail "run.sh does not label its containers"
 grep -q -- "--stall-timeout" <<< "$(./run.sh --help)" || fail "--help does not document --stall-timeout"
 # keep_branch_and_return: back on main, branch kept, dirty leftovers stashed
 mkdir -p "$TMP/kb" && cd "$TMP/kb"
@@ -357,7 +357,7 @@ git init -q -b main . && git commit -q --allow-empty -m init
 git switch -q -c agent/demo && echo x > f.txt && git add f.txt && git commit -q -m work && echo y > dirty.txt
 # shellcheck disable=SC2034  # read and set by the eval'd keep_branch_and_return
 BASE_BRANCH=main MODE=plan KEPT_BRANCH=""
-eval "$(sed -n '/^keep_branch_and_return()/,/^}$/p' "$TMP/proj/run.sh")"
+eval "$(sed -n '/^keep_branch_and_return()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
 kb_out="$(keep_branch_and_return "CI failing" 7)"
 [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || fail "keep_branch_and_return: not back on main"
 git rev-parse --verify -q agent/demo >/dev/null     || fail "keep_branch_and_return: work branch was deleted"
@@ -384,7 +384,7 @@ gh_c() {
       printf 'rust (windows-latest)\tUNKNOWN STEP\t2026-10-30T11:30:35.2Z git version 2.56.0.windows.2\n' ;;
   esac
 }
-eval "$(sed -n '/^_clean_job_log()/,/^}$/p;/^_ci_fail_log_once()/,/^}$/p;/^ci_fail_log()/,/^}$/p' "$TMP/proj/run.sh")"
+eval "$(sed -n '/^_clean_job_log()/,/^}$/p;/^_ci_fail_log_once()/,/^}$/p;/^ci_fail_log()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
 cf_out="$(ci_fail_log 9 2>/dev/null)"
 grep -q "FAILED JOB: rust / rust (windows-latest)" <<< "$cf_out" || fail "ci_fail_log: job header missing (empty first pass not retried?)"
 grep -q 'error: unused imports: `Arch`' <<< "$cf_out"          || fail "ci_fail_log: compiler error missing"
@@ -398,7 +398,7 @@ cd "$TMP/proj"
 # (a die inside "$(...)" only ends the subshell and the run went on with an
 # empty token), and a present one is assigned without a subshell.
 rs_out="$(
-  eval "$(sed -n '/^die()/p;/^secret_env_name()/,/^}$/p;/^secret_optional()/,/^}$/p;/^require_secret()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^die()/p;/^secret_env_name()/,/^}$/p;/^secret_optional()/,/^}$/p;/^require_secret()/,/^}$/p' run-legacy.sh)"
   security() { [[ "$3" == "present" ]] && echo "s3cret" || return 44; }
   require_secret GOT present
   echo "got=$GOT"
@@ -407,12 +407,12 @@ rs_out="$(
 )" && fail "require_secret: missing secret did not exit non-zero"
 grep -q "got=s3cret" <<< "$rs_out"        || fail "require_secret: present secret not assigned"
 grep -q "SHOULD-NOT-REACH" <<< "$rs_out"  && fail "require_secret: run continued after a missing secret"
-grep -q 'mktemp -t' run.sh && fail "run.sh uses BSD-only 'mktemp -t' (breaks on GNU/Linux)"
+grep -q 'mktemp -t' run-legacy.sh && fail "run.sh uses BSD-only 'mktemp -t' (breaks on GNU/Linux)"
 
 # ensure_automerge_label: bash (not the model) guarantees the "automated"
 # label, and a PR the agent flagged for a human is reported instead of waited on.
 (
-  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^PR_TITLE_RE=/p;/^pr_title_and_body()/,/^}$/p;/^size_hold()/,/^}$/p;/^risk_hold()/,/^}$/p;/^pr_flag_phrase()/,/^}$/p;/^ensure_automerge_label()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^info()/p;/^pr_labels()/p;/^PR_TITLE_RE=/p;/^pr_title_and_body()/,/^}$/p;/^size_hold()/,/^}$/p;/^risk_hold()/,/^}$/p;/^pr_flag_phrase()/,/^}$/p;/^ensure_automerge_label()/,/^}$/p' run-legacy.sh)"
   # read by the functions eval'd above; risk policy off, the label logic is under test
   export ITEM_APPROVE="" HUMAN_PATHS="" MAX_PR_LINES=0
   PR_FLAG=""
@@ -456,7 +456,7 @@ mkdir -p logs
 (
   # shellcheck disable=SC2034  # REPO_DIR is read by the eval'd write_git_guard
   REPO_DIR="$PWD"; GUARD_MOUNT=""
-  eval "$(sed -n '/^write_git_guard()/,/^}$/p' "$TMP/proj/run.sh")"
+  eval "$(sed -n '/^write_git_guard()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
   write_git_guard
   [[ "$GUARD_MOUNT" == "$PWD/logs/.git-guard:/usr/local/sbin/git:ro" ]] || fail "git guard: wrong mount spec: $GUARD_MOUNT"
 ) || exit 1
@@ -506,7 +506,7 @@ cd "$TMP/proj"
 
 # ── 13b'. Item details: indented lines under the next item ───────────────────
 (
-  eval "$(sed -n '/^SKIP_ITEMS=/p;/^plan_pick()/,/^}$/p;/^plan_details()/p' run.sh)"
+  eval "$(sed -n '/^SKIP_ITEMS=/p;/^plan_pick()/,/^}$/p;/^plan_details()/p' run-legacy.sh)"
   PLAN="$TMP/details-plan.md"
   printf '%s\n' '# Plan' '- [x] done item' '  - detail of a DONE item' \
     '- [ ] next item' '  - limit 5 per minute' '	- tab-indented detail' '    - nested detail' \
@@ -526,7 +526,7 @@ if command -v jq >/dev/null 2>&1; then
 # the settings below are read by the functions eval'd out of run.sh
 # shellcheck disable=SC2034
 (
-  eval "$(sed -n '/^session_tokens()/,/^}$/p;/^repeat_tail()/,/^}$/p;/^agent_watchdog()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^session_tokens()/,/^}$/p;/^repeat_tail()/,/^}$/p;/^agent_watchdog()/,/^}$/p' run-legacy.sh)"
   log="$TMP/tok.jsonl"
   printf '%s\n' '{"type":"step_finish","part":{"tokens":{"total":1000}}}' \
     '{"type":"step_finish","part":{"tokens":{"total":2500}}}' 'not json {' > "$log"
@@ -592,7 +592,7 @@ for d in "$ROOT"/template/.agents/skills/*/; do
   grep -q "^  .agents/skills/$s/SKILL.md$" "$ROOT/install.sh" || fail "skill $s is not in install.sh MANAGED_FILES"
 done
 (
-  eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' run.sh)"
+  eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' run-legacy.sh)"
   for f in "$ROOT"/template/.agents/skills/*/SKILL.md; do
     probs="$(skill_problems "$f")"
     [[ -z "$probs" ]] || fail "template skill $f: $probs"
@@ -659,7 +659,7 @@ RPM=0 RPD=0 TPM=0 TPD=0 ITPM=0 OTPM=0
 RATE_WHY=""
 mkdir -p "$TMP/rate" && cd "$TMP/rate"
 RATE_LEDGER="$TMP/rate/ledger"
-eval "$(sed -n '/^rate_wait_for()/,/^}$/p;/^rate_wait_secs()/,/^}$/p' "$TMP/proj/run.sh")"
+eval "$(sed -n '/^rate_wait_for()/,/^}$/p;/^rate_wait_secs()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
 now="$(date +%s)"
 printf '%s\n' "$((now - 50)) 100 10" "$((now - 20)) 300 30" > "$RATE_LEDGER"
 w="$(rate_wait_for req 60 2 1)"
@@ -679,7 +679,7 @@ r="$(rate_wait_secs 100 50)"
 [[ "$(rate_wait_secs 1 1)" == "0|" ]] || fail "rate: an empty ledger must never wait"
 # Cached prompt tokens: what each engine's usage event adds up to in the ledger.
 if command -v jq >/dev/null 2>&1; then
-  eval "$(sed -n '/^rate_gate()/,/^}$/p' "$TMP/proj/run.sh")"
+  eval "$(sed -n '/^rate_gate()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
   rate_record() { echo "$1 $2" >> "$TMP/rate/seen"; }
   rate_hold() { :; }
   gate_lines() {   # RATE_CACHE value; stdin = engine events → prints "in out" per request
@@ -699,7 +699,7 @@ if command -v jq >/dev/null 2>&1; then
   [[ "$(printf '%s\n' "$ol" | gate_lines 1)" == "900 0"   ]] || fail "rate cache: a total-only event must still be recorded"
   unset -f rate_record rate_hold gate_lines rate_gate
   # Transient provider errors: which session endings are worth a retry.
-  eval "$(sed -n '/^session_transient_error()/,/^}$/p' "$TMP/proj/run.sh")"
+  eval "$(sed -n '/^session_transient_error()/,/^}$/p' "$TMP/proj/run-legacy.sh")"
   mkdir -p "$TMP/ste"
   ste() {   # LOG CONTENT → "code|message|retry-after" or "no"
     printf '%s\n' "$1" > "$TMP/ste/log"
@@ -789,7 +789,7 @@ grep -q 'ARG GRADLE_VERSION' Dockerfile.agent && grep -q 'ARG WARM_GRADLE' Docke
 for _sk in agentloop-android agentloop-android-ui-tests; do
   [[ -f ".agents/skills/$_sk/SKILL.md" ]] || fail "android profile: skill $_sk not installed"
   grep -q "^profile-file:.agents/skills/$_sk/SKILL.md$" .agentloop || fail "android profile: skill $_sk not recorded as a profile file"
-  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
+  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run-legacy.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
   [[ -z "$_probs" ]] || fail "android profile: skill $_sk: $_probs"
   (( $(wc -l < ".agents/skills/$_sk/SKILL.md") <= 120 )) || fail "android profile: skill $_sk is longer than 120 lines"
 done
@@ -803,7 +803,7 @@ grep -q '^scripts/gradle-quiet.sh$' <(grep '^profile-file:' .agentloop | cut -d:
 grep -qx 'IMAGE=agent-android' profiles/android.env && grep -qx 'CACHE_VOLUMES=gradle' profiles/android.env \
   && grep -q '^VERIFY_CMD=scripts/gradle-quiet.sh ' profiles/android.env || fail "android profile: android.env lacks IMAGE, CACHE_VOLUMES or VERIFY_CMD"
 grep -qE '^(PLATFORM|HOST_VERIFY_CMD)=' profiles/android.env && fail "android profile: android.env must not set PLATFORM (native image) or HOST_VERIFY_CMD"
-_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run.sh")"
+_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run-legacy.sh")"
 for _k in $(grep -oE '^[A-Z_]+=' profiles/android.env | tr -d =); do
   grep -qw -- "$_k" <<< "$_keys" || fail "android profile: android.env sets '$_k', which is not a run.sh setting"
 done
@@ -836,7 +836,7 @@ grep -q '^<!-- agentloop-profile:apple -->$' AGENTS.md && grep -q 'scripts/swift
 for _sk in agentloop-ios agentloop-macos; do
   [[ -f ".agents/skills/$_sk/SKILL.md" ]] || fail "apple profile: skill $_sk not installed"
   grep -q "^profile-file:.agents/skills/$_sk/SKILL.md$" .agentloop || fail "apple profile: skill $_sk not recorded as a profile file"
-  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
+  _probs="$(eval "$(sed -n '/^skill_field()/,/^}$/p;/^skill_problems()/,/^}$/p' "$ROOT/template/run-legacy.sh")"; skill_problems ".agents/skills/$_sk/SKILL.md")"
   [[ -z "$_probs" ]] || fail "apple profile: skill $_sk: $_probs"
   (( $(wc -l < ".agents/skills/$_sk/SKILL.md") <= 120 )) || fail "apple profile: skill $_sk is longer than 120 lines"
 done
@@ -852,7 +852,7 @@ grep -q '^profile-file:scripts/tart-verify.sh$' .agentloop || fail "apple profil
 _tv_code="$(grep -v '^ *#' scripts/tart-verify.sh)"
 ! grep -q -- 'tart run .*--dir' <<< "$_tv_code" || fail "apple profile: tart-verify.sh must not mount host folders into the VM (--dir)"
 grep -q 'trap' scripts/tart-verify.sh && grep -q 'tart delete' scripts/tart-verify.sh || fail "apple profile: tart-verify.sh must delete its VM from a trap"
-_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run.sh")"
+_keys="$(sed -n '/^SETTING_KEYS=/,/"$/p' "$ROOT/template/run-legacy.sh")"
 for _k in $(grep -oE '^[A-Z_]+=' profiles/apple.env | tr -d =); do
   grep -qw -- "$_k" <<< "$_keys" || fail "apple profile: apple.env sets '$_k', which is not a run.sh setting"
 done

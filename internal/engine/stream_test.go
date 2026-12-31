@@ -43,9 +43,9 @@ this line is not json
 }
 
 func runShFunc(t *testing.T, names ...string) string {
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	var s strings.Builder
 	for _, n := range names {
@@ -114,9 +114,9 @@ func TestTokensAndRepeatTailAgainstJQ(t *testing.T) {
 // The metrics jq program lives inline in run_agent_once: take it from there.
 func TestMetricsAndToolsAgainstJQ(t *testing.T) {
 	needJQ(t)
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)metrics="\$\(jq -Rnr '(.*?)' "\$log"`).FindSubmatch(b)
 	if m == nil {

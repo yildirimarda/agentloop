@@ -42,9 +42,9 @@ func extract(t *testing.T, src, name string) string {
 type env struct{ src, prelude string }
 
 func newEnv(t *testing.T) env {
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	var p strings.Builder
 	for _, f := range []string{"prompt_nudge", "prompt_ci_fix", "prompt_conflict", "prompt_verify_fix", "prompt_item_verify_fix", "prompt_host_verify_fix", "prompt_pr_review",

@@ -331,8 +331,8 @@ Swift logic is tested in Docker on Linux; anything that needs Xcode runs in a th
   - exit criterion: zero open rows, zero unexplained differences
 - [x] Real-run parity: run the trial project's plan with bash and with Go on the same engine and model, compare the reports and `scripts/bench.sh` tables, record both in docs/SETUP.md (Recorded results)
   - exit criterion: same outcomes per item, minutes and tokens within the run-to-run spread
-- [ ] Cut over: Go is the default (`AGENTLOOP_IMPL=bash` keeps the old path), `template/run.sh` becomes the shim plus `run-legacy.sh`; update the lint, syntax and test commands in AGENTS.md and CLAUDE.md for Go (`go vet`, `go test`, shellcheck for the remaining scripts) and document the change in README and SETUP
-- [ ] Rewrite the documentation for the Go layout: ENGINES (where each engine lives), SETUP (install fetches a binary, how to verify it, how to roll back), README, AGENTS.md of this repo (the per-package workflow), the knowledge-graph notes; a guard that every flag and setting is still documented
+- [x] Cut over: Go is the default (`AGENTLOOP_IMPL=bash` keeps the old path), `template/run.sh` becomes the shim plus `run-legacy.sh`; update the lint, syntax and test commands in AGENTS.md and CLAUDE.md for Go (`go vet`, `go test`, shellcheck for the remaining scripts) and document the change in README and SETUP
+- [x] Rewrite the documentation for the Go layout: ENGINES (where each engine lives), SETUP (install fetches a binary, how to verify it, how to roll back), README, AGENTS.md of this repo (the per-package workflow), the knowledge-graph notes; a guard that every flag and setting is still documented
 - [ ] Retire the bash loop: delete `run-legacy.sh` and the shim fallback after one release without a parity report; remove the bash-only items from PARITY.md and the shellcheck entries for `run.sh`
 
 ## Discovered

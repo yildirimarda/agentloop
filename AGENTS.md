@@ -25,9 +25,15 @@ a pull request, and stop.
 
 ## Rules specific to this repo
 
-- **Keep engine parity.** A behaviour change in `template/run.sh` must work
-  for both engines (opencode and claude). If it can't, gate it explicitly and
+- **Keep engine parity.** A behaviour change in the loop (the Go code in
+  `internal/`, and `template/run-legacy.sh` while it exists) must work for all
+  engines (opencode, claude, codex). If it can't, gate it explicitly and
   document why.
+- **The loop is Go.** `cmd/agentloop` and `internal/` are the host loop;
+  `template/run.sh` is a thin shim and `template/run-legacy.sh` the bash loop it
+  falls back to (`AGENTLOOP_IMPL=bash`). A behaviour change goes into the Go
+  code; `docs/GO-MIGRATION.md` has the rules, the layout and the parity tests.
+  Go runs through Docker: `scripts/go.sh test` (nothing to install).
 - **Keep the file-class lists in install.sh authoritative.** Adding a file to
   `template/` means adding it to `MANAGED_FILES` or `USER_FILES` and asserting
   it in `tests/install-test.sh` — all three in the same PR.
@@ -67,9 +73,13 @@ unchecked, stop.
 
 - Tests:  `bash tests/install-test.sh` (ends by running `tests/loop-test.sh`,
   the end-to-end loop test: stubbed docker/gh/keychain/engine, real git
-  against a bare repo. Run it alone while working on `template/run.sh`.)
-- Lint:   `shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh`
-- Syntax: `bash -n install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/setup-github.sh`
+  against a bare repo. Run it alone while working on the loop.)
+- Go:     `scripts/go.sh test` (gofmt, `go vet`, `go test ./...` in a Docker
+  image; `scripts/go.sh build` makes `dist/agentloop`). Parity against the
+  bash loop: `LOOPTEST_IMPL=go bash tests/loop-test.sh` and
+  `tests/parity/diff.sh` (see `docs/GO-MIGRATION.md`).
+- Lint:   `shellcheck -S warning install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/run-legacy.sh template/setup-github.sh scripts/*.sh tests/parity/*.sh`
+- Syntax: `bash -n install.sh tests/install-test.sh tests/loop-test.sh template/run.sh template/run-legacy.sh template/setup-github.sh`
 - JSON:   `python3 -c "import json;[json.load(open(f)) for f in ['template/opencode.json','template/.mcp.json','template/.claude/settings.json']]"`
 - Layout: `install.sh` (installer) · `template/` (the product, including the
   managed skills in `template/.agents/skills/`) · `tests/` (installer tests +

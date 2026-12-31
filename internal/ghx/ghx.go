@@ -1,5 +1,5 @@
 // Package ghx talks to GitHub through the agent container (gh reads GH_TOKEN there; the host
-// needs no GitHub login). It ports the gh_c calls of template/run.sh as typed methods, keeping
+// needs no GitHub login). It ports the gh_c calls of template/run-legacy.sh as typed methods, keeping
 // the exact gh arguments so the call logs of the bash and Go loops stay comparable.
 package ghx
 

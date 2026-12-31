@@ -92,9 +92,9 @@ func TestAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	src := string(b)
 	prelude := bashFunc(t, src, "plan_pick") + "\n" + bashFunc(t, src, "plan_count") + "\n" + bashFunc(t, src, "plan_lint") + "\n" + bashFunc(t, src, "plan_details_for") + "\n"
@@ -158,9 +158,9 @@ func TestDetailHelpersAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	src := string(b)
 	prelude := bashFunc(t, src, "detail_value") + "\n" + regexp.MustCompile(`(?m)^strip_route_lines\(\) \{.*$`).FindString(src) + "\n"

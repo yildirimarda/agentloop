@@ -1,6 +1,6 @@
 // Package dockerx runs things in the agent container: the `docker run` command line
 // of in_container, the gh and git wrappers built on it and the verified pull. It ports
-// the "Docker wrappers" section of template/run.sh.
+// the "Docker wrappers" section of template/run-legacy.sh.
 package dockerx
 
 import (

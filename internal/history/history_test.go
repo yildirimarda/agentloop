@@ -35,9 +35,9 @@ func TestStatsAndReportAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	src, err := os.ReadFile("../../template/run.sh")
+	src, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	for name, content := range fixtures {
 		dir := t.TempDir()

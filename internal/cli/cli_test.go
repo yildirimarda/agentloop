@@ -23,9 +23,9 @@ func parse(t *testing.T, args ...string) (*Options, *config.Settings, error) {
 }
 
 func TestUsageMatchesRunSh(t *testing.T) {
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nusage\(\) \{\ncat <<'EOF'\n(.*?)\nEOF\n\}`).FindSubmatch(b)
 	if m == nil || string(m[1])+"\n" != Usage {

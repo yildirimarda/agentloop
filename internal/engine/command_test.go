@@ -31,9 +31,9 @@ func TestCommandLines(t *testing.T) {
 
 // The headroom script is the one in run.sh, character for character.
 func TestHeadroomScriptMatchesRunSh(t *testing.T) {
-	b, err := os.ReadFile("../../template/run.sh")
+	b, err := os.ReadFile("../../template/run-legacy.sh")
 	if err != nil {
-		t.Skip("template/run.sh not found")
+		t.Skip("template/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)profile: coding\)"\n    in_container bash -c '(.*?)' _ opencode run`).FindSubmatch(b)
 	if m == nil || string(m[1]) != headroomScript {
