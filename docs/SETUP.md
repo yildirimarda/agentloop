@@ -2039,8 +2039,7 @@ credit, and 1,000 requests/day once you've put $10 on the account (50/day below
 that, which is not enough to run this). The loop is serial by design, so you
 won't hit the per-minute ceiling — but don't run two copies of `run.sh` at once (in the same checkout the run lock in `.git/agentloop.lock` refuses a second run; two clones with one key share the 20/min).
 
-**The cache volume.** First run is slow; later ones reuse `agent-cache` for
-`uv`/`npm` downloads. Reset with `docker volume rm agent-cache`.
+**The volumes.** First run is slow; later ones reuse the project's package cache. The venv, the package cache and the claude home are named volumes **per project** (`agent-venv-<dir>-<id>`, `agent-cache-<dir>-<id>`, `agent-claude-home-<dir>-<id>`, see `docker volume ls`), so one project's session cannot plant anything that another project's container runs. Reset one with `docker volume rm agent-cache-<dir>-<id>`. The shared volumes of earlier releases (`agent-venv`, `agent-cache`, `agent-claude-home`) are no longer used; remove them when you like.
 
 **No `~/.ssh` mount.** The agent pushes over HTTPS with `GH_TOKEN`. Keeping keys
 out of the container entirely is cleanest.

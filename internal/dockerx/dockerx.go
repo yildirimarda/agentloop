@@ -41,10 +41,10 @@ func (c Config) RunArgs(args ...string) []string {
 	opt("--cpus", c.CPUs)
 	a = append(a, "--label", "agentloop.repo="+c.RepoDir, "--label", "agentloop.run="+c.RunID)
 	opt("--name", c.Name)
-	a = append(a, "--add-host=host.docker.internal:host-gateway", "-v", c.RepoDir+":/work", "-v", "agent-venv:/work/.venv", "-v", "agent-cache:/home/agent/.cache")
+	a = append(a, "--add-host=host.docker.internal:host-gateway", "-v", c.RepoDir+":/work", "-v", volumeName("agent-venv", c.RepoDir)+":/work/.venv", "-v", volumeName("agent-cache", c.RepoDir)+":/home/agent/.cache")
 	opt("-v", c.GradleMount)
 	opt("-v", c.SwiftPMMount)
-	a = append(a, "-v", "agent-claude-home:/home/agent/.claude")
+	a = append(a, "-v", volumeName("agent-claude-home", c.RepoDir)+":/home/agent/.claude")
 	opt("-v", c.SkillsMount)
 	opt("-v", c.GuardMount)
 	for _, p := range c.ReadOnly {
@@ -146,3 +146,8 @@ func ProtectedPaths(repoDir string) []string {
 	}
 	return out
 }
+
+// volumeName is a named volume of one project: the venv, the package cache and the claude home are not shared
+// between projects, so a session in one project cannot plant hooks, skills or a .venv that another project's
+// container (with its own tokens) would then run.
+func volumeName(base, repoDir string) string { return base + "-" + Slug(repoDir) }

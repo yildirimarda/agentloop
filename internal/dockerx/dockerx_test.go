@@ -70,6 +70,13 @@ func TestRunArgsAgainstBash(t *testing.T) {
 				}
 			}
 		}
+		for i, w := range want { // the bash loop shared these three volumes between all projects; Go names them per project
+			for _, v := range []string{"agent-venv", "agent-cache", "agent-claude-home"} {
+				if strings.HasPrefix(w, v+":") {
+					want[i] = volumeName(v, c.RepoDir) + strings.TrimPrefix(w, v)
+				}
+			}
+		}
 		if got := c.RunArgs("git", "status", "a b"); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n go: %q\nbash: %q", name, got, want)
 		}
@@ -215,5 +222,15 @@ func TestAfterRunFollowsContainerCommandsButNotGH(t *testing.T) {
 	d.GH("pr", "view")
 	if n != 2 {
 		t.Fatalf("AfterRun ran %d times, want 2 (not after gh)", n)
+	}
+}
+
+func TestVolumesArePerProject(t *testing.T) {
+	a := strings.Join(Config{Image: "i", RepoDir: "/p/one"}.RunArgs("x"), " ")
+	b := strings.Join(Config{Image: "i", RepoDir: "/p/two"}.RunArgs("x"), " ")
+	for _, v := range []string{"agent-venv-", "agent-cache-", "agent-claude-home-"} {
+		if !strings.Contains(a, v+Slug("/p/one")+":") || strings.Contains(a, v+Slug("/p/two")) || !strings.Contains(b, v+Slug("/p/two")+":") {
+			t.Fatalf("%s is not per project:\n%s\n%s", v, a, b)
+		}
 	}
 }

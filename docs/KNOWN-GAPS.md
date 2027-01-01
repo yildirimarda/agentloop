@@ -23,8 +23,6 @@ What was not verified, not done, or decided against when the host loop moved fro
 
 ## Decided against, with the reason
 
-- Per-project Docker volumes (`agent-venv`, `agent-cache`, `agent-claude-home` are shared): renaming resets
-  every cache and breaks the comparison with the bash original's docker arguments.
 - Pinning npm/pip package versions and checksums in `Dockerfile.agent`: the base image is pinned by digest,
   the packages drift (`opencode-ai`, `claude-code`, `codex`, `headroom-ai`, `graphifyy`, the gh apt package,
   the NodeSource and uv install scripts).
