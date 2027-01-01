@@ -5,10 +5,11 @@ package gitx
 import (
 	_ "embed"
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // guardBody is the guard script after its two generated header lines. It is the

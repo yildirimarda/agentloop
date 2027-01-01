@@ -6,7 +6,6 @@ package session
 import (
 	"bufio"
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/yildirimarda/agentloop/internal/engine"
 	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // Limits are the provider limits to stay under; 0 means unlimited.

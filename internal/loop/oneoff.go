@@ -19,7 +19,14 @@ func (l *Loop) OneOff(kind, short, prompt string) int {
 	if cur == "" {
 		cur = "main"
 	}
+	if cur == "HEAD" {
+		l.println("error: detached HEAD — switch to a branch first (git switch " + l.C.Base + ")")
+		return 1
+	}
 	onMain := cur == l.C.Base || cur == "main" || cur == "master"
+	if onMain {
+		l.D.PullQuiet() // branch from the current default branch, like the plan loop does
+	}
 	// Already on a feature branch: tell the agent to stay on it. Otherwise AGENTS.md's workflow would
 	// make a weak model open a SECOND branch/PR instead of updating the existing one.
 	if !onMain {

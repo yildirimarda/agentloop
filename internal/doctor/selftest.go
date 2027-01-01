@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"os"
 	"os/exec"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // Selftest verifies platform profiles on the host, one PASS/FAIL line per step. A profile lives in

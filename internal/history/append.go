@@ -2,11 +2,12 @@ package history
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // HeaderLine is the first line of a new history file.

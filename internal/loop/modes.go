@@ -2,7 +2,6 @@ package loop
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"net/url"
 	"os"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/yildirimarda/agentloop/internal/execx"
 	"github.com/yildirimarda/agentloop/internal/ghx"
 	"github.com/yildirimarda/agentloop/internal/prompts"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // DoLintPlan is --lint-plan: a read-only session with SMALL_MODEL scores every open plan item for being
@@ -104,6 +104,12 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 		}
 		listing := l.D.GH("api", "repos/{owner}/{repo}/issues?state=open&labels="+url.QueryEscape(label)+"&per_page=50", "--jq",
 			`.[] | select(.pull_request == null) | [.number, .author_association, .user.login] | @tsv`)
+		if !listing.OK() && !said["ghfail"] { // an expired token must not look like "no issues"
+			l.info("--watch-issues: listing the issues failed: " + strings.TrimSpace(listing.Stderr) + " (check the gh-agent token); still polling")
+			said["ghfail"] = true
+		} else if listing.OK() {
+			said["ghfail"] = false
+		}
 		heads := strings.Split(l.D.GH("pr", "list", "--state", "open", "--limit", "200", "--json", "headRefName", "-q", ".[].headRefName").Stdout, "\n")
 		done := map[string]bool{}
 		if b, err := os.ReadFile(doneFile); err == nil {
@@ -146,15 +152,17 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 			l.rule()
 			l.printf("--watch-issues: issue #%s\n", n)
 			l.rule()
+			st, canStream := l.D.Run.(execx.Streamer)
+			if !canStream {
+				l.info("--watch-issues: this runner cannot start the --issue run; stopping")
+				return 1
+			}
 			if f, err := safefs.OpenAppend(doneFile, 0o644); err == nil {
 				fmt.Fprintln(f, n)
 				f.Close()
 			}
 			args := append([]string{l.Repo.Dir + "/run.sh", "--issue", n}, pass...)
-			code := 0
-			if st, ok := l.D.Run.(execx.Streamer); ok {
-				code = st.Stream(execx.Cmd{Name: "bash", Args: args, Dir: l.Repo.Dir, Stderr: os.Stderr}, func(line string) { l.println(line) }).Code
-			}
+			code := st.Stream(execx.Cmd{Name: "bash", Args: args, Dir: l.Repo.Dir, Stderr: os.Stderr}, func(line string) { l.println(line) }).Code
 			if code != 0 {
 				l.info(fmt.Sprintf("the --issue %s run ended with exit code %d (the issue will not be retried)", n, code))
 			}

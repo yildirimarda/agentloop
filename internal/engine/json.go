@@ -151,14 +151,11 @@ func writeJSON(b *bytes.Buffer, v any) {
 	case json.Number:
 		b.WriteString(x.String())
 	case string:
-		enc := json.NewEncoder(b)
-		enc.SetEscapeHTML(false)
 		var tmp bytes.Buffer
 		e2 := json.NewEncoder(&tmp)
 		e2.SetEscapeHTML(false)
 		_ = e2.Encode(x)
 		b.WriteString(strings.TrimSuffix(tmp.String(), "\n"))
-		_ = enc
 	case []any:
 		b.WriteByte('[')
 		for i, e := range x {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"os"
 	"os/exec"
@@ -20,6 +19,7 @@ import (
 	"github.com/yildirimarda/agentloop/internal/ghx"
 	"github.com/yildirimarda/agentloop/internal/gitx"
 	"github.com/yildirimarda/agentloop/internal/plan"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"github.com/yildirimarda/agentloop/internal/secrets"
 	"github.com/yildirimarda/agentloop/internal/skills"
 )

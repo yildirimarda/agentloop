@@ -2,17 +2,18 @@ package session
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/yildirimarda/agentloop/internal/dockerx"
 	"github.com/yildirimarda/agentloop/internal/engine"
 	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // Settings are the parts of the configuration a session reads.
@@ -82,8 +83,10 @@ func (r *Runner) Once(prompt string) int {
 	if flag != nil {
 		flagPath = flag.Name()
 		flag.Close()
-		defer os.Remove(flagPath)
+	} else { // without a flag file a watchdog kill would be read as a plain failure (137, not 124)
+		flagPath = filepath.Join(os.TempDir(), fmt.Sprintf("agentloop-wd.%d.%d", os.Getpid(), now.UnixNano()))
 	}
+	defer os.Remove(flagPath)
 	_ = os.MkdirAll(logDir, 0o755)
 	logFile, err := safefs.Create(log)
 	if err != nil {
@@ -94,6 +97,9 @@ func (r *Runner) Once(prompt string) int {
 
 	done := make(chan struct{})
 	finished := make(chan struct{})
+	var closeDone sync.Once
+	stop := func() { closeDone.Do(func() { close(done) }) }
+	defer stop() // a panic (Ctrl+C unwinding) must not leave the watchdog goroutine running
 	if r.Set.StallMin > 0 || r.Set.MaxItemTokens > 0 || r.Set.LoopRepeat > 0 {
 		w := r.Watch
 		w.Run, w.Name, w.Log, w.Flag = r.Run, name, log, flagPath
@@ -124,7 +130,7 @@ func (r *Runner) Once(prompt string) int {
 		}
 	}).Code
 	r.Docker.Cfg.OCConfig, r.Docker.Cfg.ClaudeSmall, r.Docker.Cfg.Name = "", "", ""
-	close(done)
+	stop()
 	<-finished
 	if b, _ := os.ReadFile(flagPath); len(strings.TrimSpace(string(b))) > 0 {
 		msg := strings.TrimSpace(string(b))
