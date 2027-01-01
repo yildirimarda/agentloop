@@ -376,6 +376,13 @@ func (d *Doctor) repositoryChecks() {
 				found = true
 			}
 		}
+		probe := strings.TrimSuffix(g, "/")
+		if strings.HasSuffix(g, "/") {
+			probe += "/x"
+		}
+		if !found && d.git("check-ignore", "-q", probe).OK() { // git knows forms the line match does not (*.local, /logs/**)
+			found = true
+		}
 		if !found {
 			d.warnf(".gitignore lacks '%s' — loop files would dirty the tree", g)
 		}
@@ -463,7 +470,7 @@ func (d *Doctor) secretChecks() {
 	case "codex":
 		need = "codex"
 	default:
-		if regexp.MustCompile(`^nvidia[^/]*/`).MatchString(d.get("MODEL")) {
+		if regexp.MustCompile(`^nvidia[^/]*/`).MatchString(d.effectiveModel()) {
 			need = "nvidia"
 		}
 	}
@@ -658,14 +665,7 @@ var optionModelRe = regexp.MustCompile(`(?m)^[[:space:]]*"model"[[:space:]]*:[[:
 
 func (d *Doctor) modelChecks(imageOK bool) {
 	d.head("models")
-	m := d.get("MODEL")
-	if m == "" {
-		if b, err := os.ReadFile(filepath.Join(d.Dir, "opencode.json")); err == nil {
-			if x := optionModelRe.FindSubmatch(b); x != nil {
-				m = string(x[1])
-			}
-		}
-	}
+	m := d.effectiveModel()
 	var ids, nimIDs []string
 	seen := map[string]bool{}
 	for _, mm := range strings.Split(m+","+d.get("FALLBACK_MODELS")+","+d.get("ESCALATE_MODEL")+","+d.get("REVIEW_MODEL"), ",") {
@@ -698,6 +698,9 @@ func (d *Doctor) modelChecks(imageOK bool) {
 func (d *Doctor) openrouterModels(ids []string) {
 	d.docker2()
 	d.cfg.OpenRouterKey = d.Store.Optional("openrouter")
+	saved := d.cfg // the probe container gets the one key it needs, not the GitHub or NVIDIA ones
+	d.cfg.GHToken, d.cfg.NvidiaKey, d.cfg.AnthropicKey, d.cfg.CodexKey = "", "", "", ""
+	defer func() { d.cfg = saved }()
 	script := filepath.Join(d.Dir, "logs/.doctor-openrouter.sh")
 	_ = safefs.WriteFile(script, []byte(openrouterCheck), 0o644)
 	defer os.Remove(script)
@@ -758,6 +761,9 @@ func (d *Doctor) nimModels(ids []string, imageOK bool) {
 	if d.cfg.NvidiaKey == "" {
 		d.cfg.NvidiaKey = key
 	}
+	saved := d.cfg
+	d.cfg.GHToken, d.cfg.OpenRouterKey, d.cfg.AnthropicKey, d.cfg.CodexKey = "", "", "", ""
+	defer func() { d.cfg = saved }()
 	script := filepath.Join(d.Dir, "logs/.doctor-nim.sh")
 	_ = safefs.WriteFile(script, []byte(nimCheck), 0o644)
 	defer os.Remove(script)
@@ -933,4 +939,27 @@ func gitOlderThan(ver string, major, minor int) bool {
 		return false
 	}
 	return a < major || (a == major && b < minor)
+}
+
+// effectiveModel is the model the session will use: MODEL, else the top-level "model" of opencode.json
+// (read as JSONC; a "model" key nested under another section is not it).
+func (d *Doctor) effectiveModel() string {
+	if m := d.get("MODEL"); m != "" {
+		return m
+	}
+	b, err := os.ReadFile(filepath.Join(d.Dir, "opencode.json"))
+	if err != nil {
+		return ""
+	}
+	var top map[string]any
+	if json.Unmarshal(stripJSONC(b), &top) == nil {
+		if m, ok := top["model"].(string); ok {
+			return m
+		}
+		return ""
+	}
+	if x := optionModelRe.FindSubmatch(b); x != nil { // not parseable: the old line match
+		return string(x[1])
+	}
+	return ""
 }

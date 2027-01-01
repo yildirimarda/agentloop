@@ -8,7 +8,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 )
 
 // Obj is a JSON object that remembers its key order, so that re-printing an input
@@ -189,10 +188,16 @@ func ToString(v any) string {
 
 // Slice is jq's .[from:to] on a string, counted in characters.
 func Slice(s string, from, to int) string {
-	if utf8.RuneCountInString(s) <= to {
-		return s
-	}
 	r := []rune(s)
+	if to > len(r) {
+		to = len(r)
+	}
+	if from < 0 {
+		from = 0
+	}
+	if from >= to {
+		return ""
+	}
 	return string(r[from:to])
 }
 

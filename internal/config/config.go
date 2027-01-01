@@ -113,6 +113,12 @@ func Save(dir string, kvs []KV, out io.Writer) error {
 		if strings.ContainsAny(kv.Value, "\r\n") {
 			return fmt.Errorf("%s: a value cannot contain a line break", kv.Key)
 		}
+		// a value that the next run would refuse must not be written: it would break every later run
+		probe := New(func(string) string { return "" })
+		probe.Set(kv.Key, kv.Value)
+		if err := probe.Validate(); err != nil {
+			return fmt.Errorf("not saved: %v", err)
+		}
 		var kept []string
 		if b, err := os.ReadFile(path); err == nil {
 			text := strings.TrimSuffix(string(b), "\n")
@@ -128,7 +134,13 @@ func Save(dir string, kvs []KV, out io.Writer) error {
 			return err
 		}
 		kept = append(kept, kv.Key+"="+kv.Value)
-		if err := os.WriteFile(path, []byte(strings.Join(kept, "\n")+"\n"), 0o644); err != nil {
+		// write beside the file and rename: a crash mid-write must not lose the user's settings
+		tmp := path + ".tmp"
+		if err := os.WriteFile(tmp, []byte(strings.Join(kept, "\n")+"\n"), 0o644); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			_ = os.Remove(tmp)
 			return err
 		}
 		fmt.Fprintf(out, "saved %s=%s to %s\n", kv.Key, kv.Value, LocalFile)

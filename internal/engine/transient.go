@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -48,7 +50,7 @@ func TransientError(log string) (code, msg string, retryAfter float64, ok bool) 
 	status := Or(Get(d, "statusCode"), Get(d, "status"), Get(x, "api_error_status"))
 	m := ToString(Or(Get(d, "message"), Get(x, "result"), Get(x, "message"), ToString(Get(x, "error")), ""))
 	m = whitespaceRuns.ReplaceAllString(m, " ")
-	if v, err := strconv.ParseFloat(strings.TrimSpace(ToString(Or(Get(d, "responseHeaders", "retry-after"), ""))), 64); err == nil {
+	if v, ok := retryAfterSeconds(Get(d, "responseHeaders")); ok {
 		retryAfter = v
 	}
 	var transient bool
@@ -69,4 +71,28 @@ func TransientError(log string) (code, msg string, retryAfter float64, ok bool) 
 		code = ToString(status)
 	}
 	return code, Slice(m, 0, 140), retryAfter, true
+}
+
+// retryAfterSeconds reads the retry-after header (any capitalisation): a number of seconds, or an HTTP date.
+func retryAfterSeconds(headers any) (float64, bool) {
+	o, ok := headers.(*Obj)
+	if !ok {
+		return 0, false
+	}
+	for k, v := range o.M {
+		if !strings.EqualFold(k, "retry-after") {
+			continue
+		}
+		s := strings.TrimSpace(ToString(v))
+		if f, err := strconv.ParseFloat(s, 64); err == nil {
+			return f, true
+		}
+		if at, err := http.ParseTime(s); err == nil {
+			if d := time.Until(at).Seconds(); d > 0 {
+				return d, true
+			}
+			return 0, true
+		}
+	}
+	return 0, false
 }
