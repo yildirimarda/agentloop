@@ -119,3 +119,8 @@ RUN git config --global user.name  "agent" \
  && git config --global --add safe.directory '*' \
  && git config --global init.defaultBranch main \
  && git config --global credential.https://github.com.helper '!gh auth git-credential'
+
+# The Graphify MCP server is registered for the claude engine here, in the user scope of the image, and not in
+# the project's .mcp.json: that file is read by any Claude Code that opens the project on your own machine, which
+# has no /opt/graphify and would show a failing server. (opencode reads opencode.json.)
+RUN claude mcp add --scope user graphify -e GRAPHIFY_QUERY_LOG_DISABLE=1 -- /opt/graphify/bin/python -m graphify.serve graphify-out/graph.json

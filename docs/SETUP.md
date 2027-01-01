@@ -192,7 +192,7 @@ repo/
 ├── CLAUDE.md                      one-line import of AGENTS.md for Claude Code
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
-├── .mcp.json                      Claude Code: the same Graphify MCP
+├── .mcp.json                      your own Claude Code MCP servers (Graphify lives in the agent image)
 ├── .agentloop-bin/agentloop       the Go loop (gitignored, fetched and verified by install.sh)
 ├── Dockerfile.agent               the agent's container (all three engines inside)
 ├── run.sh                         the single entry point (--engine picks one)
@@ -472,7 +472,7 @@ $ curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/insta
 
 **Already had some of these files?** The installer never clobbers: an existing
 `CLAUDE.md` gets an appended `@AGENTS.md` import (your content stays),
-`.mcp.json` gains the graphify server next to your servers,
+`.mcp.json` keeps your servers (an earlier release's graphify entry is removed),
 `.claude/settings.json` gets our deny rules unioned into yours, and an existing
 `PLAN.md`/`AGENTS.md` is kept as-is. Any real name collision (say you already
 had a `run.sh`) keeps your file and saves ours as `<file>.agentloop-new` with a
@@ -1657,8 +1657,11 @@ That's all — the repo files are already in place:
 - **`.claude/settings.json`** mirrors the `opencode.json` deny rules (no force
   push, no push to main, no terraform apply, no workflow edits). Deny rules
   apply even in `bypassPermissions` mode.
-- **`.mcp.json`** wires the same Graphify server, so graph queries work in both
-  engines (tool names appear as `mcp__graphify__query_graph` there).
+- **The Graphify MCP server** is registered in the agent image for Claude Code (user scope, `claude mcp add`
+  in `Dockerfile.agent`), so graph queries work in both engines (tool names appear as
+  `mcp__graphify__query_graph` there). It is deliberately not in the project's `.mcp.json`: a Claude Code you
+  open on your own machine reads that file, has no `/opt/graphify`, and would show a failing server. After
+  updating, rebuild the image (`./run.sh --build`; `--doctor` says when it is stale).
 
 ### Usage
 

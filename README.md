@@ -146,7 +146,7 @@ Three file classes — **nothing of yours is ever silently overwritten**:
 | `.agents/skills/agentloop-*/SKILL.md` | managed | Same. Your own skills in `.agents/skills/` (and ones sessions record) are never touched |
 | `.github/workflows/release.yml` | yours | Kept once installed — projects legitimately customize `release-type` (e.g. `simple` for tag-derived dynamic versions) |
 | `CLAUDE.md` | **merged** | Your content stays; an `@AGENTS.md` import line is appended (once) |
-| `.mcp.json` | **merged** | The `graphify` server is added alongside your existing MCP servers |
+| `.mcp.json` | **merged** | Your own MCP servers stay; an earlier release's `graphify` entry is removed (the agent image carries that server now, see below) |
 | `.claude/settings.json` | **merged** | Our deny rules are unioned into yours; your allow/deny/other keys survive |
 | `.agents/roles/*.md` (ten starter roles) | yours | Kept; edit them freely. A plan item picks one with `role: NAME` |
 | `ci-proposals/agentloop-run.yml` | yours | A proposal to run the loop on a GitHub-hosted runner; never written into `.github/workflows/` (you apply it with `git mv`), and not brought back by `--update` once applied |

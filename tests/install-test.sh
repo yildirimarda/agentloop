@@ -224,7 +224,7 @@ python3 - <<'PY' || fail ".mcp.json merge wrong"
 import json
 d = json.load(open(".mcp.json"))
 assert "mydb" in d["mcpServers"], "user server lost"
-assert "graphify" in d["mcpServers"], "graphify not added"
+assert "graphify" not in d["mcpServers"], "graphify belongs in the agent image, not in .mcp.json"
 PY
 # settings.json: user rules + ours, unrelated keys preserved
 python3 - <<'PY' || fail ".claude/settings.json merge wrong"
@@ -262,7 +262,16 @@ n="$(grep -c '^@AGENTS.md' CLAUDE.md)"
 python3 - <<'PY' || fail "mcp merge not idempotent"
 import json
 d = json.load(open(".mcp.json"))
-assert set(d["mcpServers"]) == {"mydb", "graphify"}, sorted(d["mcpServers"])
+assert set(d["mcpServers"]) == {"mydb"}, sorted(d["mcpServers"])
+PY
+
+# an earlier release's graphify entry is removed on update (the agent image carries the server now), the user's own stay
+printf '%s\n' '{"mcpServers":{"mydb":{"command":"db-mcp","args":[]},"graphify":{"command":"/opt/graphify/bin/python","args":["-m","graphify.serve","graphify-out/graph.json"]}}}' > .mcp.json
+"$ROOT/install.sh" . --update >/dev/null 2>&1
+python3 - <<'PY' || fail "the old graphify entry of .mcp.json was not migrated"
+import json
+d = json.load(open(".mcp.json"))
+assert set(d["mcpServers"]) == {"mydb"}, sorted(d["mcpServers"])
 PY
 
 # ── 9. --dry-run announces the right actions on a fresh target ────────────────

@@ -624,6 +624,12 @@ for k, v in s.get("mcpServers", {}).items():
     if k not in d["mcpServers"]:
         d["mcpServers"][k] = v
         added = True
+# earlier releases put the graphify server here; it now lives in the agent image (user scope), so a host
+# Claude Code no longer tries to start a command that only exists in the container
+g = d["mcpServers"].get("graphify")
+if isinstance(g, dict) and g.get("command") == "/opt/graphify/bin/python":
+    del d["mcpServers"]["graphify"]
+    added = True
 if added:
     open(dest + ".tmp", "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
     import os; os.replace(dest + ".tmp", dest)
