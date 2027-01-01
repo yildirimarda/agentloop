@@ -613,6 +613,13 @@ ways mid-run). Plain `docker build` still works; you just lose that warning.
 First build: 3-8 minutes depending on your connection. Later builds are mostly
 cached unless you edit an early layer.
 
+The image is reproducible on purpose: the Ubuntu base is pinned by digest, and the agent CLIs (opencode,
+Claude Code, codex), graphify, headroom, uv and Terraform are pinned by version at the top of
+`Dockerfile.agent` (`ARG OPENCODE_VERSION=...`, Terraform also by checksum). To move one forward, change the
+`ARG` (or pass `docker build --build-arg CLAUDE_CODE_VERSION=...`), rebuild, and run `./run.sh --selftest` and
+`--doctor`. Engines change quickly; a stale pin can lose support for a new model, which is the price of a build
+that does not drift.
+
 You should end with:
 
 ```

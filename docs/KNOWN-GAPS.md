@@ -23,12 +23,13 @@ What was not verified, not done, or decided against when the host loop moved fro
 
 ## Decided against, with the reason
 
-- Pinning npm/pip package versions and checksums in `Dockerfile.agent`: the base image is pinned by digest,
-  the packages drift (`opencode-ai`, `claude-code`, `codex`, `headroom-ai`, `graphifyy`, the gh apt package,
-  the NodeSource and uv install scripts).
-- The agent holds `GH_TOKEN`, so the real boundary is server-side: a non-admin bot account,
-  `enforce_admins`, a required review and CODEOWNERS for the paths the host runs. `setup-github.sh` does not
-  enforce this.
+- Node itself: the NodeSource setup script is pinned to the Node 22 major only; the gh apt package, Ubuntu
+  packages and the Java/Android/Apple toolchain layers are not version-pinned (the base image is pinned by
+  digest, the agent CLIs, graphify, headroom, uv and Terraform are pinned, Terraform by checksum).
+- The agent holds `GH_TOKEN`, so the real boundary is server-side. `setup-github.sh` now sets
+  `enforce_admins=true` (the protection binds admins, so an admin-owned token cannot push to `main`); the
+  agent's own non-admin bot account, a required review and CODEOWNERS for the paths the host runs are still
+  yours to set up (a required review would stop the loop, so it is not the default).
 - `HOST_VERIFY_CMD` runs the session's working tree on the host. It is skipped (and the PR held) when the
   session changed a file the host itself runs; the build and test code it drives (Xcode project, Package.swift)
   still runs in the Tart VM. Use it only where the agent is trusted.
