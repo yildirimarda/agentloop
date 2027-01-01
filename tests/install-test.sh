@@ -952,6 +952,11 @@ if python3 -c "import yaml" 2>/dev/null; then
   python3 -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert 'build' in d['jobs'] and 'publish' in d['jobs']" "$_y" || fail "release workflow is not valid YAML with build and publish jobs"
 fi
 
+# ── 13a''. This repository's own copies of the managed files must not drift from the template ──
+for _f in run.sh setup-github.sh Dockerfile.agent; do
+  cmp -s "$ROOT/$_f" "$ROOT/template/$_f" || fail "$_f at the repository root differs from template/$_f (copy it over)"
+done
+
 # ── 13b. The inventory of run.sh is current (checklist of the Go move, docs/GO-MIGRATION.md) ──
 "$ROOT/scripts/inventory.sh" --check || fail "docs/INVENTORY.md is out of date (run scripts/inventory.sh and commit it)"
 

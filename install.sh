@@ -91,6 +91,7 @@ CONFLICTS=0
 BINARY_MODE="auto"   # auto | none (--no-binary) | local (--binary PATH)
 BINARY_SRC=""
 BIN_FILE=""          # the verified binary, ready to install
+BIN_TAG=""           # the release it came from
 BIN_SHA=""
 BIN_TMP=""
 
@@ -218,11 +219,16 @@ if (( CHECKMODE )); then
   echo "installed: ${inst_ver:-unknown} (ref: ${inst_ref:-unknown})"
   inst_bin="$({ grep '^binary=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2-)"
   echo "go binary: ${inst_bin:-none (run.sh will not start: run install.sh --update, or --binary PATH)}"
+  inst_binrel="$({ grep '^binary-release=' "$STAMP" 2>/dev/null || true; } | cut -d= -f2-)"
+  if [[ -n "$inst_binrel" ]]; then
+    echo "binary from: release $inst_binrel"
+    [[ "$inst_binrel" == "v$inst_ver" || "$inst_binrel" == "$inst_ver" ]] || echo "           note: the files are at $inst_ver but the binary is from $inst_binrel — install.sh --update brings them together"
+  fi
   if [[ "$REPO" == *"CHANGE""_ME"* ]]; then
     echo "latest:    cannot query — repo URL not configured"
     exit 0
   fi
-  latest="$(git ls-remote --tags --refs "$REPO" 2>/dev/null             | awk -F/ '{print $NF}' | grep -E '^v?[0-9]' | sort -V | tail -1 || true)"
+  latest="$(git ls-remote --tags --refs "$REPO" 2>/dev/null             | awk -F/ '{print $NF}' | grep -E '^v?[0-9]+([.][0-9]+)*$' | sort -V | tail -1 || true)"
   if [[ -z "$latest" ]]; then
     echo "latest:    could not query $REPO (offline, or no release tags yet)"
     exit 0
@@ -236,6 +242,9 @@ if (( CHECKMODE )); then
   exit 0
 fi
 
+if (( UNINSTALL )) && [[ -n "$ONLY" ]]; then
+  die "--uninstall removes everything agentloop installed; it cannot be combined with --only"
+fi
 if (( UNINSTALL )); then
   [[ -f "$STAMP" ]] || die "agentloop is not installed here (no .agentloop stamp)."
   echo "> uninstalling agentloop from $TARGET"
@@ -301,13 +310,17 @@ Edit DEFAULT_REPO in install.sh, or pass --repo, or set AGENTLOOP_REPO."
   command -v git >/dev/null || die "git is required for remote mode"
   if [[ -z "$REF" ]]; then
     REF="$(git ls-remote --tags --refs "$REPO" 2>/dev/null \
-           | awk -F/ '{print $NF}' | grep -E '^v?[0-9]' | sort -V | tail -1 || true)"
+           | awk -F/ '{print $NF}' | grep -E '^v?[0-9]+([.][0-9]+)*$' | sort -V | tail -1 || true)"
   fi
   TMP="$(mktemp -d)"
   echo "> fetching agentloop ${REF:-(default branch)} from $REPO"
   if [[ -n "$REF" ]]; then
-    git clone --quiet --depth 1 --branch "$REF" "$REPO" "$TMP/src" \
-      || die "could not clone ref '$REF' from $REPO"
+    if ! git clone --quiet --depth 1 --branch "$REF" "$REPO" "$TMP/src" 2>/dev/null; then
+      # not a branch or tag: a commit hash needs the full history
+      rm -rf "$TMP/src"
+      git clone --quiet "$REPO" "$TMP/src" && git -C "$TMP/src" checkout --quiet "$REF" 2>/dev/null \
+        || die "could not clone ref '$REF' from $REPO"
+    fi
     REF_USED="$REF"
   else
     git clone --quiet --depth 1 "$REPO" "$TMP/src" || die "could not clone $REPO"
@@ -358,7 +371,12 @@ fetch_binary() {
     default-branch) note "Go binary: no release tag to fetch it from — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0 ;;
     *) tag="$REF_USED" ;;
   esac
-  base="${AGENTLOOP_BIN_BASE_URL:-${REPO%.git}/releases/download/$tag}"
+  web="${REPO%.git}"   # an ssh clone URL has the same releases page on the web
+  case "$web" in
+    git@*:*) _h="${web#git@}"; web="https://${_h%%:*}/${web#*:}" ;;
+    ssh://git@*) web="https://${web#ssh://git@}" ;;
+  esac
+  base="${AGENTLOOP_BIN_BASE_URL:-$web/releases/download/$tag}"
   name="agentloop-$(bin_os)-$(bin_arch)"
   if (( DRY )); then note "[dry] fetch    Go binary $name from $base"; return 0; fi
   command -v curl >/dev/null 2>&1 || { note "Go binary: curl not found — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0; }
@@ -366,14 +384,19 @@ fetch_binary() {
   if ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
      || ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
      || [[ ! -s "$BIN_TMP/sha256sums.txt" || ! -s "$BIN_TMP/$name" ]]; then
-    note "Go binary: none for $(bin_os)/$(bin_arch) in release $tag — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"
+    code="$(curl -s -o /dev/null -I -w '%{http_code}' --connect-timeout 20 --max-time 60 "$base/$name" 2>/dev/null || true)"
+    if [[ "$base" == file://* || "$code" == 404 ]]; then
+      note "Go binary: none for $(bin_os)/$(bin_arch) in release $tag (the release's assets may still be building: retry in a few minutes) — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"
+    else
+      note "Go binary: could not download $name (HTTP ${code:-none}: offline?) — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"
+    fi
     return 0
   fi
   expect="$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$BIN_TMP/sha256sums.txt")"
   [[ -n "$expect" ]] || { note "Go binary: $name is not listed in the release's sha256sums.txt — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0; }
   got="$(sha256_of "$BIN_TMP/$name")"
   [[ "$expect" == "$got" ]] || die "the Go binary $name does not match its sha256 (expected $expect, got $got). Nothing was installed."
-  BIN_FILE="$BIN_TMP/$name"; BIN_SHA="$got"
+  BIN_FILE="$BIN_TMP/$name"; BIN_SHA="$got"; BIN_TAG="$tag"
 }
 install_binary() {
   [[ -n "$BIN_FILE" ]] || return 0
@@ -602,7 +625,8 @@ for k, v in s.get("mcpServers", {}).items():
         d["mcpServers"][k] = v
         added = True
 if added:
-    open(dest, "w").write(json.dumps(d, indent=2) + "\n")
+    open(dest + ".tmp", "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+    import os; os.replace(dest + ".tmp", dest)
 print("merged    " if added else "unchanged ")
 '
 
@@ -619,7 +643,8 @@ for rule in s.get("permissions", {}).get("deny", []):
         deny.append(rule)
         added = True
 if added:
-    open(dest, "w").write(json.dumps(d, indent=2) + "\n")
+    open(dest + ".tmp", "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+    import os; os.replace(dest + ".tmp", dest)
 print("merged    " if added else "unchanged ")
 '
 
@@ -677,18 +702,29 @@ if (( ! DRY )); then
 
   OLD_STAMP=""
   [[ -f "$STAMP" ]] && OLD_STAMP="$(cat "$STAMP")"
+  # --only refreshes some groups: the stamp keeps the version the rest of the project is at
+  STAMP_VERSION="$VERSION"; STAMP_REF="$REF_USED"
+  if [[ -n "$ONLY" ]] && grep -q '^version=' <<<"$OLD_STAMP"; then
+    STAMP_VERSION="$(printf '%s\n' "$OLD_STAMP" | grep '^version=' | head -1 | cut -d= -f2-)"
+    STAMP_REF="$(printf '%s\n' "$OLD_STAMP" | grep '^ref=' | head -1 | cut -d= -f2-)"
+  fi
   {
-    echo "version=$VERSION"
-    echo "ref=$REF_USED"
+    echo "version=$STAMP_VERSION"
+    echo "ref=$STAMP_REF"
     echo "repo=$REPO"
     echo "installed=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     [[ -n "$ONLY" ]] && echo "only=$ONLY"
     [[ -n "$PROFILE_NAME" ]] && echo "profile=$PROFILE_NAME"
-    if [[ -n "$BIN_SHA" ]]; then echo "binary=sha256:$BIN_SHA"
-    else printf '%s\n' "$OLD_STAMP" | grep '^binary=' || true; fi
+    if [[ -n "$BIN_SHA" ]]; then echo "binary=sha256:$BIN_SHA"; [[ -n "$BIN_TAG" ]] && echo "binary-release=$BIN_TAG"
+    else printf '%s\n' "$OLD_STAMP" | grep '^binary' || true; fi
     while IFS= read -r f; do
       [[ -n "$f" ]] && echo "profile-file:$f"
     done <<<"$PROFILE_MANAGED"
+    # files of a profile that was switched away from stay recorded, so --uninstall still removes them
+    while IFS= read -r f; do
+      [[ -n "$f" ]] || continue
+      grep -qxF "$f" <<<"$PROFILE_MANAGED" || echo "profile-file:$f"
+    done < <(printf '%s\n' "$OLD_STAMP" | grep '^profile-file:' | cut -d: -f2- || true)
     # a foreign file stays foreign until it becomes ours (identical to the template); --only leaves the rest as it was
     while IFS= read -r f; do
       [[ -n "$f" ]] || continue
@@ -722,7 +758,8 @@ known = {"openrouter", "nvidia-nim"} | set((d.get("provider") or {}).keys())
 def norm(m): return m if m.split("/")[0] in known else "openrouter/" + m
 if model: d["model"] = norm(model)
 if small: d["small_model"] = norm(small)
-open(path, "w").write(json.dumps(d, indent=2) + "\n")
+open(path + ".tmp", "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+import os; os.replace(path + ".tmp", path)
 PY
     [[ -n "$MODEL" ]]       && note "set model       $MODEL"
     [[ -n "$SMALL_MODEL" ]] && note "set small_model $SMALL_MODEL"
