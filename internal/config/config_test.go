@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,7 +15,7 @@ import (
 func TestKeysMatchRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nSETTING_KEYS="(.*?)"\n`).FindSubmatch(b)
 	if m == nil {

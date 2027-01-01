@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/yildirimarda/agentloop/internal/config"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 )
 
 func parse(t *testing.T, args ...string) (*Options, *config.Settings, error) {
@@ -25,7 +26,7 @@ func parse(t *testing.T, args ...string) (*Options, *config.Settings, error) {
 func TestUsageMatchesRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nusage\(\) \{\ncat <<'EOF'\n(.*?)\nEOF\n\}`).FindSubmatch(b)
 	if m == nil || string(m[1])+"\n" != Usage {

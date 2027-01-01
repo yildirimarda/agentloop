@@ -12,6 +12,7 @@ import (
 	"github.com/yildirimarda/agentloop/internal/dockerx"
 	"github.com/yildirimarda/agentloop/internal/execx"
 	"github.com/yildirimarda/agentloop/internal/ghx"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 )
 
 func sh(t *testing.T, dir string, args ...string) string {
@@ -209,7 +210,7 @@ func TestRebaseIfPRMerged(t *testing.T) {
 func TestKeepBranchAndReturnAgainstBash(t *testing.T) {
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^keep_branch_and_return\(\) \{.*?^\}`).FindString(string(src))
 	for _, c := range []struct {

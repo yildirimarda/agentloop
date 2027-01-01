@@ -2,6 +2,7 @@ package history
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,11 +34,11 @@ var fixtures = map[string]string{
 // The Go output must equal what the awk code of run.sh prints for the same history.
 func TestStatsAndReportAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
+		oracle.Skip(t, "no bash")
 	}
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	// the Go output copies the byte-counting awk of macOS; an awk that counts characters pads and cuts differently
 	if out, err := exec.Command("awk", "BEGIN { print length(\"·\") }").Output(); err != nil || strings.TrimSpace(string(out)) != "2" {

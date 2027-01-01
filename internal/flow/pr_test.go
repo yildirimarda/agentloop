@@ -298,3 +298,19 @@ func TestTrustedPathsAreAlwaysHeld(t *testing.T) {
 		t.Fatalf("a nested template file is not a root file of the project: %q", p2.HoldWhy)
 	}
 }
+
+func TestDisarmTakesTheLabelAndTheAutoMergeOff(t *testing.T) {
+	st := &ghState{labels: []string{"automated"}, files: "1\t0\ta.go\n"}
+	p, _ := newPR(t, st)
+	p.Disarm("7")
+	joined := strings.Join(st.calls, "\n")
+	if !strings.Contains(joined, "pr edit 7 --remove-label automated") || !strings.Contains(joined, "pr merge 7 --disable-auto") {
+		t.Fatalf("a freshly opened PR must lose its label and any armed auto-merge:\n%s", joined)
+	}
+	st2 := &ghState{labels: []string{"plan"}}
+	p2, _ := newPR(t, st2)
+	p2.Disarm("8")
+	if strings.Contains(strings.Join(st2.calls, "\n"), "--remove-label") {
+		t.Fatal("no automated label, nothing to remove")
+	}
+}

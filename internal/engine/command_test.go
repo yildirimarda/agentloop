@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"reflect"
 	"regexp"
@@ -33,7 +34,7 @@ func TestCommandLines(t *testing.T) {
 func TestHeadroomScriptMatchesRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)profile: coding\)"\n    in_container bash -c '(.*?)' _ opencode run`).FindSubmatch(b)
 	if m == nil || string(m[1]) != headroomScript {

@@ -2,6 +2,7 @@ package coverage
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,11 +27,11 @@ func TestIdsOf(t *testing.T) {
 // --coverage must print what run.sh prints on the same project.
 func TestRunAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
+		oracle.Skip(t, "no bash")
 	}
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "run.sh"), src, 0o755)

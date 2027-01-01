@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"regexp"
@@ -45,7 +46,7 @@ this line is not json
 func runShFunc(t *testing.T, names ...string) string {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	var s strings.Builder
 	for _, n := range names {
@@ -60,7 +61,7 @@ func runShFunc(t *testing.T, names ...string) string {
 
 func needJQ(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
-		t.Skip("no jq in this environment")
+		oracle.Skip(t, "no jq in this environment")
 	}
 }
 
@@ -116,7 +117,7 @@ func TestMetricsAndToolsAgainstJQ(t *testing.T) {
 	needJQ(t)
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)metrics="\$\(jq -Rnr '(.*?)' "\$log"`).FindSubmatch(b)
 	if m == nil {

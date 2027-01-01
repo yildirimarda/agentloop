@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,11 +91,11 @@ func bashFunc(t *testing.T, src, name string) string {
 // The Go reader must give the same answer as the awk program on real plans and tricky ones.
 func TestAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
+		oracle.Skip(t, "no bash")
 	}
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	src := string(b)
 	prelude := bashFunc(t, src, "plan_pick") + "\n" + bashFunc(t, src, "plan_count") + "\n" + bashFunc(t, src, "plan_lint") + "\n" + bashFunc(t, src, "plan_details_for") + "\n"
@@ -106,6 +107,12 @@ func TestAgainstBash(t *testing.T) {
 		}
 	}
 	skips := [][]string{nil, {"first open"}, {"first open", "third open"}}
+	bashAnswered := 0 // a canary: if the extracted bash functions never load, every "empty == empty" case would pass vacuously
+	t.Cleanup(func() {
+		if !t.Failed() && bashAnswered == 0 {
+			t.Error("the bash oracle never answered: the comparison proved nothing")
+		}
+	})
 	for name, text := range plans {
 		path := filepath.Join(dir, name+".md")
 		// the Go parser drops the \r of a CRLF file on purpose (the bash original kept it in every item text)
@@ -115,6 +122,9 @@ func TestAgainstBash(t *testing.T) {
 			cmd := exec.Command("bash", "-c", prelude+script)
 			cmd.Env = append(os.Environ(), "PLAN="+path, "SKIP_ITEMS="+skip)
 			out, _ := cmd.Output()
+			if len(out) > 0 {
+				bashAnswered++
+			}
 			return string(out)
 		}
 		for _, sk := range skips {
@@ -157,11 +167,11 @@ func TestDetailValueAndStrip(t *testing.T) {
 
 func TestDetailHelpersAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
+		oracle.Skip(t, "no bash")
 	}
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	src := string(b)
 	prelude := bashFunc(t, src, "detail_value") + "\n" + regexp.MustCompile(`(?m)^strip_route_lines\(\) \{.*$`).FindString(src) + "\n"
