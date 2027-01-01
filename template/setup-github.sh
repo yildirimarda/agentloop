@@ -181,6 +181,10 @@ echo
 echo "> branch protection ($BASE)"
 # Tolerant: on private repos under the Free plan GitHub rejects branch
 # protection (403). Warn and continue — labels and the rest still matter.
+# enforce_admins=true: the protection (required checks, no force push) also binds admins. The agent token is
+# your own account's fine-grained token: with enforce_admins=false, GitHub lets an admin's token push to the
+# protected branch, and the loop's "CI is the gate" would only hold as long as the agent behaves.
+# Set ENFORCE_ADMINS=false to keep the old escape hatch (you can still push to main yourself).
 set +e
 gh api -X PUT "repos/$REPO/branches/$BASE/protection" \
   --input - <<EOF
@@ -189,7 +193,7 @@ gh api -X PUT "repos/$REPO/branches/$BASE/protection" \
     "strict": true,
     "contexts": $CONTEXTS_JSON
   },
-  "enforce_admins": false,
+  "enforce_admins": ${ENFORCE_ADMINS:-true},
   "required_pull_request_reviews": {
     "required_approving_review_count": 0,
     "dismiss_stale_reviews": false

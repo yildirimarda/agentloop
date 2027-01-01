@@ -917,9 +917,12 @@ $ security find-generic-password -s gh-agent -w >/dev/null && echo token-ok
 token-ok
 ```
 
-Note: with `enforce_admins=false` **you** can still push to `main`. That's
-deliberate — you keep an escape hatch. The agent can't, because its token is
-scoped and `opencode.json` denies `git push*main*`.
+Note: `enforce_admins=true` (the default since this release) means the protection also binds **you**: no direct
+push to `main`, merges need the required checks. That is what keeps the agent's token (your own account) from
+pushing to `main` or merging a red PR. PRs, auto-merge and release-please work as before. If you want the old
+escape hatch, run the setup with `ENFORCE_ADMINS=false ./run.sh --github-setup`, or relax it for one urgent merge in
+Settings, Branches. Even better: give the agent its own bot account with write access only (a collaborator,
+not an admin), so its token has no admin rights at all.
 
 ### Phase 4 troubleshooting
 
