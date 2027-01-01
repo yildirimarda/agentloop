@@ -28,12 +28,12 @@ What was not verified, not done, or decided against when the host loop moved fro
 - Pinning npm/pip package versions and checksums in `Dockerfile.agent`: the base image is pinned by digest,
   the packages drift (`opencode-ai`, `claude-code`, `codex`, `headroom-ai`, `graphifyy`, the gh apt package,
   the NodeSource and uv install scripts).
-- PR file lists above 3000 files (GitHub's cap): a late trusted file could go unseen; `MAX_PR_LINES` catches
-  big PRs when it is set.
 - The agent holds `GH_TOKEN`, so the real boundary is server-side: a non-admin bot account,
   `enforce_admins`, a required review and CODEOWNERS for the paths the host runs. `setup-github.sh` does not
   enforce this.
-- `HOST_VERIFY_CMD` runs the session's working tree on the host: use it only where the agent is trusted.
+- `HOST_VERIFY_CMD` runs the session's working tree on the host. It is skipped (and the PR held) when the
+  session changed a file the host itself runs; the build and test code it drives (Xcode project, Package.swift)
+  still runs in the Tart VM. Use it only where the agent is trusted.
 - `trustedPaths` (always held for a human) covers the files the loop and the host run by name; a project's own
   scripts, `Makefile`, `package.json` belong in `HUMAN_PATHS`.
 - The push guard (`internal/gitx/guard.sh`) is advisory (`/usr/bin/git`, `gh api` go around it); its test is

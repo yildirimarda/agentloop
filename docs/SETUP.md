@@ -2162,6 +2162,7 @@ model is tried after a token cap, because the cap is per item.
 With `--continue-on-blocked` or `depends:` lines, every remaining open item is either a
 PR that waits for you or depends on one. Merge or close the waiting PRs, or fix the
 plan, and run again; items that waited on a merged item run on the next run.
+The exit code is 1 when nothing ran in this run (a plan that cannot move must not read as a success); a run that did some work first and then ran out of runnable items exits 0, and a finished plan exits 0.
 
 ### `STOPPING: PR #N did not merge.`
 
@@ -2251,7 +2252,7 @@ Mobile apps usually live in private repositories, and GitHub Free gives a privat
 
 1. **Local gates in `run.sh`, before a PR is ready (they do not depend on GitHub):**
    - `VERIFY_CMD` runs in Docker after every session: red gives the agent one fix session. If a pull request is already open and the fix session committed without pushing, the loop pushes the commit itself (all three gates: `VERIFY_CMD`, `verify:` and `HOST_VERIFY_CMD`). The profiles set it (`scripts/gradle-quiet.sh build`, `scripts/swift-quiet.sh test`).
-   - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops.
+   - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops. It is skipped when the session changed a file the host itself runs (`scripts/tart-verify.sh`, `run.sh`, `Dockerfile.agent`, …, the always-held paths): that code must not run on your Mac before you have looked, and the PR is held for review anyway.
    - The git guard blocks pushes to `main`, force pushes and secret leaks from the agent. It works on Free private repos, where GitHub refuses protection.
 2. **CI, Linux only:** one job named `ci` on `ubuntu-latest`. There are no macOS runners: they cost ten times the minutes of Linux on private repos, so Xcode work is verified locally (above), never in CI. The Android proposal (`ci-proposals/ci.yml`) is Linux-only by design. Check GitHub's current free minutes before you add heavy jobs.
 3. **The automerge workflow's fallback:** where native auto-merge is unavailable it does not merge at once (that would skip CI). It polls the PR's own check runs and squash-merges only when every one has completed and none failed; a failure leaves the PR open for the loop's CI-fix cycle. The merge itself uses the `AUTOMERGE_TOKEN` secret (the agent token, see 4.2 and 4.3), so release-please still sees the merge.
@@ -2285,7 +2286,7 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 | Install a profile into a project | `./install.sh /path/to/project --profile android` (or `apple`) | `./run.sh --doctor` in the project has a `profile NAME` section; nothing else to set (the profile is read from the `.agentloop` stamp) |
 | Android: apply the CI proposal | `git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`, commit it yourself (the agent may not edit workflows) | the next PR gets a green check named `ci` |
 | Apple: let the host verify the UI (optional) | in the project's `.agentloop.local`: `HOST_VERIFY_CMD=scripts/tart-verify.sh -- xcodebuild -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' test`. It runs on your Mac after every green Docker gate: your decision, off by default | `./run.sh --doctor` prints the `host verify:` line; a red command gives the agent one fix session, then the PR is labelled `blocked` |
-| This repository's own gate (agentloop developers) | in `.agentloop.local`: `HOST_VERIFY_CMD=./run.sh --selftest all` | items that touch images or Tart scripts are verified by `run.sh` itself instead of being labelled `blocked` |
+| This repository's own gate (agentloop developers) | in `.agentloop.local`: `HOST_VERIFY_CMD=./run.sh --selftest all` | items that touch images or Tart scripts are held for your review (the host gate does not run on files the host itself runs) |
 
 ### B. Checks (run once, re-run after changing an image or script)
 
