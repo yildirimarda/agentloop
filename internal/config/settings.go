@@ -62,7 +62,8 @@ func (s *Settings) Default(k string) string { return s.dflt[k] }
 // Explicit reports whether the key was set by .agentloop.local or --set.
 func (s *Settings) Explicit(k string) bool { return s.explicit[k] }
 
-// Set assigns a value the way a dedicated flag does: no explicit mark, no checks.
+// Set assigns a value the way a dedicated flag does: the key counts as explicit (a profile no longer
+// fills it), and no checks run here (Validate does that).
 func (s *Settings) Set(k, v string) { s.v[k] = v; s.explicit[k] = true }
 
 // Apply is apply_setting: trim, drop one pair of quotes, accept only known keys,

@@ -92,6 +92,10 @@ If something stops, the message says what to do; "Every stop message and what to
   - [Phase 8 — Ongoing rhythm](#phase-8--ongoing-rhythm)
 - **Reference**
   - [Commands and flags](#commands-and-flags)
+  - [The Go binary](#the-go-binary)
+  - [Keeping the loop alive on a long-running host](#keeping-the-loop-alive-on-a-long-running-host)
+  - [Recurring maintenance: scheduled one-off tasks](#recurring-maintenance-scheduled-one-off-tasks)
+  - [Running the loop on a GitHub-hosted runner](#running-the-loop-on-a-github-hosted-runner)
   - [Optional second engine: paid Claude Code](#optional-second-engine-paid-claude-code)
   - [How the loop stays honest](#how-the-loop-stays-honest)
   - [Graphify: why token usage stays low](#graphify-why-token-usage-stays-low)
@@ -100,6 +104,13 @@ If something stops, the message says what to do; "Every stop message and what to
   - [Division of responsibility](#division-of-responsibility)
   - [Token and context budget](#token-and-context-budget)
   - [How releases work](#how-releases-work)
+  - [Private repositories on GitHub Free](#private-repositories-on-github-free)
+  - [Manual verification (one-time, per machine)](#manual-verification-one-time-per-machine)
+  - [Recorded results](#recorded-results)
+  - [Measuring a change: the benchmark](#measuring-a-change-the-benchmark)
+  - [One command: `--selftest`](#one-command---selftest)
+  - [Deriving a PLAN.md from a product spec (Android and Apple)](#deriving-a-planmd-from-a-product-spec-android-and-apple)
+  - [Writing a profile](#writing-a-profile)
   - [Notes](#notes)
   - [Every stop message and what to do](#every-stop-message-and-what-to-do)
   - [Quick reference](#quick-reference)
@@ -182,9 +193,12 @@ repo/
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
 ├── .mcp.json                      Claude Code: the same Graphify MCP
+├── .agentloop-bin/agentloop       the Go loop (gitignored, fetched and verified by install.sh)
 ├── Dockerfile.agent               the agent's container (all three engines inside)
 ├── run.sh                         the single entry point (--engine picks one)
 ├── setup-github.sh                one-time GitHub configuration
+├── profiles/NAME.env              platform profile defaults (installed with --profile NAME)
+├── ci-proposals/                  CI changes proposed as files, applied by a human (git mv)
 ├── .agentloop                     version stamp written by the installer
 └── .github/workflows/
     ├── ci.yml                     lint + tests, the required status check
@@ -233,7 +247,7 @@ works unchanged. Just make sure Desktop is running before Phase 3.
 ### 0.2 Start the VM
 
 ```
-$ colima start --cpu 4 --memory 8 --disk 60
+$ colima start --vm-type vz --cpu 4 --memory 8 --disk 60
 ```
 
 Sizing: 4 CPU / 8 GB is comfortable for a test suite plus a local Spark job. Drop
@@ -796,9 +810,11 @@ $ security add-generic-password -s gh-agent -a "$USER" -w 'github_pat_...'
 
 ### 4.3 Let Actions open and merge PRs
 
-You already did this in Phase 2.4 — this step is just the double-check,
-because forgetting it is the most confusing failure in the setup (PRs sit
-green and unmerged with no error anywhere).
+You already did this in Phase 2.4 — this step is just the double-check.
+The setting is what lets release-please open its release PR (it opens PRs with
+the default token). `automerge.yml` declares its own permissions: it needs the
+`automated` label on the PR and repository auto-merge enabled, which
+`./run.sh --github-setup` sets (Phase 4.1).
 
 Repo → **Settings** → **Actions** → **General** → scroll to **Workflow
 permissions**:
@@ -807,8 +823,8 @@ permissions**:
 - Check **Allow GitHub Actions to create and approve pull requests**
 - Click **Save**
 
-Skip this and `automerge.yml` silently does nothing. Every PR just sits there
-green and unmerged, with no error anywhere — a genuinely confusing failure.
+Skip this and release-please cannot open its release PR (the error appears in the
+`release` workflow run).
 
 ### uv.lock and release-please (Python projects using uv)
 
@@ -912,7 +928,7 @@ scoped and `opencode.json` denies `git push*main*`.
 | `HTTP 403: Resource not accessible` | You lack admin on the repo, or you're on a free plan with a private repo (branch protection needs Pro or a public repo). |
 | `HTTP 422: Invalid request` on protection | Usually a `null` field. The script sends `"restrictions": null` deliberately — don't remove it. |
 | Protection applied but PRs merge instantly | The required check name doesn't match what actually runs. The script auto-detects from main's check runs and refuses ambiguous cases, so this should be rare — re-run `./run.sh --github-setup` after CI has run at least once on main, or pin it: `CHECK=<name> ./run.sh --github-setup` |
-| PRs never merge, no error | Almost always 4.3 wasn't done. Check it again. |
+| PRs never merge, no error | Auto-merge is not enabled on the repo, or the PR lacks the `automated` label: re-run `./run.sh --github-setup`, then check 4.1. |
 | `gh label create` says already exists | Harmless, the script passes `--force`. |
 | Org blocks fine-grained tokens | Ask an owner to enable them in org settings, or fall back to a classic token with only `repo` — less safe, still workable. |
 
@@ -973,7 +989,7 @@ MODE: init — drafting PLAN.md
 ────────────────────────────────────────────────────────
 > syncing knowledge graph
   graph built
-  log: logs/20260822-141530.jsonl
+  log: logs/20260822-141530-opencode.jsonl
 
 [... streaming JSON events ...]
 
@@ -1110,7 +1126,7 @@ Set up the project layout, dependency manifest and a placeholder test so the tes
 ────────────────────────────────────────────────────────
 > syncing knowledge graph                  ← incremental, seconds
   graph updated
-  log: logs/20260822-142011.jsonl
+  log: logs/20260822-142011-opencode.jsonl
 
 [... streaming events: reads, writes, bash calls ...]
 
@@ -1257,7 +1273,7 @@ merges bad code. The three common stops:
 | Symptom | Fix |
 |---|---|
 | Every item stops on CI failure | Your CI is stricter than the commands in `AGENTS.md`. Make them match exactly — if CI runs `ruff format --check`, `AGENTS.md` must tell the agent to run `ruff format`. |
-| Timeouts waiting for merge | CI slower than 45 min, or auto-merge isn't enabled. Check 4.3, then raise `--timeout`. |
+| Timeouts waiting for merge | CI slower than 45 min, or auto-merge isn't enabled. Check 4.1 (auto-merge), then raise `--timeout`. |
 | Items done in the wrong order | The plan's order is wrong; `run.sh` follows the file literally. `--replan` or edit by hand. |
 | Same item attempted twice | The checkbox didn't merge to `main`. Are you running `--no-wait`? Don't, unless you understand this. |
 | Rate limit errors | Two copies of `run.sh` running at once. Don't — 20 req/min is shared. |
@@ -2021,7 +2037,7 @@ and merges happen between runs, from `main`.
 **Rate limits.** OpenRouter caps free models at 20 requests/minute regardless of
 credit, and 1,000 requests/day once you've put $10 on the account (50/day below
 that, which is not enough to run this). The loop is serial by design, so you
-won't hit the per-minute ceiling — but don't run two copies of `run.sh` at once.
+won't hit the per-minute ceiling — but don't run two copies of `run.sh` at once (in the same checkout the run lock in `.git/agentloop.lock` refuses a second run; two clones with one key share the 20/min).
 
 **The cache volume.** First run is slow; later ones reuse `agent-cache` for
 `uv`/`npm` downloads. Reset with `docker volume rm agent-cache`.
@@ -2157,7 +2173,7 @@ $ gh pr view N --json state,mergeStateStatus,labels
 
 - `BLOCKED` → a required check hasn't reported. Name mismatch: re-run
   `CHECK=<job-name> ./setup-github.sh`
-- `CLEAN` but not merged → auto-merge isn't on. See 4.3.
+- `CLEAN` but not merged → auto-merge isn't on. See 4.1.
 
 `./run.sh --doctor` checks labels, auto-merge settings and the token's access
 in one go.
@@ -2250,7 +2266,7 @@ Mobile apps usually live in private repositories, and GitHub Free gives a privat
 ### One-time steps for a new private repo
 
 1. `gh repo create NAME --private --clone`, then `install.sh . --profile android` (or `apple`).
-2. Create the `AUTOMERGE_TOKEN` repo secret with the agent token (4.2; Contents and Pull requests write; 4.3 shows where); without it merges still happen, but release-please waits for the next human push.
+2. Create the `AUTOMERGE_TOKEN` repo secret with the agent token (4.2; Contents and Pull requests write; create it under Settings, Secrets and variables, Actions, New repository secret); without it merges still happen, but release-please waits for the next human push.
 3. Apply the CI proposal yourself, because the agent may not edit workflows: `git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`, commit and push.
 4. `./run.sh --github-setup` (labels and settings; the protection warning is expected), then `./run.sh --doctor`.
 

@@ -79,6 +79,10 @@ Options
                             auto-merging (not labelled "automated", a comment says
                             why); a plan item line "approve: human" does the same
                             for that item. A * matches across directories.
+                            Always held, whatever this says: setup-github.sh,
+                            run.sh, Dockerfile.agent, opencode.json, .claude/*,
+                            .mcp.json, .agentloop*, profiles/*, .github/* and the
+                            profile scripts in the project root.
       --watch-issues LABEL  poll open issues carrying LABEL and run "--issue N" for
                             each, one at a time: maintainers only (--trust-input
                             lifts that), skipped when a loop PR for the issue is
@@ -203,6 +207,7 @@ Switches (each has an on and an off form, so a CLI flag can undo
       --rate-cache / --no-rate-cache
       --auto-replan / --no-auto-replan  --ambitious / --no-ambitious
       --graph-budget N  --base-branch NAME
+      --continue-on-blocked / --no-continue-on-blocked  --keep-awake / --no-keep-awake
 
 Any setting: --set KEY=VALUE (repeatable), e.g. --set VERIFY_CMD="make test"
 --set WATCH_MIN=10. Known keys: see the list in docs/SETUP.md. --set applies to

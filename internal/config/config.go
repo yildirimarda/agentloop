@@ -16,7 +16,7 @@ import (
 )
 
 // Keys are the settings a user can give in .agentloop.local, --set or --save, in
-// the order run.sh declares them (SETTING_KEYS). TestKeysMatchRunSh keeps the two
+// the order run.sh declares them (SETTING_KEYS of the frozen oracle). TestKeysMatchRunSh keeps the two
 // lists equal until the bash code is gone.
 var Keys = []string{
 	"ENGINE", "MODEL", "SMALL_MODEL", "FALLBACK_MODELS", "CI_RETRIES", "TIMEOUT_MIN", "STALL_MIN", "MAX_GROWTH", "IMAGE",
