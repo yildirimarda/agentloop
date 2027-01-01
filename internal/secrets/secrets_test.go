@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -52,7 +53,7 @@ func TestRequireMessage(t *testing.T) {
 func TestAgainstBash(t *testing.T) {
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	var prelude strings.Builder
 	prelude.WriteString("die() { echo \"error: $*\" >&2; exit 1; }\n")

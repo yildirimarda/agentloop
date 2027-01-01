@@ -20,6 +20,7 @@ func (l *Loop) DoReplan() int {
 	}
 	l.ItemBegin("replan", text)
 	l.GraphSync(false)
+	l.D.PullQuiet()
 	if err := l.Repo.NewWorkBranch("chore/replan", ""); err != nil {
 		return l.die(err.Error())
 	}

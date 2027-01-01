@@ -19,6 +19,11 @@
     · routing:   a detail line "engine: claude" and/or "model: vendor/x"
                  runs that one item on another engine/model (it is not shown
                  to the session). Needs that engine's keychain entry.
+    · other detail lines for the loop (not shown to the session):
+                 "role: NAME" (a role from .agents/roles), "verify: CMD" (the
+                 item's own check), "depends: TEXT" (wait for another item),
+                 "approve: human" (a human must approve the PR). See
+                 docs/SETUP.md, "Optional lines under a plan item".
 
   Writing good items is the highest-leverage thing you do here:
     · One pull request per item. If it needs two PRs, split it.

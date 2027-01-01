@@ -2,6 +2,7 @@ package skills
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,11 +39,11 @@ func TestFieldAndProblems(t *testing.T) {
 // --skills must print what run.sh prints, exit code included.
 func TestListingAgainstBash(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
+		oracle.Skip(t, "no bash")
 	}
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	fixtures := map[string]map[string]string{
 		"none": {},

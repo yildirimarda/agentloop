@@ -67,6 +67,7 @@ func (l *Loop) DoInit(text string) int {
 	l.rule()
 	l.ItemBegin("init", text)
 	l.GraphSync(false)
+	l.D.PullQuiet()
 	if err := l.Repo.NewWorkBranch("chore/plan-draft", ""); err != nil {
 		return l.die(err.Error())
 	}

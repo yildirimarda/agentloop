@@ -2,6 +2,7 @@ package prompts
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,7 @@ type env struct{ src, prelude string }
 func newEnv(t *testing.T) env {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	var p strings.Builder
 	for _, f := range []string{"prompt_nudge", "prompt_ci_fix", "prompt_conflict", "prompt_verify_fix", "prompt_item_verify_fix", "prompt_host_verify_fix", "prompt_pr_review",

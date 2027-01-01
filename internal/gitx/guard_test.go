@@ -1,6 +1,7 @@
 package gitx
 
 import (
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,7 +21,7 @@ func TestShellQuote(t *testing.T) {
 func TestGuardMatchesRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)cat >> "\$f" <<'GUARD'\n(.*?)\nGUARD\n`).FindSubmatch(b)
 	if m == nil || string(m[1])+"\n" != guardBody {
@@ -32,7 +33,7 @@ func TestGuardMatchesRunSh(t *testing.T) {
 func TestWriteGuardAgainstBash(t *testing.T) {
 	src, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	fn := regexp.MustCompile(`(?ms)^write_git_guard\(\) \{.*?^\}`).FindString(string(src))
 	if fn == "" {

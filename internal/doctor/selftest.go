@@ -1,8 +1,8 @@
 package doctor
 
 import (
+	"crypto/rand"
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"io"
 	"os"
 	"os/exec"
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/yildirimarda/agentloop/internal/execx"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // Selftest verifies platform profiles on the host, one PASS/FAIL line per step. A profile lives in
@@ -406,7 +407,9 @@ func (s *Selftest) ProfileNames() []string {
 	}
 	var names []string
 	for n := range set {
-		names = append(names, n)
+		if profileRe.MatchString(n) { // a directory like "Foo" or "a b" is no profile and no docker tag
+			names = append(names, n)
+		}
 	}
 	sort.Strings(names)
 	return names
@@ -445,11 +448,12 @@ func (s *Selftest) Main(name string) (int, error) {
 func randomSuffix() string {
 	const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, 6)
-	seed := uint64(time.Now().UnixNano())
+	rnd := make([]byte, 6)
+	if _, err := rand.Read(rnd); err != nil { // never happens; fall back to the clock
+		rnd = []byte(fmt.Sprintf("%06d", time.Now().UnixNano()%1000000))
+	}
 	for i := range b {
-		seed = seed*6364136223846793005 + 1442695040888963407
-
-		b[i] = chars[(seed>>33)%uint64(len(chars))]
+		b[i] = chars[int(rnd[i])%len(chars)]
 	}
 	return string(b)
 }

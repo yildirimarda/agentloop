@@ -315,17 +315,20 @@ procedures carry forward. `./run.sh --skills` lists and validates them.
 install.sh          the installer (local and remote mode; fetches the Go binary)
 cmd/, internal/     the loop itself, in Go (layout and rules: docs/GO-MIGRATION.md)
 scripts/go.sh       Go through Docker: test, build, fmt (no Go on your machine)
+scripts/            also inventory.sh, parity.sh, gen-prompts.sh (the generated docs/INVENTORY.md, docs/PARITY.md and the prompt templates)
+ci-proposals/       CI changes proposed as files for a human to apply (git mv)
 template/           everything that lands in a target project (run.sh is a shim)
 template/profiles/  platform profiles (android, apple): image, defaults, scripts,
                     skills, AGENTS.md section, selftest samples
 docs/SETUP.md       full walkthrough: phases 0-8, troubleshooting, reference,
                     private repos, manual verification, writing a profile
-docs/GO-MIGRATION.md, docs/PARITY.md, docs/INVENTORY.md   the Go port: rules and layout, the parity checklist, the generated inventory
+docs/KNOWN-GAPS.md (what was not verified or not done), docs/GO-MIGRATION.md, docs/PARITY.md, docs/INVENTORY.md   the Go port: rules and layout, the parity checklist, the generated inventory
 docs/ENGINES.md     the engine contract — what a third engine must satisfy
 docs/product-spec-template.md   the spec both platform repos copy
 tests/              installer tests + the end-to-end loop test (stubbed
                     docker/gh/engine, real git) — both run in CI;
                     tests/oracle/ the frozen bash loop the Go port was checked against
+tests/parity/       the differential harness that compared the Go loop with the bash loop
 tests/bench/        the benchmark fixture (the plan of the first real run) and
 scripts/bench.sh    the script that runs it and prints a result table (needs a
                     key and an empty GitHub repo; never runs in CI)

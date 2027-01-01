@@ -9,8 +9,6 @@ package history
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
-	"github.com/yildirimarda/agentloop/internal/strs"
 	"io"
 	"math"
 	"os"
@@ -18,6 +16,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/yildirimarda/agentloop/internal/safefs"
+	"github.com/yildirimarda/agentloop/internal/strs"
 )
 
 // File is the history file, relative to the project root.

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/yildirimarda/agentloop/internal/config"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 )
 
 func parse(t *testing.T, args ...string) (*Options, *config.Settings, error) {
@@ -25,11 +26,24 @@ func parse(t *testing.T, args ...string) (*Options, *config.Settings, error) {
 func TestUsageMatchesRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nusage\(\) \{\ncat <<'EOF'\n(.*?)\nEOF\n\}`).FindSubmatch(b)
-	if m == nil || string(m[1])+"\n" != Usage {
-		t.Fatal("internal/cli/usage.txt differs from the usage() heredoc of run.sh")
+	if m == nil {
+		t.Fatal("usage() heredoc not found in run-legacy.sh")
+	}
+	// the Go usage may grow (new flags, documented defaults) but must still say everything the original said,
+	// in the same order: every line of the oracle's usage appears in usage.txt, in sequence
+	have := strings.Split(Usage, "\n")
+	i := 0
+	for _, want := range strings.Split(string(m[1]), "\n") {
+		for i < len(have) && have[i] != want {
+			i++
+		}
+		if i == len(have) {
+			t.Fatalf("usage.txt lost or reordered this line of the original usage: %q", want)
+		}
+		i++
 	}
 }
 

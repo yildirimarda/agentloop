@@ -14,3 +14,15 @@ func TestDeeplyNestedLinesAreRejected(t *testing.T) {
 		t.Fatal("an ordinary line must parse")
 	}
 }
+
+func TestSliceFromAndTo(t *testing.T) {
+	for _, c := range []struct {
+		s        string
+		from, to int
+		want     string
+	}{{"héllo", 0, 3, "hél"}, {"héllo", 1, 3, "él"}, {"héllo", 2, 99, "llo"}, {"abc", 5, 9, ""}} {
+		if got := Slice(c.s, c.from, c.to); got != c.want {
+			t.Errorf("Slice(%q,%d,%d)=%q want %q", c.s, c.from, c.to, got, c.want)
+		}
+	}
+}

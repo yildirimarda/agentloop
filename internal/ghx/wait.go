@@ -122,7 +122,7 @@ func (w *Waiter) Wait(pr string) (code int, why string) {
 					continue
 				}
 				switch r.Conclusion {
-				case "failure", "timed_out":
+				case "failure", "timed_out", "startup_failure", "stale", "action_required": // the last needs a human to approve the run: waiting would only burn the timeout
 					fails++
 					failNames += " " + r.Name
 				case "cancelled":
@@ -142,6 +142,9 @@ func (w *Waiter) Wait(pr string) (code int, why string) {
 			}
 			// A failure is only reported once every other check has finished (or 15 minutes
 			// passed), so the agent gets the logs of ALL failed jobs.
+			if fails == 0 && !firstFail.IsZero() { // a re-run turned it green: the 15 minutes start over with the next failure
+				firstFail, told = time.Time{}, false
+			}
 			if fails > 0 {
 				if firstFail.IsZero() {
 					firstFail = w.Env.Now()

@@ -76,8 +76,8 @@ Adding an engine means extending the stream readers in `internal/engine`
 (`stream.go`: live view, tools-used summary) and the session
 metrics (tokens, cost, knowledge-graph queries) that feed `logs/history.tsv`,
 `--stats` and `--max-cost`. Two more readers work on the same log while a session
-runs (the watchdog, every 30 seconds, through `engine.Tail`, which reads only the
-new bytes): `SessionTokens` sums the engine's token fields for `MAX_ITEM_TOKENS`,
+runs (the watchdog, every 30 seconds, through `engine.Tail` (`internal/engine/tail.go`),
+which reimplements both readers incrementally on the new bytes only, via `eventTokens` and `toolCalls`): `SessionTokens` sums the engine's token fields for `MAX_ITEM_TOKENS`,
 and `RepeatTail` reads each tool call as a tool name plus its input for
 `LOOP_REPEAT`. `internal/engine/stream_test.go` pins the parsers against recorded
 fixture lines — add fixtures for the new engine there, from a real session log.

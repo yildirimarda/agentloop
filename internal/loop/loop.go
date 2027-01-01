@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -72,7 +73,6 @@ type Loop struct {
 	itemMode, itemText, itemPR, ItemOutcome string
 	itemStart                               time.Time
 	itemEsc                                 bool
-	ErrTries                                int
 	StopReason, DoneNote, TaskPos, TaskItem string
 	Done                                    bool
 
@@ -251,20 +251,7 @@ func (l *Loop) Notify(title, msg string) {
 	}
 }
 
-var lookPath = func(name string) (string, error) { return osLookPath(name) }
-
-func osLookPath(name string) (string, error) {
-	for _, d := range strings.Split(os.Getenv("PATH"), ":") {
-		if d == "" {
-			continue
-		}
-		p := d + "/" + name
-		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
-			return p, nil
-		}
-	}
-	return "", os.ErrNotExist
-}
+var lookPath = exec.LookPath
 
 // syncPRState hands the current item to the PR helper (its text, approve line, leftover flag).
 func (l *Loop) syncPRState() {
@@ -288,8 +275,6 @@ func (l *Loop) watchUnit() time.Duration {
 	}
 	return time.Minute
 }
-
-func listSkills(dir string) []string { return skillFiles(dir) }
 
 // SetModel changes the model of the running session settings (the review uses its own).
 func (l *Loop) SetModel(m string) { l.setModel(m) }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"github.com/yildirimarda/agentloop/internal/oracle"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,7 +15,7 @@ import (
 func TestKeysMatchRunSh(t *testing.T) {
 	b, err := os.ReadFile("../../tests/oracle/run-legacy.sh")
 	if err != nil {
-		t.Skip("tests/oracle/run-legacy.sh not found")
+		oracle.Skip(t, "tests/oracle/run-legacy.sh not found")
 	}
 	m := regexp.MustCompile(`(?s)\nSETTING_KEYS="(.*?)"\n`).FindSubmatch(b)
 	if m == nil {
@@ -78,5 +79,22 @@ func TestSaveCreatesTheFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, LocalFile)); string(b) != "RPM=4\n" {
 		t.Fatalf("file: %q", b)
+	}
+}
+
+func TestSaveRefusesAValueTheNextRunWouldRefuse(t *testing.T) {
+	dir := t.TempDir()
+	var out strings.Builder
+	if err := Save(dir, []KV{{"RPM", "many"}}, &out); err == nil {
+		t.Fatal("RPM=many must not be saved")
+	}
+	if _, err := os.Stat(filepath.Join(dir, LocalFile)); err == nil {
+		t.Fatal("nothing must be written when the value is refused")
+	}
+	if err := Save(dir, []KV{{"RPM", "20"}}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, LocalFile)); string(b) != "RPM=20\n" {
+		t.Fatalf("%q", b)
 	}
 }

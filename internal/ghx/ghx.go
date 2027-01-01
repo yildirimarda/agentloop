@@ -43,8 +43,8 @@ func (c *Client) LabelsOK(pr string) ([]string, bool) {
 
 // FilesOK and FilePathsOK read the changed files of a PR with the success of the call. They use the pulls
 // API, paginated: `gh pr view --json files` stops at the API's first page and names only the new path of
-// a rename, so a big PR or a file moved out of a HUMAN_PATHS directory could pass unseen. A renamed file is
-// listed under both its new and its old path.
+// a rename, so a big PR or a file moved out of a HUMAN_PATHS directory could pass unseen. FilePathsOK lists a renamed
+// file under both its new and its old path; FilesOK sizes it under the new path only.
 func (c *Client) FilesOK(pr string) ([]File, bool) {
 	s, ok := c.gh("api", "repos/{owner}/{repo}/pulls/"+pr+"/files?per_page=100", "--paginate", "--jq", filesAPIQuery)
 	return parseFiles(s), ok

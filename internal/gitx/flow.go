@@ -81,10 +81,10 @@ func (r *Repo) RebaseIfPRMerged() bool {
 			continue
 		}
 		if r.gitOut("diff", "--name-only", "--diff-filter=U") == "" {
-			if !r.Git("cherry-pick", "--skip").OK() { // became empty: already on the default branch
-				r.Git("reset", "-q", "--hard", "HEAD")
+			if r.Git("cherry-pick", "--skip").OK() { // became empty: already on the default branch
+				continue
 			}
-			continue
+			// anything else (a merge commit, say) is not dropped silently: fall through to "could not move cleanly"
 		}
 		r.Git("cherry-pick", "--abort")
 		r.Git("switch", "-q", orig)
@@ -114,7 +114,10 @@ func (r *Repo) AbandonWorkBranch() {
 		return
 	}
 	if !r.Dirty() {
-		r.Git("switch", r.Base, "--quiet")
+		if !r.Git("switch", r.Base, "--quiet").OK() {
+			r.info(fmt.Sprintf("could not switch back to %s — left %s in place", r.Base, r.WorkBranch))
+			return
+		}
 		r.Git("branch", "-D", r.WorkBranch)
 		r.info(fmt.Sprintf("cleaned up: back on %s, removed %s", r.Base, r.WorkBranch))
 		return

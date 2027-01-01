@@ -16,13 +16,17 @@ ensure_image() {
   printf 'FROM %s\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends jq >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$BASE_IMAGE" | docker build -q -t "$IMAGE" - >/dev/null
 }
 
+# On Linux the container would create dist/ as root: run it as the calling user (Docker Desktop on macOS maps ownership itself)
+GO_USER_FLAG=""
+if [[ "$(uname -s)" == Linux && "$(id -u)" != 0 ]]; then GO_USER_FLAG="--user $(id -u):$(id -g) -e HOME=/tmp -e GOCACHE=/tmp/gocache"; fi
+
 inside() {   # run a shell snippet where go is available, in the repo
   # a go on the PATH is used as it is (CI runners have one); AGENTLOOP_GO=docker forces the container
   if [[ "${AGENTLOOP_GO:-}" == native ]] || { [[ "${AGENTLOOP_GO:-}" != docker ]] && command -v go >/dev/null 2>&1; }; then
     (cd "$ROOT" && bash -c "$1")
   else
     ensure_image
-    docker run --rm -v "$ROOT":/src -w /src -v agentloop-gocache:/root/.cache -e CGO_ENABLED=0 "$IMAGE" bash -c "$1"
+    docker run --rm -v "$ROOT":/src -w /src -v agentloop-gocache:/root/.cache -e CGO_ENABLED=0 -e REQUIRE_ORACLE=1 ${GO_USER_FLAG:-} "$IMAGE" bash -c "$1"
   fi
 }
 

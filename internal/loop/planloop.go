@@ -16,6 +16,9 @@ import (
 func loadPlan(path string) *plan.Plan {
 	p, err := plan.Load(path)
 	if err != nil {
+		if !os.IsNotExist(err) { // an unreadable plan is not an empty plan
+			fmt.Fprintf(os.Stderr, "warning: could not read %s: %v\n", path, err)
+		}
 		return &plan.Plan{}
 	}
 	return p
@@ -194,7 +197,7 @@ func (l *Loop) Plan() int {
 	}
 	skills := func() { // skills_list > $SKILLSNAP
 		var b strings.Builder
-		for _, f := range listSkills(l.C.SkillsDir) {
+		for _, f := range skillFiles(l.C.SkillsDir) {
 			b.WriteString(f + "\n")
 		}
 		_ = os.WriteFile(skillSnap, []byte(b.String()), 0o644)
@@ -275,7 +278,9 @@ func (l *Loop) Plan() int {
 				case l.C.AutoReplan:
 					l.println("--auto-replan: having the agent propose the next wave...")
 					l.println()
-					l.DoReplan()
+					if rc := l.DoReplan(); rc != 0 { // a failed replan must not read as "done"
+						return rc
+					}
 				default:
 					l.println("Have the agent propose the next wave:  ./run.sh --replan")
 					l.println("(it audits the code, adds what's clearly missing, opens a plan PR")

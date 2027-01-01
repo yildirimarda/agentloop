@@ -2,11 +2,12 @@ package history
 
 import (
 	"fmt"
-	"github.com/yildirimarda/agentloop/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // HeaderLine is the first line of a new history file.
@@ -35,12 +36,16 @@ func Append(path string, e Entry, now time.Time) {
 		}
 		_ = f.Close()
 	}
-	text := strings.Map(func(r rune) rune {
-		if r == '\t' || r == '\n' || r == '\r' {
-			return ' '
-		}
-		return r
-	}, e.Text)
+	oneLine := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r == '\t' || r == '\n' || r == '\r' {
+				return ' '
+			}
+			return r
+		}, s)
+	}
+	text := oneLine(e.Text)
+	e.Mode, e.Engine, e.Model, e.Outcome = oneLine(e.Mode), oneLine(e.Engine), oneLine(e.Model), oneLine(e.Outcome)
 	if r := []rune(text); len(r) > 140 {
 		text = string(r[:140])
 	}
