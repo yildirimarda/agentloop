@@ -55,3 +55,79 @@ What was not verified, not done, or decided against when the host loop moved fro
 - `internal/loop` has no unit tests of its own (the end-to-end loop test covers it); `doctor` and `selftest`
   are thinly unit-tested.
 - The CI has no macOS bash 3.2 job for the installer (the installer itself stays 3.2-compatible).
+
+## Also open (from the review lists; not fixed, recorded so they are not forgotten)
+
+These came out of the review rounds and were neither fixed nor decided against above. Items marked
+"re-checked" were looked at again against `main`; the others are as the reviewers reported them.
+
+- **Stop message advice.** "`git switch <branch> && ./run.sh`" runs the agent branch's `run.sh`; look at
+  `git diff <base> -- run.sh` first. Not yet in docs/SETUP.md. (re-checked: still missing)
+- **Husky/lefthook.** Host git calls force `core.hooksPath` to `.git/hooks` (`TrustedGitEnv`), so a project's
+  own hook manager does not run on the host. Not in the docs. (re-checked)
+- **Git < 2.31.** `--doctor` warns; the loop still starts without the planted-config protection. (re-checked)
+- **`RestoreConfig`** can revert a git config change you make by hand while a run is going (only
+  `branch.*.merge/rebase`, valid `branch.*.remote` and `user.name/email` are kept).
+- **Label-based hold.** A later session can add the `automated` label back; `Recheck` runs only after fix
+  and sync sessions. If `LabelsOK` fails, the loop marks the hold but cannot touch labels or auto-merge.
+  With `--continue-on-blocked` it moves on. Same root as the server-side protection above.
+- **`automerge.yml` fallback watcher** (repos without native auto-merge): a fixed `sleep 30` before it
+  reads the checks; a slow required check that is not registered yet can be missed; `check-runs` is not
+  paginated past 30. (re-checked: `sleep 30` is still there)
+- **Installer transport.** No `--proto =https` on `curl`; `AGENTLOOP_BIN_BASE_URL` and `--repo` redirect the
+  download without a warning; `AGENTLOOP_BIN_BASE_URL` is not documented. (re-checked)
+- **`ci-proposals/agentloop-run.yml`** (hosted-runner proposal) fetches `install.sh` from `main` with
+  `curl | bash`, unpinned, in a job that has secrets.
+- **Guard bypasses** beyond "advisory": `git --attr-source HEAD push --force` (option value read as the
+  subcommand), `git send-pack`/`http-push`, `git -c alias…`; the secret scan looks for 5 variables and only
+  their exact value; a failed dry run passes silently.
+- **`--resume`** takes the first stash by suffix match and the first ticked-open item.
+- **Panic paths.** A panic from the limiter callback in `Runner.Once` skips `close(done)` and the name reset
+  (a paused container is left to `KillRunContainers`); `Watchdog.Step` can turn an exit 0 into 124 in a very
+  narrow window.
+- **Silent discards.** `RestoreLockfileDrift` and the dirty-tree guard drop local lockfile edits without
+  asking. (re-checked: still there)
+- **`AwaitMergeAndAutofix`** does not check that a CI-fix session pushed; it relies on the prompt.
+- **Size limit exemption.** Any file ending in `.lock`, in any directory, is exempt from `MAX_PR_LINES`.
+- **Architecture.** No `context.Context` (cancellation is a global flag plus panic); `die()` writes to
+  `os.Stderr` directly; errors are not wrapped with `%w`. (re-checked: no `context.Context` in `internal/`)
+- **Engine/prompt.** The codex prompt is not separated by `--`; `writeJSON` is not byte-identical to jq
+  `tojson`; renaming a prompt template block is a panic risk and no test renders every combination.
+- **`dockerx.Slug`** may differ from the bash original for non-ASCII bytes (macOS `tr` was not checked), so
+  a project with such a path could get different volume names.
+- **Tests.** No unit tests for `Retrier`, `Watchdog`, `Fallback`, `Escalation`; no concurrent take-over test
+  for the lock; `history` test is skipped where awk counts bytes; the workflow test only greps for keywords.
+- **Installer.** A local clone ahead of the last release installs the old release binary with the new
+  template (shim/binary drift); `--check` cannot tell an old binary apart; no end-to-end test with an old
+  bash tag (`--ref`).
+- **Review scope.** The review agents read; they did not run `-race`, and Docker was not available in their
+  sandboxes. Only `scripts/go.sh test` was run (no `-race`).
+- **Assistant memory.** The note `go-migration.md` in the Claude memory directory still says doctor, build
+  and selftest are in bash.
+
+## Decisions taken with the user (why, and what it costs)
+
+- **3000+ file PRs are held.** The pulls API stops at 3000 files; a trusted path could hide beyond that.
+  Fail closed: the PR waits for a human. Cost: a huge generated PR (lockfile, vendoring) needs a manual merge.
+- **`HOST_VERIFY_CMD` is skipped (PR held) when the session changed a file the host runs.** The command runs
+  the working tree on the host, so an agent that edits `Makefile`/`scripts/*` could run code there. Cost: those
+  PRs wait for you instead of self-verifying; only PRs touching trusted paths are affected.
+- **The trusted-path list was not expanded.** `HUMAN_PATHS` is project-specific; a fixed list would hold every
+  project's ordinary `Makefile`/`package.json` edits. Add them per project:
+  `./run.sh --save 'HUMAN_PATHS=Makefile package.json pyproject.toml scripts/*'`.
+- **"No item can run" exits 1, only when nothing ran in the run.** A run that completed work before running out
+  keeps exit 0, so existing wrappers do not break. Cost: a script that treated "plan stuck" as success sees 1.
+- **Docker volumes are per project** (`agent-venv-<slug>`, `agent-cache-<slug>`, `agent-claude-home-<slug>`).
+  A hijacked session in one project can no longer plant a hook or `.venv` in another's container. Cost: the
+  first run of each project rebuilds its cache; old shared volumes are unused and can be removed.
+- **Graphify MCP is registered in the image's user-scope Claude config; the shipped `.mcp.json` is empty.**
+  The old entry pointed at `/opt/graphify/bin/python`, which exists only in the container (it failed on the
+  host). The installer migrates the old entry. Cost: the host's Claude Code no longer sees graphify (it never
+  worked there); a project that wants its own MCP servers still puts them in `.mcp.json`.
+- **`enforce_admins=true` by default, `ENFORCE_ADMINS=false` opts out; no required review.** With it off an
+  admin-owned token can push past branch protection. A required review would stop the unattended loop, so it
+  stays off. Cost: the repo owner cannot bypass protection either; re-run `./run.sh --github-setup` on
+  existing repos.
+- **Dockerfile versions are pinned** (base by digest, CLIs, uv, graphify, headroom, Terraform with checksum).
+  Rebuilds are reproducible and a compromised "latest" cannot arrive silently. Cost: versions stop moving by
+  themselves; bump the `ARG`s on purpose (Renovate/Dependabot would be a later step).
