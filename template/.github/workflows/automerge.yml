@@ -69,7 +69,7 @@ jobs:
             sleep 30   # let CI register its check runs first
             for i in $(seq 1 55); do
               head_sha="$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)" || true
-              counts="$(gh api "repos/$REPO/commits/$head_sha/check-runs" \
+              counts="$(gh api "repos/$REPO/commits/$head_sha/check-runs?per_page=100" \
                 --jq '[.check_runs[] | select(.name != "enable")]
                       | {fail: ([.[] | select(.conclusion != null
                                  and .conclusion != "success"
@@ -77,10 +77,14 @@ jobs:
                                  and .conclusion != "neutral")] | length),
                          pending: ([.[] | select(.status != "completed")] | length),
                          total: length}')" || counts=""
-              echo "poll $i: sha=${head_sha:0:9} counts=${counts:-<api error, see above>}"
-              if [ -n "$counts" ]; then
+              # workflow runs register the moment they are queued, before their check runs exist: a slow
+              # required workflow that has not reported yet still counts as pending
+              queued="$(gh api "repos/$REPO/actions/runs?head_sha=$head_sha&per_page=100" \
+                --jq "[.workflow_runs[] | select(.status != \"completed\" and .id != $RUN_ID)] | length")" || queued=""
+              echo "poll $i: sha=${head_sha:0:9} counts=${counts:-<api error, see above>} queued_runs=${queued:-?}"
+              if [ -n "$counts" ] && [ -n "$queued" ]; then
                 fail=$(echo "$counts" | jq .fail)
-                pending=$(echo "$counts" | jq .pending)
+                pending=$(( $(echo "$counts" | jq .pending) + queued ))
                 total=$(echo "$counts" | jq .total)
                 if [ "$fail" -gt 0 ]; then
                   echo "checks failed — leaving the PR open for the loop's CI-fix cycle"
@@ -111,3 +115,4 @@ jobs:
           MERGE_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}

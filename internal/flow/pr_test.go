@@ -314,3 +314,14 @@ func TestDisarmTakesTheLabelAndTheAutoMergeOff(t *testing.T) {
 		t.Fatal("no automated label, nothing to remove")
 	}
 }
+
+// Only real lockfiles are exempt from the size cap: a file that merely ends in ".lock" counts.
+func TestSizeHoldLockSuffixCounts(t *testing.T) {
+	st := &ghState{files: "600\t0\tdata.lock\n600\t0\tsub/uv.lock\n"}
+	p, _ := newPR(t, st)
+	p.Base = "main"
+	p.MaxLines = 10
+	if !p.SizeHold("7") || !strings.Contains(p.HoldWhy, "600 lines") {
+		t.Fatalf("data.lock must count, uv.lock must not: %q", p.HoldWhy)
+	}
+}

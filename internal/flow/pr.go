@@ -166,7 +166,12 @@ func globToRegexp(g string) *regexp.Regexp {
 	return re
 }
 
-var lockfileNames = map[string]bool{"package-lock.json": true, "pnpm-lock.yaml": true, "go.sum": true, "Package.resolved": true}
+// lockfileNames are the lockfiles that do not count towards MAX_PR_LINES. A name ending in ".lock" is not enough:
+// any file can be called that, and a big change hidden in one would pass the size cap.
+var lockfileNames = map[string]bool{"package-lock.json": true, "pnpm-lock.yaml": true, "go.sum": true, "Package.resolved": true,
+	"yarn.lock": true, "uv.lock": true, "poetry.lock": true, "Pipfile.lock": true, "Cargo.lock": true, "Gemfile.lock": true,
+	"composer.lock": true, "flake.lock": true, "pubspec.lock": true, "Podfile.lock": true, "mix.lock": true, "bun.lock": true,
+	"gradle.lockfile": true, "packages.lock.json": true}
 
 // SizeHold holds a PR whose added plus deleted lines (GitHub's per-file counts) exceed MaxLines.
 // Lockfiles and files marked linguist-generated in .gitattributes are not counted.
@@ -182,7 +187,7 @@ func (p *PR) SizeHold(pr string) bool {
 	}
 	for _, f := range files {
 		base := f.Path[strings.LastIndex(f.Path, "/")+1:]
-		if strings.HasSuffix(base, ".lock") || lockfileNames[base] {
+		if lockfileNames[base] {
 			continue
 		}
 		// attributes come from the base branch: the PR's own .gitattributes must not exempt its files from the cap

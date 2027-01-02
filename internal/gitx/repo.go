@@ -150,6 +150,15 @@ func (r *Repo) MadeCommits() bool {
 	return r.gitOut("log", "--oneline", base+"..HEAD") != ""
 }
 
+// SwitchBranch switches to a branch whose name came from outside (a PR's head ref, a flag): a name that
+// starts with "-" or is not a valid branch name is refused instead of being read as an option.
+func (r *Repo) SwitchBranch(name string) bool {
+	if name == "" || strings.HasPrefix(name, "-") || !r.Git("check-ref-format", "--branch", name).OK() {
+		return false
+	}
+	return r.Git("switch", "--quiet", name).OK()
+}
+
 // RestoreLockfileDrift puts lockfiles back when they are the only dirty files and none is new:
 // a tool regenerated them behind the manifest's back. It reports whether it restored anything.
 func (r *Repo) RestoreLockfileDrift() bool {

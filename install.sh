@@ -367,7 +367,12 @@ fetch_binary() {
   fi
   local tag base name expect got
   case "$REF_USED" in
-    local) tag="v$VERSION" ;;
+    local)
+      tag="v$VERSION"
+      # a clone ahead of its last release has a newer template than that release's binary
+      if git -C "$SRC" rev-parse --git-dir >/dev/null 2>&1 && ! git -C "$SRC" describe --tags --exact-match HEAD >/dev/null 2>&1; then
+        note "Go binary: this clone is not at a release tag, so the $tag binary can be older than the template. To use this clone's own code: scripts/go.sh build, then install.sh --binary dist/agentloop"
+      fi ;;
     default-branch) note "Go binary: no release tag to fetch it from — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0 ;;
     *) tag="$REF_USED" ;;
   esac
@@ -378,13 +383,16 @@ fetch_binary() {
   esac
   base="${AGENTLOOP_BIN_BASE_URL:-$web/releases/download/$tag}"
   name="agentloop-$(bin_os)-$(bin_arch)"
+  if [[ -n "${AGENTLOOP_BIN_BASE_URL:-}" ]]; then note "Go binary: AGENTLOOP_BIN_BASE_URL is set, fetching from $base (not from the release page)"; fi
+  # https only (also on a redirect); a file:// base is for tests and local mirrors
+  proto="=https"; [[ "$base" == file://* ]] && proto="=file"
   if (( DRY )); then note "[dry] fetch    Go binary $name from $base"; return 0; fi
   command -v curl >/dev/null 2>&1 || { note "Go binary: curl not found — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"; return 0; }
   BIN_TMP="$(mktemp -d)"
-  if ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
-     || ! curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
+  if ! curl -fsSL --proto "$proto" --proto-redir "$proto" --connect-timeout 20 --max-time 300 --retry 2 "$base/sha256sums.txt" -o "$BIN_TMP/sha256sums.txt" 2>/dev/null \
+     || ! curl -fsSL --proto "$proto" --proto-redir "$proto" --connect-timeout 20 --max-time 300 --retry 2 "$base/$name" -o "$BIN_TMP/$name" 2>/dev/null \
      || [[ ! -s "$BIN_TMP/sha256sums.txt" || ! -s "$BIN_TMP/$name" ]]; then
-    code="$(curl -s -o /dev/null -I -w '%{http_code}' --connect-timeout 20 --max-time 60 "$base/$name" 2>/dev/null || true)"
+    code="$(curl -s --proto "$proto" --proto-redir "$proto" -o /dev/null -I -w '%{http_code}' --connect-timeout 20 --max-time 60 "$base/$name" 2>/dev/null || true)"
     if [[ "$base" == file://* || "$code" == 404 ]]; then
       note "Go binary: none for $(bin_os)/$(bin_arch) in release $tag (the release's assets may still be building: retry in a few minutes) — run.sh will not start until a binary is installed (install.sh --update, or --binary PATH)"
     else

@@ -75,6 +75,7 @@ func (r *Runner) Once(prompt string) int {
 	r.Seq++
 	name := fmt.Sprintf("agentloop-%s-%d", r.RunID, r.Seq)
 	r.Docker.Cfg.Name = name
+	defer func() { r.Docker.Cfg.OCConfig, r.Docker.Cfg.ClaudeSmall, r.Docker.Cfg.Name = "", "", "" }() // also on a panic (Ctrl+C unwinding)
 	if r.Limiter != nil {
 		r.Limiter.Container = func() string { return r.Docker.Cfg.Name }
 	}

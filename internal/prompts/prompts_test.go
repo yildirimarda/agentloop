@@ -184,3 +184,23 @@ func TestIssueAndReviewAgainstBash(t *testing.T) {
 		check(t, "review", Review("17", "Add $thing", "agent/x-1", "review by @bob (CHANGES_REQUESTED):\nuse a map\n", plan), e.bash(t, v, `prompt_review`))
 	}
 }
+
+// Every combination of the optional parts renders, and none leaves a placeholder behind.
+func TestItemRendersEveryCombination(t *testing.T) {
+	for _, learn := range []bool{false, true} {
+		for _, discover := range []bool{false, true} {
+			for _, resume := range []bool{false, true} {
+				for _, details := range []string{"", "a detail"} {
+					for _, role := range []string{"", "a role"} {
+						for _, graph := range []string{"", "a graph answer"} {
+							got := Item(ItemOptions{Learn: learn, Discover: discover, Resume: resume, Base: "main"}, "the item", details, graph, role)
+							if strings.Contains(got, "@@") || !strings.Contains(got, "the item") {
+								t.Fatalf("learn=%v discover=%v resume=%v details=%q role=%q graph=%q:\n%s", learn, discover, resume, details, role, graph, got)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

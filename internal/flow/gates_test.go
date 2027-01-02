@@ -287,6 +287,11 @@ func TestAwaitMergeAndAutofix(t *testing.T) {
 	codes := []int{ghx.CIFailed, ghx.Merged}
 	e.g.Wait = func(pr string) (int, string) { c := codes[0]; codes = codes[1:]; return c, "" }
 	e.g.FailLog = func(pr string) string { return "### FAILED JOB: ci / lint\nerror" }
+	e.onAgent = func() { // the fix session commits its fix on the PR branch
+		os.WriteFile(filepath.Join(e.dir, "fix.txt"), []byte("fix\n"), 0o644)
+		sh(t, e.dir, "git", "add", "-A")
+		sh(t, e.dir, "git", "commit", "-q", "-m", "fix: ci")
+	}
 	e.g.AwaitMergeAndAutofix("7", "Add the thing")
 	if e.g.AwaitRC != ghx.Merged || e.g.AwaitFixes != 1 || len(e.prompts) != 1 || e.prompts[0] != prompts.CIFix(prompts.Skills{}, "Add the thing", "7", "### FAILED JOB: ci / lint\nerror") {
 		t.Fatalf("rc %d fixes %d prompts %d", e.g.AwaitRC, e.g.AwaitFixes, len(e.prompts))
@@ -305,6 +310,16 @@ func TestAwaitMergeAndAutofix(t *testing.T) {
 	e2.g.AwaitMergeAndAutofix("7", "x")
 	if e2.g.AwaitRC != ghx.CIFailed || e2.g.AwaitFixes != 1 || e2.prompts[0] != prompts.CIFix(prompts.Skills{}, "x", "7", "<log unavailable — reproduce locally>") {
 		t.Fatalf("%d %d", e2.g.AwaitRC, e2.g.AwaitFixes)
+	}
+	// a fix session that commits nothing ends the retries at once: another CI run would be the same red run
+	e4 := newGates(t)
+	prSetup(t, e4)
+	e4.g.CIRetries = 3
+	e4.g.Wait = func(string) (int, string) { return ghx.CIFailed, "" }
+	e4.g.FailLog = func(string) string { return "log" }
+	e4.g.AwaitMergeAndAutofix("7", "x")
+	if e4.g.AwaitRC != ghx.CIFailed || e4.g.AwaitFixes != 1 || len(e4.prompts) != 1 {
+		t.Fatalf("a fix session without a commit must not be retried: rc %d fixes %d prompts %d", e4.g.AwaitRC, e4.g.AwaitFixes, len(e4.prompts))
 	}
 	// out of date with the base branch: synced without an agent, then the wait goes on
 	e3 := newGates(t)

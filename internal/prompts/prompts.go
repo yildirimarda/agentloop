@@ -167,7 +167,13 @@ func Item(o ItemOptions, item, details, graph, role string) string {
 	t := tmpl("item")
 	block := func(start string) (string, string) { // the optional block that begins with start, up to its blank line
 		i := strings.Index(t, start)
-		j := strings.Index(t[i:], "\n\n") + i + 2
+		if i < 0 { // a renamed block is left alone, not a panic
+			return "", start
+		}
+		j := len(t)
+		if k := strings.Index(t[i:], "\n\n"); k >= 0 {
+			j = i + k + 2
+		}
 		return t[i:j], start
 	}
 	if details == "" {
@@ -180,8 +186,9 @@ func Item(o ItemOptions, item, details, graph, role string) string {
 	}
 	present := o.Skills.Names("agentloop-graph-navigation", "agentloop-testing", "agentloop-pull-request")
 	if present == "" {
-		i := strings.Index(t, "\nSkills that usually matter here")
-		t = t[:i]
+		if i := strings.Index(t, "\nSkills that usually matter here"); i >= 0 {
+			t = t[:i]
+		}
 	}
 	return fill(t, map[string]string{
 		"ITEM": item, "DETAILS": strings.TrimPrefix(indent4(details), "    "), "ROLE": strings.TrimPrefix(indent4(role), "    "),

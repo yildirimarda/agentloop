@@ -38,7 +38,9 @@ func (w *Watchdog) now() time.Time {
 
 func (w *Watchdog) kill(reason string) {
 	_ = os.WriteFile(w.Flag, []byte(reason+"\n"), 0o644)
-	w.Run.Run(execx.Cmd{Name: "docker", Args: []string{"kill", w.Name}})
+	if !w.Run.Run(execx.Cmd{Name: "docker", Args: []string{"kill", w.Name}}).OK() {
+		_ = os.Remove(w.Flag) // the container was already gone (it finished between the check and the kill): not a watchdog stop
+	}
 }
 
 // Step is one round of checks; it reports whether the session was killed.

@@ -86,7 +86,7 @@ func (l *Loop) resumePrepare(snap string) (item string, rc int) {
 		if l.Repo.Dirty() {
 			return "", l.die("working tree is not clean — commit or stash before --resume switches to " + br + ".\n(Already on " + br + "? Then just run ./run.sh --resume.)  See:  git status")
 		}
-		if !l.Repo.Git("switch", br, "--quiet").OK() {
+		if !l.Repo.SwitchBranch(br) {
 			return "", l.die("--resume: could not switch to " + br + " — commit or stash your changes first")
 		}
 	}

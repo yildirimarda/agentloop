@@ -213,7 +213,7 @@ func (g *Gates) ReviewSession(pr, desc string) {
 // true when the branch contains the base branch and is pushed.
 func (g *Gates) SyncPRBranch(pr, desc string) bool {
 	fb := g.GH.HeadRef(pr)
-	if fb == "" || !g.Repo.Git("switch", "-q", fb).OK() {
+	if !g.Repo.SwitchBranch(fb) {
 		g.out("  could not switch to the PR branch — leaving it to you.")
 		return false
 	}
@@ -296,16 +296,21 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 		g.out(fmt.Sprintf("CI failed on PR #%s — automatic fix attempt %d/%d", pr, g.AwaitFixes, g.CIRetries))
 		g.out(Rule)
 		fb := g.GH.HeadRef(pr)
-		if fb == "" || !g.Repo.Git("switch", fb, "--quiet").OK() {
+		if !g.Repo.SwitchBranch(fb) {
 			g.out("  could not switch to the PR branch — leaving it to you.")
 			return
 		}
+		headBefore := strings.TrimSpace(g.Repo.Git("rev-parse", "HEAD").Stdout)
 		log := g.FailLog(pr)
 		if log == "" {
 			log = "<log unavailable — reproduce locally>"
 		}
 		g.fix(prompts.CIFix(g.Skills, desc, pr, log))
 		if g.held(pr) {
+			return
+		}
+		if headAfter := strings.TrimSpace(g.Repo.Git("rev-parse", "HEAD").Stdout); headBefore != "" && headAfter == headBefore {
+			g.out("  the fix session made no commit — not waiting for another CI run; the PR is left as it is.")
 			return
 		}
 	}

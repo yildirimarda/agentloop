@@ -234,3 +234,13 @@ func TestVolumesArePerProject(t *testing.T) {
 		}
 	}
 }
+
+// The slug lower-cases ASCII only, whatever the locale: every other byte becomes "-".
+func TestSlugIsByteWise(t *testing.T) {
+	if got := Slug("/p/ABC_x.y-Z"); !strings.HasPrefix(got, "abc_x.y-z-") {
+		t.Errorf("got %q", got)
+	}
+	if got := Slug("/p/Über"); !strings.HasPrefix(got, "--ber-") {
+		t.Errorf("non-ASCII bytes must each become '-': %q", got)
+	}
+}
