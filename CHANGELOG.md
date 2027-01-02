@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.25.0](https://github.com/yildirimarda/agentloop/compare/v0.24.0...v0.25.0) (2027-01-02)
+
+
+### Features
+
+* add the Go skeleton, a Docker-based Go toolchain script and a CI proposal ([#144](https://github.com/yildirimarda/agentloop/issues/144)) ([777fc1f](https://github.com/yildirimarda/agentloop/commit/777fc1feadea1c0c47753fb2bf803664e25d91c4))
+* add the strangler shim that hands listed modes to the Go binary ([#145](https://github.com/yildirimarda/agentloop/issues/145)) ([3a7ba81](https://github.com/yildirimarda/agentloop/commit/3a7ba81922267d49bb4f82f311bfea9b7ffe31f2))
+* files the host trusts and runs are always held for a human ([#177](https://github.com/yildirimarda/agentloop/issues/177)) ([238ee94](https://github.com/yildirimarda/agentloop/commit/238ee94d0a7b83bb5929c2d480074caeec9f1541))
+* generate an inventory of run.sh as the checklist for the Go move ([#141](https://github.com/yildirimarda/agentloop/issues/141)) ([af7b680](https://github.com/yildirimarda/agentloop/commit/af7b680fbe34be8ab45923eee3be0435327be60b))
+* map every plan item and inventory line to the Go port in PARITY.md ([#143](https://github.com/yildirimarda/agentloop/issues/143)) ([022f433](https://github.com/yildirimarda/agentloop/commit/022f4331dcb1acbff89bd663ff9fb16c4a9be0c5))
+* per-project volumes, Graphify MCP in the image, enforce_admins default, pinned image, decisions ([#185](https://github.com/yildirimarda/agentloop/issues/185)) ([b69d6fd](https://github.com/yildirimarda/agentloop/commit/b69d6fd4dc91a5dc699f4d38554bce6ed1a1e7f4))
+* port --coverage and --skills to Go, checked against the bash output ([#151](https://github.com/yildirimarda/agentloop/issues/151)) ([0bc605a](https://github.com/yildirimarda/agentloop/commit/0bc605a34286673cb2a1f8e414ebcfe017e01f9b))
+* port engine command lines and the stream readers to Go, compared with the jq programs ([#156](https://github.com/yildirimarda/agentloop/issues/156)) ([30390fa](https://github.com/yildirimarda/agentloop/commit/30390faa2309ec1041e55deab9b41de345275aa2))
+* port git operations and the run lock to Go ([#155](https://github.com/yildirimarda/agentloop/issues/155)) ([23c77c5](https://github.com/yildirimarda/agentloop/commit/23c77c53f8b181b118288efc6510c3fb2fb22bfb))
+* port history, --stats and --report to Go, checked against the awk output ([#150](https://github.com/yildirimarda/agentloop/issues/150)) ([4474156](https://github.com/yildirimarda/agentloop/commit/44741565dc33c1af239e3d6da6e3ab3ee4e86dd7))
+* port process execution and the Docker wrappers to Go, compared with in_container ([#152](https://github.com/yildirimarda/agentloop/issues/152)) ([783812d](https://github.com/yildirimarda/agentloop/commit/783812dccad9c3207b879440981899b78c1f2cda))
+* port rate limits, provider-error retries, model fallback and escalation to Go ([#157](https://github.com/yildirimarda/agentloop/issues/157)) ([0d5da18](https://github.com/yildirimarda/agentloop/commit/0d5da18e1767b6d1e53863e2c463c7f92fc3f852))
+* port secrets and the git guard writer to Go, compared with run.sh ([#153](https://github.com/yildirimarda/agentloop/issues/153)) ([5f63549](https://github.com/yildirimarda/agentloop/commit/5f6354935441055b0acec043d55a80df44729cea))
+* port settings to Go (defaults, .agentloop.local, profiles, validation) and serve --save from the binary ([#147](https://github.com/yildirimarda/agentloop/issues/147)) ([33d94bd](https://github.com/yildirimarda/agentloop/commit/33d94bd334f42d9b1b39f10c51debb25d9b25e1a))
+* port the command line parser and --help to Go, serve --help from the binary ([#148](https://github.com/yildirimarda/agentloop/issues/148)) ([3dad7b0](https://github.com/yildirimarda/agentloop/commit/3dad7b0c1551a8205a9be199c75d2026aa5b35ec))
+* port the GitHub layer to Go (PR reads and writes, wait for merge, CI logs, trusted text) ([#154](https://github.com/yildirimarda/agentloop/issues/154)) ([195737b](https://github.com/yildirimarda/agentloop/commit/195737b29e2ef3a09a400f31266f165f42a0b634))
+* port the plan parser and --next to Go, checked against the awk code ([#149](https://github.com/yildirimarda/agentloop/issues/149)) ([ac93994](https://github.com/yildirimarda/agentloop/commit/ac9399412c317de204f7a3ad13dc68f629a3db61))
+* port the session runner and its watchdogs to Go ([#158](https://github.com/yildirimarda/agentloop/issues/158)) ([4fda2e4](https://github.com/yildirimarda/agentloop/commit/4fda2e42dd2b7e779196628023882a20684e53f3))
+
+
+### Bug Fixes
+
+* atomic lock take-over, real-stash check, paginated review and comment reads ([#171](https://github.com/yildirimarda/agentloop/issues/171)) ([b9d6454](https://github.com/yildirimarda/agentloop/commit/b9d6454a1c28ccc30a9ac999a1430715e5aa51cc))
+* final review (whole-config restore, disarmed PRs, trusted files, automerge re-check) ([#178](https://github.com/yildirimarda/agentloop/issues/178)) ([a15b99a](https://github.com/yildirimarda/agentloop/commit/a15b99aa9655061c97512da37e67d522d73ccf4e))
+* host gate not re-run after a trusted-file fix, early disarm, plan PRs held by the host, routed keys dropped, installer refuses its own repo; tests and KNOWN-GAPS ([#197](https://github.com/yildirimarda/agentloop/issues/197)) ([bdac4a7](https://github.com/yildirimarda/agentloop/commit/bdac4a79bc43c59a34352f1cc8460908df61b48b))
+* incremental watchdog reads, Stream timeouts, doctor timeouts, one-call file list, resume/skip/switch edge cases, docs ([#169](https://github.com/yildirimarda/agentloop/issues/169)) ([2624959](https://github.com/yildirimarda/agentloop/commit/2624959d4a9548b7e145d25f2a38f09628ff237b))
+* leftovers (stream line cap, base-branch attributes, history header, installer timeouts/uninstall, ci.yml, docs) ([#172](https://github.com/yildirimarda/agentloop/issues/172)) ([fcac98d](https://github.com/yildirimarda/agentloop/commit/fcac98d4445b4d6ac92da79a07de0d64abae0fe5))
+* open review items, tests, KNOWN-GAPS as done/not-done tables ([#190](https://github.com/yildirimarda/agentloop/issues/190)) ([fcd79e9](https://github.com/yildirimarda/agentloop/commit/fcd79e9d45aa4442d37a9c84cd23c4d421136e8a))
+* review round 2 (interrupts, fail-closed holds, secrets off argv, installer, docs) ([#168](https://github.com/yildirimarda/agentloop/issues/168)) ([b589f49](https://github.com/yildirimarda/agentloop/commit/b589f49ad0c9828da471639b89ac70b6b983e7ed))
+* review round 4 (host-trusted mounts, risk re-checks, prune safety, installer, workflow hardening) ([#170](https://github.com/yildirimarda/agentloop/issues/170)) ([1762e96](https://github.com/yildirimarda/agentloop/commit/1762e965f7fb462d732c562b38902f0990eb31a6))
+* review round 7 (trusted git config, foreign files, fail-closed big PRs, docs) ([#173](https://github.com/yildirimarda/agentloop/issues/173)) ([b4b7d3d](https://github.com/yildirimarda/agentloop/commit/b4b7d3d880d47efbd4690c4770939d48f314f5c5))
+* review round 8 (rename-aware paginated PR file reads, pipefail images, pending workflow patch) ([#174](https://github.com/yildirimarda/agentloop/issues/174)) ([a543a76](https://github.com/yildirimarda/agentloop/commit/a543a76a8d41a59464df9159f848223d241bcf96))
+* review round 9 (planted git config undone, auto-merge disarmed on holds, no-follow log writes, installer uninstall, repaired workflow patch) ([#175](https://github.com/yildirimarda/agentloop/issues/175)) ([f866b8a](https://github.com/yildirimarda/agentloop/commit/f866b8a9e384fb6991d3b7a1006dee0b920f65c9))
+* second review round: hidden git state (skip-worktree, replace refs, info/attributes, moved base ref), disarmed CI-fix and conflict sessions, PLAN.md rewrite hold, hard-link-safe logs, token counting, CRLF resume, automerge without required checks, setup-github hardening; tests and KNOWN-GAPS ([#198](https://github.com/yildirimarda/agentloop/issues/198)) ([ce33973](https://github.com/yildirimarda/agentloop/commit/ce3397361c61e44f6faed3d5a466a836de45b7ac))
+* the open items (loop edge cases, doctor, config, installer, tests, docs) + KNOWN-GAPS ([#184](https://github.com/yildirimarda/agentloop/issues/184)) ([d59f9f1](https://github.com/yildirimarda/agentloop/commit/d59f9f147a2bf97acac527ffe5bb25b32b2eed28))
+* webhook URL off the command line, shellcheck-clean workflow snippets in the templates ([#182](https://github.com/yildirimarda/agentloop/issues/182)) ([b0ee8a8](https://github.com/yildirimarda/agentloop/commit/b0ee8a846a8a63776fef2ceb13c75929ac96d7d4))
+
 ## [0.24.0](https://github.com/yildirimarda/agentloop/compare/v0.23.0...v0.24.0) (2026-12-30)
 
 
