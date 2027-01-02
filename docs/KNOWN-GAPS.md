@@ -29,7 +29,7 @@ What was not verified, not done, or decided against when the host loop moved fro
 - The agent holds `GH_TOKEN`, so the real boundary is server-side. `setup-github.sh` now sets
   `enforce_admins=true` (the protection binds admins, so an admin-owned token cannot push to `main`); the
   agent's own non-admin bot account, a required review and CODEOWNERS for the paths the host runs are still
-  yours to set up (a required review would stop the loop, so it is not the default).
+  left to the repository owner (a required review would stop the loop, so it is not the default).
 - `HOST_VERIFY_CMD` runs the session's working tree on the host. It is skipped (and the PR held) when the
   session changed a file the host itself runs; the build and test code it drives (Xcode project, Package.swift)
   still runs in the Tart VM. Use it only where the agent is trusted.
@@ -66,7 +66,7 @@ These came out of the review rounds and were neither fixed nor decided against a
 - **Husky/lefthook.** Host git calls force `core.hooksPath` to `.git/hooks` (`TrustedGitEnv`), so a project's
   own hook manager does not run on the host. Not in the docs. (re-checked)
 - **Git < 2.31.** `--doctor` warns; the loop still starts without the planted-config protection. (re-checked)
-- **`RestoreConfig`** can revert a git config change you make by hand while a run is going (only
+- **`RestoreConfig`** can revert a git config change made by hand while a run is going (only
   `branch.*.merge/rebase`, valid `branch.*.remote` and `user.name/email` are kept).
 - **Label-based hold.** A later session can add the `automated` label back; `Recheck` runs only after fix
   and sync sessions. If `LabelsOK` fails, the loop marks the hold but cannot touch labels or auto-merge.
@@ -102,16 +102,14 @@ These came out of the review rounds and were neither fixed nor decided against a
   bash tag (`--ref`).
 - **Review scope.** The review agents read; they did not run `-race`, and Docker was not available in their
   sandboxes. Only `scripts/go.sh test` was run (no `-race`).
-- **Assistant memory.** The note `go-migration.md` in the Claude memory directory still says doctor, build
-  and selftest are in bash.
 
-## Decisions taken with the user (why, and what it costs)
+## Decisions taken (why, and what it costs)
 
 - **3000+ file PRs are held.** The pulls API stops at 3000 files; a trusted path could hide beyond that.
   Fail closed: the PR waits for a human. Cost: a huge generated PR (lockfile, vendoring) needs a manual merge.
 - **`HOST_VERIFY_CMD` is skipped (PR held) when the session changed a file the host runs.** The command runs
   the working tree on the host, so an agent that edits `Makefile`/`scripts/*` could run code there. Cost: those
-  PRs wait for you instead of self-verifying; only PRs touching trusted paths are affected.
+  PRs wait for a human instead of self-verifying; only PRs touching trusted paths are affected.
 - **The trusted-path list was not expanded.** `HUMAN_PATHS` is project-specific; a fixed list would hold every
   project's ordinary `Makefile`/`package.json` edits. Add them per project:
   `./run.sh --save 'HUMAN_PATHS=Makefile package.json pyproject.toml scripts/*'`.
@@ -135,15 +133,15 @@ These came out of the review rounds and were neither fixed nor decided against a
 ## Index of the 73-item list (where each one went)
 
 From the "not done" list of the Go migration review (2027-01-02). F = fixed and merged, O = open (above),
-D = decided/left to the user (above), U = needs a real GitHub/Linux/macOS run (above), ? = done in the docs
+D = decided, or left to the repository owner (above), U = needs a real GitHub/Linux/macOS run (above), ? = done in the docs
 rounds but not re-checked afterwards.
 
 | Items | Status |
 |---|---|
-| 1 | user: merge the release PR |
-| 2 | F `enforce_admins` default; bot account, review, CODEOWNERS stay with the user (D) |
+| 1 | owner: merge the release PR |
+| 2 | F `enforce_admins` default; bot account, review, CODEOWNERS stay with the repository owner (D) |
 | 3, 4, 18 | D (`HOST_VERIFY_CMD`, `HUMAN_PATHS`) |
-| 5 | O (assistant memory note) |
+| 5 | n/a (a note outside the repository) |
 | 6 | F (Graphify MCP moved into the image) |
 | 7–13 | U |
 | 14 | O (`hash-object --no-filters` may warn "image stale" once on CRLF repos; not listed above) |
