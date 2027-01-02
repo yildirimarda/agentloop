@@ -2558,7 +2558,7 @@ expect_out "over MAX_PR_LINES=20"
 expect_out "please split it"
 grep -qx automated "$FAKE_STATE/gh/pr/1/labels" && fail "size guard: a held PR still carries the automated label"
 new_project size-guard-lock
-export FAKE_BIG_FILE=deps.lock
+export FAKE_BIG_FILE=uv.lock
 run_sh -n 1 --set MAX_PR_LINES=20
 [[ "$RC" == 0 ]] || fail "size guard (lockfile): exited $RC, lockfile lines must not count"
 new_project size-guard-generated
