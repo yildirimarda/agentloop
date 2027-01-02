@@ -131,3 +131,44 @@ These came out of the review rounds and were neither fixed nor decided against a
 - **Dockerfile versions are pinned** (base by digest, CLIs, uv, graphify, headroom, Terraform with checksum).
   Rebuilds are reproducible and a compromised "latest" cannot arrive silently. Cost: versions stop moving by
   themselves; bump the `ARG`s on purpose (Renovate/Dependabot would be a later step).
+
+## Index of the 73-item list (where each one went)
+
+From the "not done" list of the Go migration review (2027-01-02). F = fixed and merged, O = open (above),
+D = decided/left to the user (above), U = needs a real GitHub/Linux/macOS run (above), ? = done in the docs
+rounds but not re-checked afterwards.
+
+| Items | Status |
+|---|---|
+| 1 | user: merge the release PR |
+| 2 | F `enforce_admins` default; bot account, review, CODEOWNERS stay with the user (D) |
+| 3, 4, 18 | D (`HOST_VERIFY_CMD`, `HUMAN_PATHS`) |
+| 5 | O (assistant memory note) |
+| 6 | F (Graphify MCP moved into the image) |
+| 7–13 | U |
+| 14 | O (`hash-object --no-filters` may warn "image stale" once on CRLF repos; not listed above) |
+| 15, 16 | F (per-project volumes; 3000+ file PRs held) |
+| 17 | F pinned image; D NodeSource/apt packages |
+| 19, 21, 22, 23, 27–32 | O |
+| 20 | D (worktree/submodule) |
+| 24, 25 | D (terminal escapes, stop file/pid) |
+| 26 | O (branch names without `--`/`check-ref-format`; speculative, not listed above) |
+| 33–36 | F |
+| 37, 39 | O |
+| 38 | F 0600 logs and flag fallback; D transcript in memory |
+| 40, 41 | F most; O `RestoreLockfileDrift`, `AwaitMergeAndAutofix` |
+| 42 | D |
+| 43, 45 | O |
+| 44 | F (dead code removed) |
+| 46 | F `Retry-After`, `Slice`, plan/history; D prompt size; O codex `--`, `writeJSON`, block names |
+| 47 | F |
+| 48 | F most; O `Slug` for non-ASCII |
+| 49, 51, 52, 54 | O |
+| 50 | F `REQUIRE_ORACLE=1` in `go.sh`; O CI and history test |
+| 53 | F |
+| 55–57, 60–62 | F |
+| 58, 59 | F stamp keeps binary version; O local-clone drift, old-tag e2e |
+| 63–66 | F |
+| 67–70 | ? (comments and README layout; re-read before the release) |
+| 71 | D (Windows) |
+| 72, 73 | O (review scope) |
