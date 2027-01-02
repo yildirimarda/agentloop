@@ -192,7 +192,7 @@ repo/
 ├── CLAUDE.md                      one-line import of AGENTS.md for Claude Code
 ├── opencode.json                  OpenCode: permissions, guardrails, Graphify MCP
 ├── .claude/settings.json          Claude Code: the same deny guardrails
-├── .mcp.json                      Claude Code: the same Graphify MCP
+├── .mcp.json                      your own Claude Code MCP servers (Graphify lives in the agent image)
 ├── .agentloop-bin/agentloop       the Go loop (gitignored, fetched and verified by install.sh)
 ├── Dockerfile.agent               the agent's container (all three engines inside)
 ├── run.sh                         the single entry point (--engine picks one)
@@ -472,7 +472,7 @@ $ curl -fsSL https://raw.githubusercontent.com/yildirimarda/agentloop/main/insta
 
 **Already had some of these files?** The installer never clobbers: an existing
 `CLAUDE.md` gets an appended `@AGENTS.md` import (your content stays),
-`.mcp.json` gains the graphify server next to your servers,
+`.mcp.json` keeps your servers (an earlier release's graphify entry is removed),
 `.claude/settings.json` gets our deny rules unioned into yours, and an existing
 `PLAN.md`/`AGENTS.md` is kept as-is. Any real name collision (say you already
 had a `run.sh`) keeps your file and saves ours as `<file>.agentloop-new` with a
@@ -612,6 +612,13 @@ ways mid-run). Plain `docker build` still works; you just lose that warning.
 
 First build: 3-8 minutes depending on your connection. Later builds are mostly
 cached unless you edit an early layer.
+
+The image is reproducible on purpose: the Ubuntu base is pinned by digest, and the agent CLIs (opencode,
+Claude Code, codex), graphify, headroom, uv and Terraform are pinned by version at the top of
+`Dockerfile.agent` (`ARG OPENCODE_VERSION=...`, Terraform also by checksum). To move one forward, change the
+`ARG` (or pass `docker build --build-arg CLAUDE_CODE_VERSION=...`), rebuild, and run `./run.sh --selftest` and
+`--doctor`. Engines change quickly; a stale pin can lose support for a new model, which is the price of a build
+that does not drift.
 
 You should end with:
 
@@ -917,9 +924,12 @@ $ security find-generic-password -s gh-agent -w >/dev/null && echo token-ok
 token-ok
 ```
 
-Note: with `enforce_admins=false` **you** can still push to `main`. That's
-deliberate — you keep an escape hatch. The agent can't, because its token is
-scoped and `opencode.json` denies `git push*main*`.
+Note: `enforce_admins=true` (the default since this release) means the protection also binds **you**: no direct
+push to `main`, merges need the required checks. That is what keeps the agent's token (your own account) from
+pushing to `main` or merging a red PR. PRs, auto-merge and release-please work as before. If you want the old
+escape hatch, run the setup with `ENFORCE_ADMINS=false ./run.sh --github-setup`, or relax it for one urgent merge in
+Settings, Branches. Even better: give the agent its own bot account with write access only (a collaborator,
+not an admin), so its token has no admin rights at all.
 
 ### Phase 4 troubleshooting
 
@@ -1657,8 +1667,11 @@ That's all — the repo files are already in place:
 - **`.claude/settings.json`** mirrors the `opencode.json` deny rules (no force
   push, no push to main, no terraform apply, no workflow edits). Deny rules
   apply even in `bypassPermissions` mode.
-- **`.mcp.json`** wires the same Graphify server, so graph queries work in both
-  engines (tool names appear as `mcp__graphify__query_graph` there).
+- **The Graphify MCP server** is registered in the agent image for Claude Code (user scope, `claude mcp add`
+  in `Dockerfile.agent`), so graph queries work in both engines (tool names appear as
+  `mcp__graphify__query_graph` there). It is deliberately not in the project's `.mcp.json`: a Claude Code you
+  open on your own machine reads that file, has no `/opt/graphify`, and would show a failing server. After
+  updating, rebuild the image (`./run.sh --build`; `--doctor` says when it is stale).
 
 ### Usage
 
@@ -2039,8 +2052,7 @@ credit, and 1,000 requests/day once you've put $10 on the account (50/day below
 that, which is not enough to run this). The loop is serial by design, so you
 won't hit the per-minute ceiling — but don't run two copies of `run.sh` at once (in the same checkout the run lock in `.git/agentloop.lock` refuses a second run; two clones with one key share the 20/min).
 
-**The cache volume.** First run is slow; later ones reuse `agent-cache` for
-`uv`/`npm` downloads. Reset with `docker volume rm agent-cache`.
+**The volumes.** First run is slow; later ones reuse the project's package cache. The venv, the package cache and the claude home are named volumes **per project** (`agent-venv-<dir>-<id>`, `agent-cache-<dir>-<id>`, `agent-claude-home-<dir>-<id>`, see `docker volume ls`), so one project's session cannot plant anything that another project's container runs. Reset one with `docker volume rm agent-cache-<dir>-<id>`. The shared volumes of earlier releases (`agent-venv`, `agent-cache`, `agent-claude-home`) are no longer used; remove them when you like.
 
 **No `~/.ssh` mount.** The agent pushes over HTTPS with `GH_TOKEN`. Keeping keys
 out of the container entirely is cleanest.
@@ -2162,6 +2174,7 @@ model is tried after a token cap, because the cap is per item.
 With `--continue-on-blocked` or `depends:` lines, every remaining open item is either a
 PR that waits for you or depends on one. Merge or close the waiting PRs, or fix the
 plan, and run again; items that waited on a merged item run on the next run.
+The exit code is 1 when nothing ran in this run (a plan that cannot move must not read as a success); a run that did some work first and then ran out of runnable items exits 0, and a finished plan exits 0.
 
 ### `STOPPING: PR #N did not merge.`
 
@@ -2251,7 +2264,7 @@ Mobile apps usually live in private repositories, and GitHub Free gives a privat
 
 1. **Local gates in `run.sh`, before a PR is ready (they do not depend on GitHub):**
    - `VERIFY_CMD` runs in Docker after every session: red gives the agent one fix session. If a pull request is already open and the fix session committed without pushing, the loop pushes the commit itself (all three gates: `VERIFY_CMD`, `verify:` and `HOST_VERIFY_CMD`). The profiles set it (`scripts/gradle-quiet.sh build`, `scripts/swift-quiet.sh test`).
-   - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops.
+   - `HOST_VERIFY_CMD` (optional, set only by you in `.agentloop.local`) runs on your Mac after a green Docker gate: Xcode builds and UI tests in Tart. Still red after the fix session: the PR is labelled `blocked` and the loop stops. It is skipped when the session changed a file the host itself runs (`scripts/tart-verify.sh`, `run.sh`, `Dockerfile.agent`, …, the always-held paths): that code must not run on your Mac before you have looked, and the PR is held for review anyway.
    - The git guard blocks pushes to `main`, force pushes and secret leaks from the agent. It works on Free private repos, where GitHub refuses protection.
 2. **CI, Linux only:** one job named `ci` on `ubuntu-latest`. There are no macOS runners: they cost ten times the minutes of Linux on private repos, so Xcode work is verified locally (above), never in CI. The Android proposal (`ci-proposals/ci.yml`) is Linux-only by design. Check GitHub's current free minutes before you add heavy jobs.
 3. **The automerge workflow's fallback:** where native auto-merge is unavailable it does not merge at once (that would skip CI). It polls the PR's own check runs and squash-merges only when every one has completed and none failed; a failure leaves the PR open for the loop's CI-fix cycle. The merge itself uses the `AUTOMERGE_TOKEN` secret (the agent token, see 4.2 and 4.3), so release-please still sees the merge.
@@ -2285,7 +2298,7 @@ Quickest path: `./run.sh --selftest android`, `./run.sh --selftest apple` and `.
 | Install a profile into a project | `./install.sh /path/to/project --profile android` (or `apple`) | `./run.sh --doctor` in the project has a `profile NAME` section; nothing else to set (the profile is read from the `.agentloop` stamp) |
 | Android: apply the CI proposal | `git mv -f ci-proposals/ci.yml .github/workflows/ci.yml`, commit it yourself (the agent may not edit workflows) | the next PR gets a green check named `ci` |
 | Apple: let the host verify the UI (optional) | in the project's `.agentloop.local`: `HOST_VERIFY_CMD=scripts/tart-verify.sh -- xcodebuild -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' test`. It runs on your Mac after every green Docker gate: your decision, off by default | `./run.sh --doctor` prints the `host verify:` line; a red command gives the agent one fix session, then the PR is labelled `blocked` |
-| This repository's own gate (agentloop developers) | in `.agentloop.local`: `HOST_VERIFY_CMD=./run.sh --selftest all` | items that touch images or Tart scripts are verified by `run.sh` itself instead of being labelled `blocked` |
+| This repository's own gate (agentloop developers) | in `.agentloop.local`: `HOST_VERIFY_CMD=./run.sh --selftest all` | items that touch images or Tart scripts are held for your review (the host gate does not run on files the host itself runs) |
 
 ### B. Checks (run once, re-run after changing an image or script)
 

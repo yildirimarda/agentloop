@@ -18,6 +18,15 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ENV DEBIAN_FRONTEND=noninteractive
 ARG TF_VERSION=1.9.8
+# Tool versions are pinned so a rebuild gives the same image. Bump them deliberately (docker build --build-arg
+# CLAUDE_CODE_VERSION=... or edit the defaults), then run ./run.sh --selftest / --doctor. NodeSource stays pinned
+# to the Node 22 major only (its setup script is the one moving part).
+ARG OPENCODE_VERSION=1.19.6
+ARG CLAUDE_CODE_VERSION=2.1.358
+ARG CODEX_VERSION=0.180.0
+ARG HEADROOM_VERSION=0.46.0
+ARG GRAPHIFY_VERSION=0.9.138
+ARG UV_VERSION=0.14.0
 ARG ANDROID_CMDLINE_TOOLS=11076708
 ARG ANDROID_PLATFORM=35
 ARG ANDROID_BUILD_TOOLS=35.0.0
@@ -50,32 +59,37 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
  && rm -rf /var/lib/apt/lists/*
 
 # ── uv (Python + package management) ─────────────────────────────────────────
-RUN curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+RUN curl -fsSL "https://astral.sh/uv/${UV_VERSION}/install.sh" | env UV_INSTALL_DIR=/usr/local/bin sh
 
 # ── Terraform (detects its own arch: arm64 / amd64) ──────────────────────────
 RUN ARCH="$(dpkg --print-architecture)" \
  && curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_${ARCH}.zip" \
       -o /tmp/tf.zip \
+ && curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o /tmp/tf.sums \
+ && want="$(grep " terraform_${TF_VERSION}_linux_${ARCH}.zip\$" /tmp/tf.sums | cut -d" " -f1)" \
+ && test -n "$want" \
+ && echo "$want  /tmp/tf.zip" | sha256sum -c - \
+ && rm -f /tmp/tf.sums \
  && unzip -q /tmp/tf.zip -d /usr/local/bin \
  && rm /tmp/tf.zip \
  && terraform version
 
 # ── OpenCode (free engine: OpenRouter models) ────────────────────────────────
-RUN npm install -g opencode-ai
+RUN npm install -g "opencode-ai@${OPENCODE_VERSION}"
 
 # ── Claude Code (optional paid engine: Anthropic models) ─────────────────────
 # Used only when you run `./run.sh --engine claude`. Authenticates with
 # ANTHROPIC_API_KEY passed at runtime — no login flow needed in headless mode.
-RUN npm install -g @anthropic-ai/claude-code
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
 # Codex CLI (optional third engine: ./run.sh --engine codex)
-RUN npm install -g @openai/codex
+RUN npm install -g "@openai/codex@${CODEX_VERSION}"
 
 # Headroom (optional context-compression proxy: ./run.sh --headroom).
 # Compresses tool outputs locally before they reach the model; lossless-
 # retrievable, prompt-cache-aware. Isolated in its own venv like graphify.
 RUN python3 -m venv /opt/headroom \
-    && /opt/headroom/bin/pip install --no-cache-dir "headroom-ai[proxy]" \
+    && /opt/headroom/bin/pip install --no-cache-dir "headroom-ai[proxy]==${HEADROOM_VERSION}" \
     && ln -s /opt/headroom/bin/headroom /usr/local/bin/headroom
 
 # ── Graphify: codebase knowledge graph, cuts token usage substantially ───────
@@ -87,7 +101,7 @@ RUN python3 -m venv /opt/headroom \
 # no network. Installed into its own venv at /opt/graphify so the MCP command
 # can point at an unambiguous interpreter.
 RUN uv venv /opt/graphify --python 3.12 \
- && VIRTUAL_ENV=/opt/graphify uv pip install --quiet "graphifyy[mcp]" \
+ && VIRTUAL_ENV=/opt/graphify uv pip install --quiet "graphifyy[mcp]==${GRAPHIFY_VERSION}" \
  && ln -sf /opt/graphify/bin/graphify /usr/local/bin/graphify \
  && test -x /opt/graphify/bin/graphify \
  && /opt/graphify/bin/python -c "import graphify.serve" \
@@ -193,3 +207,8 @@ RUN git config --global user.name  "agent" \
  && git config --global --add safe.directory '*' \
  && git config --global init.defaultBranch main \
  && git config --global credential.https://github.com.helper '!gh auth git-credential'
+
+# The Graphify MCP server is registered for the claude engine here, in the user scope of the image, and not in
+# the project's .mcp.json: that file is read by any Claude Code that opens the project on your own machine, which
+# has no /opt/graphify and would show a failing server. (opencode reads opencode.json.)
+RUN claude mcp add --scope user graphify -e GRAPHIFY_QUERY_LOG_DISABLE=1 -- /opt/graphify/bin/python -m graphify.serve graphify-out/graph.json

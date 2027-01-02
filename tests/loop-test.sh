@@ -2435,6 +2435,23 @@ grep -q '^- \[ \] Blocked thing' <<< "$_plan" || fail "continue-on-blocked: the 
 grep -q '^- \[ \] Third thing' <<< "$_plan" || fail "continue-on-blocked: an item depending on the blocked one must not run"
 [[ "$(wc -l < "$FAKE_STATE/engine_calls" | tr -d ' ')" == 3 ]] || fail "continue-on-blocked: expected exactly three sessions (First, Blocked, Fourth)"
 grep -q 'depends:' "$FAKE_STATE"/prompt_*.txt && fail "depends: line leaked into a session prompt"
+# nothing can run (a dependency cycle) and nothing ran: the exit code says so; a finished plan stays 0
+new_project stuck-plan
+set_plan <<'PLANSTUCK'
+# Plan
+
+## Milestone 1: Core
+
+- [ ] Alpha
+  - depends: Beta
+- [ ] Beta
+  - depends: Alpha
+PLANSTUCK
+unset FAKE_LABEL FAKE_LABEL_ONLY
+run_sh -n all
+[[ "$RC" == 1 ]] || fail "stuck plan: exited $RC, expected 1 (no item can run and none ran)"
+expect_out "No item can run: every open item is blocked or waits on one that is not merged."
+[[ -e "$FAKE_STATE/engine_calls" ]] && fail "stuck plan: a session was started"
 new_project stop-on-blocked
 set_plan <<'PLAN4'
 # Plan

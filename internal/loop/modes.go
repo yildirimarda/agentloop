@@ -68,7 +68,7 @@ func (l *Loop) GHSetup(action, checks string) int {
 	if action == "setup" {
 		l.info("(change the required checks later with --list-checks / --add-check / --remove-check)")
 	}
-	res := l.streamContainer("env", "AGENTLOOP_YES=1", "CHECK="+os.Getenv("CHECK"), "ACTION="+action, "CHECK_ARG="+checks, "bash", "./setup-github.sh")
+	res := l.streamContainer("env", "AGENTLOOP_YES=1", "CHECK="+os.Getenv("CHECK"), "ENFORCE_ADMINS="+os.Getenv("ENFORCE_ADMINS"), "ACTION="+action, "CHECK_ARG="+checks, "bash", "./setup-github.sh")
 	return res
 }
 

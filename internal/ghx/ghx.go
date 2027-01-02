@@ -47,14 +47,20 @@ func (c *Client) LabelsOK(pr string) ([]string, bool) {
 // file under both its new and its old path; FilesOK sizes it under the new path only.
 func (c *Client) FilesOK(pr string) ([]File, bool) {
 	s, ok := c.gh("api", "repos/{owner}/{repo}/pulls/"+pr+"/files?per_page=100", "--paginate", "--jq", filesAPIQuery)
-	return parseFiles(s), ok
+	fs := parseFiles(s)
+	return fs, ok && len(fs) < maxPullFiles
 }
+
+// maxPullFiles is where the pulls API stops listing (3000 files): a PR that big is not seen whole, so the
+// checks that need every file fail closed and hold it.
+const maxPullFiles = 3000
 
 const filesAPIQuery = `.[] | "\(.additions)\t\(.deletions)\t\(.filename)"`
 
 func (c *Client) FilePathsOK(pr string) ([]string, bool) {
 	s, ok := c.gh("api", "repos/{owner}/{repo}/pulls/"+pr+"/files?per_page=100", "--paginate", "--jq", ".[] | .filename, (.previous_filename // empty)")
-	return lines(strings.TrimRight(s, "\n")), ok
+	ps := lines(strings.TrimRight(s, "\n"))
+	return ps, ok && len(ps) < maxPullFiles
 }
 
 // HeadRef, URL, Title, Body, State and HeadSHA read one field of a PR.

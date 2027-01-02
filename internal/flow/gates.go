@@ -178,6 +178,14 @@ func (g *Gates) HostVerifyGate() {
 		g.info("host verify: skipped (the Docker gate is red)")
 		return
 	}
+	// The host runs this command on the session's working tree. When the session changed a file the host
+	// itself runs (the wrapper script, the shim, ...), that code must not run before a human has looked: the
+	// PR is held for review anyway (the trusted-path hold), so the host gate is skipped.
+	args := append([]string{"diff", "--name-only", "origin/" + g.Base, "--"}, gitx.TrustedPaths...)
+	if changed := strings.Fields(strings.TrimSpace(g.Repo.Git(args...).Stdout)); len(changed) > 0 {
+		g.info("host verify: skipped — this session changed " + strings.Join(changed, " ") + ", files the host runs; the PR is held for review")
+		return
+	}
 	g.HostVerifyFailed = g.gate("host verify", g.HostCmd, "flagging the PR blocked",
 		func(c string) execx.Result {
 			return g.Host.Run(execx.Cmd{Name: "bash", Args: []string{"-lc", c}, Dir: g.HostDir, Merge: true})

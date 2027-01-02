@@ -181,6 +181,7 @@ func (l *Loop) Plan() int {
 	defer os.Remove(snap)
 	defer os.Remove(skillSnap)
 	completed, totalAdded := 0, 0
+	stuck := false // open items exist but none can run
 	l.blocked = nil
 	os.Remove(l.C.StopFile) // a request left from an earlier run must not stop this one
 	l.Repo.PruneMergedBranches()
@@ -248,6 +249,7 @@ func (l *Loop) Plan() int {
 			if _, ok := cur.Next(l.SkipItems); !ok {
 				l.println()
 				l.println("No item can run: every open item is blocked or waits on one that is not merged.")
+				stuck = true
 				if held := cur.Pick("waiting", l.SkipItems); len(held) > 0 {
 					l.println("waiting on a dependency (depends:):")
 					for _, h := range held {
@@ -581,6 +583,12 @@ func (l *Loop) Plan() int {
 	l.DoneNote = fmt.Sprintf("%d item(s) done — plan: %d done, %d remaining", completed, final.DoneCount(), final.Remaining())
 	if len(l.blocked) > 0 {
 		l.StopReason = "a PR needs a human (--continue-on-blocked kept the run going)"
+		return 1
+	}
+	if stuck && completed == 0 {
+		// nothing ran and nothing can: say so in the exit code (a finished plan stays 0; so does a run that
+		// did some work before it ran out of runnable items)
+		l.StopReason = "no item can run: every open item is blocked or waits on a dependency"
 		return 1
 	}
 	if n, ok := final.Next(nil); ok {

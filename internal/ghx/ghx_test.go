@@ -1,6 +1,7 @@
 package ghx
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -324,5 +325,19 @@ func TestFilesComeFromThePaginatedPullsAPI(t *testing.T) {
 	c.FilePathsOK("7")
 	if !strings.Contains(seen, "previous_filename") {
 		t.Fatalf("a renamed file's old path must be read too: %q", seen)
+	}
+}
+
+func TestAPIFileLimitFailsClosed(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < maxPullFiles; i++ {
+		b.WriteString("1\t0\tf" + strconv.Itoa(i) + ".go\n")
+	}
+	c, _ := newClient(func(string) (string, int) { return b.String(), 0 })
+	if _, ok := c.FilesOK("7"); ok {
+		t.Fatal("a PR at the API's file cap is not seen whole")
+	}
+	if _, ok := c.FilePathsOK("7"); ok {
+		t.Fatal("same for the path list")
 	}
 }
