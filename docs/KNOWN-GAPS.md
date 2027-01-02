@@ -102,8 +102,6 @@ These came out of the review rounds and were neither fixed nor decided against a
   bash tag (`--ref`).
 - **Review scope.** The review agents read; they did not run `-race`, and Docker was not available in their
   sandboxes. Only `scripts/go.sh test` was run (no `-race`).
-- **Assistant memory.** The note `go-migration.md` in the Claude memory directory still says doctor, build
-  and selftest are in bash.
 
 ## Decisions taken (why, and what it costs)
 
@@ -143,7 +141,7 @@ rounds but not re-checked afterwards.
 | 1 | owner: merge the release PR |
 | 2 | F `enforce_admins` default; bot account, review, CODEOWNERS stay with the repository owner (D) |
 | 3, 4, 18 | D (`HOST_VERIFY_CMD`, `HUMAN_PATHS`) |
-| 5 | O (assistant memory note) |
+| 5 | n/a (a note outside the repository) |
 | 6 | F (Graphify MCP moved into the image) |
 | 7–13 | U |
 | 14 | O (`hash-object --no-filters` may warn "image stale" once on CRLF repos; not listed above) |
