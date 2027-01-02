@@ -387,4 +387,7 @@ func TestHostVerifyDoesNotRerunAfterTrustedFileChange(t *testing.T) {
 	if !strings.Contains(strings.Join(e.infos, "\n"), "not run again") {
 		t.Fatalf("%v", e.infos)
 	}
+	if !e.g.HostVerifySkipped {
+		t.Fatal("HostVerifySkipped must be set when the host command was not run again")
+	}
 }

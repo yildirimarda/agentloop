@@ -7,6 +7,7 @@ package flow
 import (
 	"fmt"
 	"github.com/yildirimarda/agentloop/internal/gitx"
+	"github.com/yildirimarda/agentloop/internal/plan"
 	"github.com/yildirimarda/agentloop/internal/strs"
 	"regexp"
 	"strings"
@@ -173,6 +174,17 @@ var lockfileNames = map[string]bool{"package-lock.json": true, "pnpm-lock.yaml":
 	"composer.lock": true, "flake.lock": true, "pubspec.lock": true, "Podfile.lock": true, "mix.lock": true, "bun.lock": true,
 	"gradle.lockfile": true, "packages.lock.json": true}
 
+// refreshBase fetches origin/<Base> again (in the container, like every other fetch) and forgets what was read
+// from the old ref: the tracking ref lives under .git, where a session can rewrite it to point at its own head.
+// false = the fetch failed, so nothing read from origin/<Base> can be trusted.
+func (p *PR) refreshBase() bool {
+	p.genPatterns = nil
+	if p.D == nil {
+		return true
+	}
+	return p.D.InContainer("git", "fetch", "-q", "origin", p.Base).OK()
+}
+
 // SizeHold holds a PR whose added plus deleted lines (GitHub's per-file counts) exceed MaxLines.
 // Lockfiles and files marked linguist-generated in .gitattributes are not counted.
 func (p *PR) SizeHold(pr string) bool {
@@ -180,6 +192,10 @@ func (p *PR) SizeHold(pr string) bool {
 		return false
 	}
 	total := 0
+	if !p.refreshBase() {
+		p.HoldWhy = "origin/" + p.Base + " could not be refreshed, so the size of the PR is unknown"
+		return true
+	}
 	files, ok := p.GH.FilesOK(pr)
 	if !ok { // fail closed: a PR whose size is unknown is not merged on its own
 		p.HoldWhy = "GitHub did not return the files of the PR, so its size is unknown"
@@ -190,14 +206,9 @@ func (p *PR) SizeHold(pr string) bool {
 		if lockfileNames[base] {
 			continue
 		}
-		// attributes come from the base branch: the PR's own .gitattributes must not exempt its files from the cap
-		// (--source needs git 2.40; where it fails the file simply counts)
-		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "--source=origin/" + p.Base, "linguist-generated", "--", f.Path}, Dir: p.Dir, Env: execx.TrustedGitEnv(p.Dir)})
-		if r.OK() {
-			if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
-				continue
-			}
-		} else if p.baseGenerated(f.Path) { // git older than 2.40: read the base branch's root .gitattributes ourselves
+		// attributes come from the base branch's root .gitattributes, read with git show: git check-attr would also
+		// read .git/info/attributes, which a session can write to exempt every file
+		if p.baseGenerated(f.Path) {
 			continue
 		}
 		total += f.Added + f.Deleted
@@ -252,7 +263,7 @@ func (p *PR) RiskHold(pr string) bool {
 		}
 	}
 	if hit == "" {
-		return false
+		return p.planEditHold()
 	}
 	if len(hit) > 160 {
 		hit = strs.CutBytes(hit, 160)
@@ -433,10 +444,70 @@ func (p *PR) Disarm(pr string) {
 	}
 	for _, l := range labels {
 		if l == "automated" {
-			for i := 0; i < 3 && !p.GH.RemoveLabel(pr, "automated"); i++ {
+			removed := false
+			for i := 0; i < 3 && !removed; i++ {
+				removed = p.GH.RemoveLabel(pr, "automated")
+			}
+			if !removed {
+				// fail closed, as EnsureAutomergeLabel does: automerge skips a blocked PR
+				p.info("could not remove the 'automated' label from PR #" + pr + " — labelled 'blocked' so GitHub will not merge it")
+				p.GH.AddLabel(pr, "blocked")
 			}
 			break
 		}
 	}
 	p.GH.DisableAutoMerge(pr)
+}
+
+var (
+	planOpenRE = regexp.MustCompile(`^(\s*[-*+]\s+)\[ \]\s*(.*)$`)
+	planDoneRE = regexp.MustCompile(`^(\s*[-*+]\s+)\[[xX]\]\s*(.*)$`)
+)
+
+// planEditHold holds an item PR that removes or rewrites plan lines other than its own tick. PLAN.md is not a
+// trusted path, but it carries the policy of later items (approve: human, verify:, depends:, engine:): a PR that
+// deletes such a line would weaken the policy for the PRs after it. Pure additions and the one-line tick
+// "- [ ] X" -> "- [x] X" are fine. A diff that cannot be read holds.
+func (p *PR) planEditHold() bool {
+	file := plan.File
+	r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"diff", "-U0", "--no-color", "--no-ext-diff", "origin/" + p.Base + "...HEAD", "--", file}, Dir: p.Dir, Env: execx.TrustedGitEnv(p.Dir)})
+	if !r.OK() {
+		p.HoldWhy = "its changes to " + file + " could not be read"
+		return true
+	}
+	var removed, added []string
+	inHunk := false // file headers ("---", "+++") come before the first @@; a removed line may itself start with "--"
+	for _, l := range strings.Split(r.Stdout, "\n") {
+		l = strings.TrimSuffix(l, "\r")
+		switch {
+		case strings.HasPrefix(l, "@@"):
+			inHunk = true
+		case !inHunk:
+		case strings.HasPrefix(l, "-"):
+			removed = append(removed, l[1:])
+		case strings.HasPrefix(l, "+"):
+			added = append(added, l[1:])
+		}
+	}
+	used := make([]bool, len(added))
+	for _, rm := range removed {
+		m := planOpenRE.FindStringSubmatch(strings.TrimSuffix(rm, "\r"))
+		ok := false
+		if m != nil {
+			for i, ad := range added {
+				if used[i] {
+					continue
+				}
+				if d := planDoneRE.FindStringSubmatch(strings.TrimSuffix(ad, "\r")); d != nil && d[1] == m[1] && d[2] == m[2] {
+					used[i], ok = true, true
+					break
+				}
+			}
+		}
+		if !ok {
+			p.HoldWhy = "it changes " + file + " lines other than its own tick"
+			return true
+		}
+	}
+	return false
 }

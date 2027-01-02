@@ -13,20 +13,24 @@ import (
 )
 
 type ghState struct {
-	labels   []string
-	title    string
-	body     string
-	heads    []string
-	files    string // "added\tdeleted\tpath" lines
-	calls    []string
-	failEdit bool
-	createOK bool
-	current  string
+	labels    []string
+	title     string
+	body      string
+	heads     []string
+	files     string // "added\tdeleted\tpath" lines
+	calls     []string
+	failEdit  bool
+	createOK  bool
+	current   string
+	failFetch bool
 }
 
 func newPR(t *testing.T, st *ghState) (*PR, *[]string) {
 	dir := t.TempDir()
 	exec.Command("git", "-C", dir, "init", "-q").Run()
+	// a base for the host's reads of origin/main (plan edit check), as a real clone has
+	exec.Command("git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init").Run()
+	exec.Command("git", "-C", dir, "update-ref", "refs/remotes/origin/main", "HEAD").Run()
 	run := &execx.Fake{}
 	run.Handler = func(c execx.Cmd) execx.Result {
 		if c.Name == "git" {
@@ -43,6 +47,9 @@ func newPR(t *testing.T, st *ghState) (*PR, *[]string) {
 		st.calls = append(st.calls, call)
 		switch {
 		case rest[0] == "git":
+			if st.failFetch && len(rest) > 1 && rest[1] == "fetch" {
+				return execx.Result{Code: 1}
+			}
 			return execx.Result{}
 		case strings.Contains(call, "--json labels"):
 			return execx.Result{Stdout: strings.Join(st.labels, "\n") + "\n"}

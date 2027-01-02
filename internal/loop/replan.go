@@ -58,5 +58,7 @@ func (l *Loop) DoReplan() int {
 // any armed auto-merge come off, and the plan label (which automerge skips) goes on.
 func (l *Loop) holdPlanPR(pr string) {
 	l.PR.Disarm(pr)
-	l.GH.AddLabel(pr, "plan")
+	if !l.GH.AddLabel(pr, "plan") {
+		l.info("could not label plan PR #" + pr + " 'plan' (missing label? run ./run.sh --github-setup) — it is disarmed, merge it yourself")
+	}
 }

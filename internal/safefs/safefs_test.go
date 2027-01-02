@@ -28,3 +28,29 @@ func TestWriteFileDoesNotFollowASymlink(t *testing.T) {
 		t.Fatal("OpenAppend followed a symlink")
 	}
 }
+
+func TestHardLinkedFileIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	tracked := filepath.Join(dir, "tracked")
+	if err := os.WriteFile(tracked, []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "history.tsv")
+	if err := os.Link(tracked, link); err != nil {
+		t.Skip("no hard links here")
+	}
+	if err := WriteFile(link, []byte("x"), 0o644); err == nil {
+		t.Fatal("WriteFile wrote through a hard link")
+	}
+	if f, err := OpenAppend(link, 0o644); err == nil {
+		f.Close()
+		t.Fatal("OpenAppend opened a hard link")
+	}
+	if f, err := Create(link); err == nil {
+		f.Close()
+		t.Fatal("Create opened a hard link")
+	}
+	if b, _ := os.ReadFile(tracked); string(b) != "keep\n" {
+		t.Fatalf("tracked file changed: %q", b)
+	}
+}

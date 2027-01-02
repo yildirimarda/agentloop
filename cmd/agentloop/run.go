@@ -321,6 +321,14 @@ func runLoop(o *cli.Options, s *config.Settings, out, errw io.Writer) (rc int) {
 		l.SetWaitWhy("a fix session changed the PR and now it is held: " + l.PR.HoldWhy)
 		return true
 	}
+	l.G.Disarm = func(pr string) { l.PR.Disarm(pr) }
+	l.G.Rearm = func(pr string) bool {
+		if l.PR.EnsureAutomergeLabel(pr) {
+			return true
+		}
+		l.SetWaitWhy("after a fix session the PR is " + l.PR.FlagPhrase())
+		return false
+	}
 	l.PR.Blocked = func() bool { return l.G.ItemVerifyFailed || l.G.HostVerifyFailed }
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)

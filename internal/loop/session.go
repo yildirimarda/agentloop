@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yildirimarda/agentloop/internal/config"
 	"github.com/yildirimarda/agentloop/internal/engine"
 	"github.com/yildirimarda/agentloop/internal/plan"
 	"github.com/yildirimarda/agentloop/internal/prompts"
@@ -126,7 +127,7 @@ func (l *Loop) RoleLoad(details []string) {
 	text := string(b)
 	first, rest, _ := strings.Cut(text, "\n")
 	first = strings.TrimRight(first, "\r")
-	if m := roleModelRe.FindStringSubmatch(first); m != nil {
+	if m := roleModelRe.FindStringSubmatch(first); m != nil && config.ValidModel(m[1]) {
 		l.roleModel = m[1]
 		l.itemRoleText = strings.TrimRight(rest, "\n")
 	} else {
@@ -175,6 +176,10 @@ func (l *Loop) EngineKeys(eng string) error {
 // alone ("engine: claude", "model: vendor/x"): hard items to a stronger model, cheap ones to a free one.
 func (l *Loop) RouteApply(details []string) error {
 	e, m := plan.DetailValue("engine", details), plan.DetailValue("model", details)
+	if m != "" && !config.ValidModel(m) {
+		l.info(fmt.Sprintf("routing: model '%s' on this item is not a model id (prose?) — ignored", m))
+		m = ""
+	}
 	if m == "" {
 		m = l.roleModel
 	}

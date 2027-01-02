@@ -11,6 +11,7 @@ import (
 type Tail struct {
 	rest   string
 	tokens float64
+	seen   map[string]bool
 	last   string
 	n      int
 }
@@ -27,8 +28,11 @@ func (t *Tail) Feed(chunk string) {
 		return
 	}
 	t.rest = s[i+1:]
+	if t.seen == nil {
+		t.seen = map[string]bool{}
+	}
 	for _, e := range Events(s[:i+1]) {
-		t.tokens += eventTokens(e)
+		t.tokens += eventTokens(e, t.seen)
 		for _, c := range toolCalls(e) {
 			if t.n > 0 && c == t.last {
 				t.n++

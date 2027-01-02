@@ -187,3 +187,23 @@ func TestNumberBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestLoopRepeatOneAndProfileWhitespace(t *testing.T) {
+	s := New(nil)
+	s.Set("LOOP_REPEAT", "1")
+	if err := s.Validate(); err == nil || !strings.Contains(err.Error(), "LOOP_REPEAT") {
+		t.Errorf("LOOP_REPEAT=1 must be rejected, got %v", err)
+	}
+	s.Set("LOOP_REPEAT", "0")
+	if err := s.Validate(); err != nil {
+		t.Errorf("0 must stay valid: %v", err)
+	}
+	dir := project(t, map[string]string{".agentloop": "version=1\nprofile=p\n", "profiles/p.env": "MODEL= foo/bar \r\n"})
+	s = New(nil)
+	if _, _, err := s.ApplyProfile(dir, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Get("MODEL") != "foo/bar" {
+		t.Errorf("MODEL = %q", s.Get("MODEL"))
+	}
+}
