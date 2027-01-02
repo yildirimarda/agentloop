@@ -41,8 +41,12 @@ func Cksum(b []byte) uint32 {
 // Slug names a project's cache volumes: the lower-cased directory name with every byte outside
 // [a-z0-9_.-] turned into "-", then "-" and the cksum of the full path.
 func Slug(repoDir string) string {
-	base := []byte(strings.ToLower(filepath.Base(repoDir)))
+	base := []byte(filepath.Base(repoDir))
 	for i, c := range base {
+		if c >= 'A' && c <= 'Z' {
+			base[i] = c + 32
+			continue
+		}
 		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-') {
 			base[i] = '-'
 		}

@@ -165,6 +165,10 @@ fetches the binary that belongs to the release you install, verifies it, and kee
   assets exist, `install.sh` prints "Go binary: none for OS/ARCH in release TAG" and `run.sh` refuses to start;
 - `install.sh` checks the hash **before it writes anything** into your project: a mismatch aborts the install;
 - no binary for your platform or release is not an error for the installer, but `run.sh` then stops and says how to get one;
+- the download is https only (also on a redirect). `AGENTLOOP_BIN_BASE_URL` points it at a mirror instead of the
+  release page (the installer says so); it is for mirrors and tests, not needed normally;
+- a clone that is not at a release tag gets that release's binary, which can be older than the clone's template;
+  the installer says so, and `scripts/go.sh build` plus `--binary dist/agentloop` uses the clone's own code;
 - `--no-binary` skips it, `--binary PATH` installs a binary you built (`scripts/go.sh build` makes
   `dist/agentloop` through Docker, no Go on your machine needed).
 
@@ -701,6 +705,7 @@ installs it with `uv sync` and versions can't drift. Java is already present, so
 
 | Symptom | Fix |
 |---|---|
+| `--doctor` says the image is stale right after `--build` | The stamp hashes the raw bytes of `Dockerfile.agent`; a checkout that converts line endings (`core.autocrlf`, `.gitattributes eol`) can make that differ once. Run `./run.sh --build` again; if it persists, keep `Dockerfile.agent` with LF endings. |
 | `terraform: cannot execute binary file` | Architecture mismatch. The Dockerfile detects arch with `dpkg --print-architecture`, so this usually means a stale cached layer: `docker build --no-cache ...` |
 | `npm install -g opencode-ai` fails on engine version | Node is too old. The Dockerfile pins NodeSource 22; if you edited that, put it back. |
 | apt `404 Not Found` mid-build | Stale package index in a cached layer. `docker build --no-cache ...` |
@@ -1583,7 +1588,7 @@ keeps going empty is easy to spot and drop.
 | `--set LOOP_REPEAT=N` | 8 (0 = off) | Loop detector: the watchdog (checked every 30 seconds, from the session log the live view already reads) ends a session that repeats the **same tool call** — same tool, same input — N times in a row (OpenCode `tool_use`, Claude Code `tool_use` blocks, Codex `command_execution`). The reason names the call; the run then continues like after a stalled session, so a configured `FALLBACK_MODELS` model takes over when nothing was committed. Free models are the usual cause; raise N if a legitimate polling command trips it |
 | `--escalate-model ID` | empty (off) | Escalation: the first attempt of an item runs on the cheap or free model; a fix session (CI failure, red `VERIFY_CMD`/`verify:`/`HOST_VERIFY_CMD`, merge conflicts) is the second attempt and runs on this model, on the same engine. An item that chose its own engine or model (a routing line or a role's `model:`) keeps it. The model is put back after each fix session, and `logs/history.tsv` shows `base -> escalated` in the model column. Persist with `ESCALATE_MODEL=ID` |
 | `--set MAX_ITEM_TOKENS=N` | 0 (off) | Cap on the tokens one item may use across all its sessions. The watchdog that already guards against a silent hung session also reads the session log every 30 seconds (OpenCode step totals, Codex turn usage, Claude Code assistant usage — the same units as the `tokens` column of `logs/history.tsv`) and, once the item is over N, kills the container. The run then stops like any session that yielded nothing, the work branch is kept for `--resume`, the closing box shows the cap line, the history outcome is `token-cap` and `--report` lists the item as waiting for you. No fallback model is tried (the cap is per item). The first real run used 0.26 to 0.72 million tokens per small item, so a first cap of 1.5 to 2 million is a runaway guard, not a budget |
-| `--set MAX_PR_LINES=N` | 0 (off) | Size guard: a PR with more than N added plus deleted lines (GitHub's per-file counts; lockfiles (`*.lock`, `package-lock.json`, `pnpm-lock.yaml`, `go.sum`, `Package.resolved`) and files marked `linguist-generated` in `.gitattributes` are not counted) is held exactly like a `HUMAN_PATHS` match: not labelled `automated`, one comment asking for a split, the run stops or carries on with `--continue-on-blocked`. A smaller item is easier to review and to retry |
+| `--set MAX_PR_LINES=N` | 0 (off) | Size guard: a PR with more than N added plus deleted lines (GitHub's per-file counts; lockfiles (by name: `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `uv.lock`, `poetry.lock`, `Pipfile.lock`, `Cargo.lock`, `Gemfile.lock`, `composer.lock`, `go.sum`, `Package.resolved` and a few more; a file that is merely called `*.lock` counts) and files marked `linguist-generated` in `.gitattributes` are not counted) is held exactly like a `HUMAN_PATHS` match: not labelled `automated`, one comment asking for a split, the run stops or carries on with `--continue-on-blocked`. A smaller item is easier to review and to retry |
 | `--no-keep-awake` | on (macOS) | On macOS the run is wrapped in `caffeinate -i -w <pid>`, so an idle Mac does not sleep and pause colima mid-run; it ends with the run (also when the script is killed). Not started for `--doctor`, `--report`, `--stats` or `--save`, and skipped where `caffeinate` does not exist. Persist the off form with `KEEP_AWAKE=0` |
 | `--continue-on-blocked` | off | A `blocked` PR does not stop the run: it is recorded, its work branch is kept (`--resume` picks it up later), the item stays open and the run goes on with the next item that does not depend on it. The closing box lists every blocked PR and the run exits 1. Items with a `depends: TEXT` line wait while an open item contains TEXT (see the per-item lines) |
 | `--auto-replan` | off | When the plan runs out mid-loop, run one replan session (plan PR for your review) instead of just stopping |
@@ -1919,7 +1924,14 @@ held for a human (see `HUMAN_PATHS`). Limits, stated plainly: the agent holds th
 the server-side rules (branch protection, a non-admin bot account, CODEOWNERS with a required
 review on these paths) are the real boundary; `HOST_VERIFY_CMD` runs the session's working tree on
 your machine, so only set it for a project you trust the agent in; and host git on a git older
-than 2.31 ignores the trusted-config environment.
+than 2.31 ignores the trusted-config environment (`--doctor` warns; the loop still starts).
+
+Three smaller points. The host's git calls use `.git/hooks` as the hooks directory, so a hook manager
+the project sets up itself (husky, lefthook, a `core.hooksPath` of its own) does not run on the host;
+it still runs in the container. The config restore also puts back a git setting you change by hand
+while a run is going, except the few it keeps (a branch's upstream, `user.name`, `user.email`): change
+settings between runs. And a PR branch checked out after a stop (`git switch <branch> && ./run.sh`)
+brings that branch's own `run.sh` with it: read `git diff <base> -- run.sh` before you run it.
 
 ---
 
@@ -2118,6 +2130,7 @@ same branch so the existing PR updates:
 
 ```
 $ git switch $(gh pr view N --json headRefName -q .headRefName)
+$ git diff main -- run.sh .agentloop-bin     # nothing? then the branch's run.sh is the one you know
 $ ./run.sh --task "CI failed with: <paste the error>. Fix it."
 ```
 

@@ -323,3 +323,17 @@ func TestPruneKeepsABranchWithUnmergedCommits(t *testing.T) {
 		t.Fatal("a branch with commits GitHub did not merge must stay")
 	}
 }
+
+// A branch name that comes from outside must never be read as an option.
+func TestSwitchBranchRefusesOptionLikeNames(t *testing.T) {
+	r, dir, _ := newRepo(t)
+	sh(t, dir, "git", "branch", "feature")
+	for _, bad := range []string{"", "-c", "--orphan", "a..b", "x y", "-q"} {
+		if r.SwitchBranch(bad) {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+	if !r.SwitchBranch("feature") || sh(t, dir, "git", "rev-parse", "--abbrev-ref", "HEAD") != "feature" {
+		t.Fatal("a valid branch must switch")
+	}
+}
