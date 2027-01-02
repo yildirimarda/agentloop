@@ -17,15 +17,22 @@ FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e79042
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ENV DEBIAN_FRONTEND=noninteractive
+# renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.*)$
 ARG TF_VERSION=1.9.8
 # Tool versions are pinned so a rebuild gives the same image. Bump them deliberately (docker build --build-arg
 # CLAUDE_CODE_VERSION=... or edit the defaults), then run ./run.sh --selftest / --doctor. NodeSource stays pinned
 # to the Node 22 major only (its setup script is the one moving part).
+# renovate: datasource=npm depName=opencode-ai
 ARG OPENCODE_VERSION=1.19.6
+# renovate: datasource=npm depName=@anthropic-ai/claude-code
 ARG CLAUDE_CODE_VERSION=2.1.358
+# renovate: datasource=npm depName=@openai/codex
 ARG CODEX_VERSION=0.180.0
+# renovate: datasource=pypi depName=headroom-ai
 ARG HEADROOM_VERSION=0.46.0
+# renovate: datasource=pypi depName=graphifyy
 ARG GRAPHIFY_VERSION=0.9.138
+# renovate: datasource=github-releases depName=astral-sh/uv
 ARG UV_VERSION=0.14.0
 ARG ANDROID_CMDLINE_TOOLS=11076708
 ARG ANDROID_PLATFORM=35
