@@ -59,3 +59,18 @@ jobs:
 
       - name: Installer test suite
         run: bash tests/install-test.sh
+
+  # The installer must keep working on macOS's own bash 3.2 (no associative arrays, no mapfile).
+  installer-bash32:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install, update and uninstall with /bin/bash
+        run: |
+          /bin/bash --version | head -1
+          /bin/bash -n install.sh
+          d="$(mktemp -d)"
+          git -C "$d" init -q
+          /bin/bash install.sh "$d" --no-binary
+          /bin/bash install.sh "$d" --update --no-binary
+          /bin/bash install.sh "$d" --uninstall

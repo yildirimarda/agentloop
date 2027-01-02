@@ -22,4 +22,12 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
+      # REQUIRE_ORACLE: the tests that compare with the frozen bash loop fail, not skip, if it is missing
       - run: go test ./...
+        env:
+          REQUIRE_ORACLE: "1"
+      - name: race detector
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+        env:
+          REQUIRE_ORACLE: "1"
