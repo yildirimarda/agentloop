@@ -78,6 +78,7 @@ type Loop struct {
 
 	// routing of the current item
 	routed       bool
+	routeUndo    func() // clears the keys this item's routing read from the keychain
 	routeEngine  string
 	routeModel   string
 	itemRoleText string

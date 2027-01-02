@@ -27,7 +27,10 @@ func (l *Loop) RunAgent(prompt string) int {
 	CheckInterrupt() // a second session must never start after Ctrl+C
 	l.Retry.Once = l.Sess.Once
 	l.Retry.LastLog = l.Sess.LastTranscript
-	l.Retry.Rebase = func() { l.Repo.RebaseIfPRMerged() }
+	l.Retry.Rebase = func() {
+		l.Repo.Guard() // the session that just ended could write .git/config: check it before host git runs on it
+		l.Repo.RebaseIfPRMerged()
+	}
 	l.Retry.Out = func(s string) { l.println(s) }
 	l.Retry.ClockIn = func(secs int64) string { return l.now().Add(time.Duration(secs) * time.Second).Format("15:04") }
 	l.Retry.Base = l.C.Base
@@ -191,8 +194,22 @@ func (l *Loop) RouteApply(details []string) error {
 	if e != "" && e != l.C.Engine {
 		l.setEngine(e)
 		l.setModel("") // the old model id means nothing to another engine
+		cfg := &l.D.Cfg
+		a, c, o := cfg.AnthropicKey, cfg.CodexKey, cfg.OpenRouterKey
 		if err := l.EngineKeys(e); err != nil {
 			return err
+		}
+		// a key the run did not start with is read for this item only: the sessions after it do not get it
+		l.routeUndo = func() {
+			if a == "" {
+				cfg.AnthropicKey = ""
+			}
+			if c == "" {
+				cfg.CodexKey = ""
+			}
+			if o == "" {
+				cfg.OpenRouterKey = ""
+			}
 		}
 	}
 	if m != "" {
@@ -213,6 +230,10 @@ func (l *Loop) RouteRestore() {
 	}
 	l.setEngine(l.routeEngine)
 	l.setModel(l.routeModel)
+	if l.routeUndo != nil {
+		l.routeUndo()
+		l.routeUndo = nil
+	}
 	l.routed = false
 }
 

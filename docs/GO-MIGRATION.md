@@ -16,7 +16,7 @@ ownership and build time for no gain here, Python an interpreter on every host.
 
 | Go (the host loop) | Shell (runs in containers or before any binary exists) |
 |---|---|
-| everything that `run.sh` used to do | `install.sh` (it fetches the binary), `template/setup-github.sh`, the git guard written into containers, `scripts/*-quiet.sh`, `tart-verify.sh`, profile Dockerfiles |
+| everything that `run.sh` used to do | `install.sh` (it fetches the binary), `template/setup-github.sh`, the git guard written into containers, the profile scripts (`template/profiles/*/scripts/`: `gradle-quiet.sh`, `swift-quiet.sh`, `tart-verify.sh`), profile Dockerfiles |
 | prompts (embedded; `internal/prompts/tmpl`) | `template/run.sh`: a short shim that starts `.agentloop-bin/agentloop` |
 
 ## Rules (they still apply)
@@ -48,6 +48,7 @@ internal/safefs             writes into agent-writable directories (logs/) that 
 internal/ghx                gh calls in the container: PR reads and writes, waiting for a merge, CI logs
 internal/secrets            keychain and environment
 internal/strs               rune-safe string helpers
+internal/oracle             skips or fails the tests that compare with the frozen bash loop (REQUIRE_ORACLE=1)
 internal/engine             opencode, claude, codex: command lines, stream readers, transient errors
 internal/session            one agent session: watchdogs, rate limits, retries, fallback models
 internal/prompts            the prompts (templates generated once from the bash loop)

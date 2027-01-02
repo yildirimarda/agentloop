@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/yildirimarda/agentloop/internal/safefs"
 )
 
 // Exit codes of WaitForMerge, as in run.sh.
@@ -300,7 +302,7 @@ func (l *CILog) Failing(pr string, status func(string)) string {
 	}
 	_ = os.MkdirAll(dir, 0o755)
 	path := filepath.Join(dir, l.Env.Now().Format("20060102-150405")+"-cifail.txt")
-	f, err := os.Create(path)
+	f, err := safefs.Create(path)
 	if err == nil {
 		defer f.Close()
 		l.Trace = f

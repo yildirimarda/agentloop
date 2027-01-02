@@ -180,14 +180,26 @@ func (g *Gates) HostVerifyGate() {
 	}
 	// The host runs this command on the session's working tree. When the session changed a file the host
 	// itself runs (the wrapper script, the shim, ...), that code must not run before a human has looked: the
-	// PR is held for review anyway (the trusted-path hold), so the host gate is skipped.
-	args := append([]string{"diff", "--name-only", "origin/" + g.Base, "--"}, gitx.TrustedPaths...)
-	if changed := strings.Fields(strings.TrimSpace(g.Repo.Git(args...).Stdout)); len(changed) > 0 {
+	// PR is held for review anyway (the trusted-path hold), so the host gate is skipped. The check is made
+	// before every run, not only the first: the fix session that follows a red run can commit such a file too.
+	trustedChanged := func() []string {
+		args := append([]string{"diff", "--name-only", "origin/" + g.Base, "--"}, gitx.TrustedPaths...)
+		return strings.Fields(strings.TrimSpace(g.Repo.Git(args...).Stdout))
+	}
+	if changed := trustedChanged(); len(changed) > 0 {
 		g.info("host verify: skipped — this session changed " + strings.Join(changed, " ") + ", files the host runs; the PR is held for review")
 		return
 	}
+	first := true
 	g.HostVerifyFailed = g.gate("host verify", g.HostCmd, "flagging the PR blocked",
 		func(c string) execx.Result {
+			if !first {
+				if changed := trustedChanged(); len(changed) > 0 {
+					g.info("host verify: not run again — the fix session changed " + strings.Join(changed, " ") + ", files the host runs; the PR is held for review")
+					return execx.Result{Code: 1}
+				}
+			}
+			first = false
 			return g.Host.Run(execx.Cmd{Name: "bash", Args: []string{"-lc", c}, Dir: g.HostDir, Merge: true})
 		},
 		func(out string) string { return prompts.HostVerifyFix(g.Base, g.HostCmd, out) })
@@ -313,6 +325,7 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 			g.out("  the fix session made no commit — not waiting for another CI run; the PR is left as it is.")
 			return
 		}
+		g.PushAfterFix()
 	}
 }
 
