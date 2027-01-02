@@ -1,20 +1,3 @@
-#!/usr/bin/env bash
-# One-off: adds the self-hosted Renovate workflow. A session may not write under
-# .github/workflows/, so the file is created by this script. Run it from the repository
-# root on a new branch, review `git diff`, commit, and delete this script in the same commit.
-#   bash docs/pending-workflow-changes.sh [target-dir]      (default: .github/workflows)
-set -euo pipefail
-
-dir="${1:-.github/workflows}"
-mkdir -p "$dir"
-out="$dir/renovate.yml"
-
-if [ -e "$out" ]; then
-  echo "already there: $out"
-  exit 0
-fi
-
-cat > "$out" <<'EOF'
 name: renovate
 
 # Self-hosted Renovate: keeps the pinned tool versions in the Dockerfile.agent files, the base
@@ -49,5 +32,3 @@ jobs:
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: "required"
           LOG_LEVEL: info
-EOF
-echo "done: review with  git diff  (new file $out), then commit and delete this script"
