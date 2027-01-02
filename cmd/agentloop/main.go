@@ -12,6 +12,7 @@ import (
 	"github.com/yildirimarda/agentloop/internal/coverage"
 	"github.com/yildirimarda/agentloop/internal/history"
 	"github.com/yildirimarda/agentloop/internal/plan"
+	"github.com/yildirimarda/agentloop/internal/safefs"
 	"github.com/yildirimarda/agentloop/internal/skills"
 )
 
@@ -101,7 +102,7 @@ func run(args []string, out, errw io.Writer) int {
 		return runHostModes(o, s, profile, fromStamp, out, errw)
 	case "stop":
 		_ = os.MkdirAll("logs", 0o755)
-		_ = os.WriteFile("logs/.stop-request", nil, 0o644)
+		_ = safefs.WriteFile("logs/.stop-request", nil, 0o644)
 		fmt.Fprintln(out, "stop requested: the run in this checkout ends after its current item")
 		fmt.Fprintln(out, "(nothing running? the request is cleared when the next run starts)")
 		return 0

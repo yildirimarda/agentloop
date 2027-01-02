@@ -31,6 +31,7 @@ func (l *Loop) DoReplan() int {
 			url = "see it on GitHub"
 		}
 		l.println()
+		l.holdPlanPR(rp)
 		l.printf("Plan PR #%s opened: %s\n", rp, url)
 		l.println("Review and merge it yourself — plan PRs never auto-merge.")
 		l.itemPR = rp
@@ -51,4 +52,11 @@ func (l *Loop) DoReplan() int {
 		l.StopReason = "the replan session produced nothing"
 	}
 	return 1
+}
+
+// holdPlanPR makes sure a plan PR cannot merge on its own, whatever the session did: the automated label and
+// any armed auto-merge come off, and the plan label (which automerge skips) goes on.
+func (l *Loop) holdPlanPR(pr string) {
+	l.PR.Disarm(pr)
+	l.GH.AddLabel(pr, "plan")
 }

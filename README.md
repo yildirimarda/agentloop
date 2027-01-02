@@ -243,7 +243,7 @@ The loop is one static Go binary (fetched and verified by `install.sh`; there is
 | Host | Status |
 |---|---|
 | macOS | Primary. Everything is verified here (the loop, both profiles, Tart). |
-| Linux | The whole loop is tested on Ubuntu in CI (`tests/loop-test.sh` stubs only Docker, gh and the engine; git and `run.sh` are real). Real runs use the same Docker image; the author has not run a long session on a Linux desktop. |
+| Linux | The whole loop is tested on Ubuntu in CI (`tests/loop-test.sh` stubs only Docker, gh and the engine; git and `run.sh` are real). Real runs use the same Docker image; no long session has been run on a Linux desktop yet. |
 | Windows | Use **WSL2** with Docker (Docker Desktop's WSL integration, or Docker Engine inside WSL) and keep the project inside the WSL filesystem, not under `/mnt/c`. WSL2 is Linux, so it should behave like the Linux row, but it is **untested**. Native Windows (PowerShell, cmd, Git Bash) is not supported: `run.sh` is bash and the container mounts POSIX paths. |
 
 No machine of your own, or one that sleeps? `ci-proposals/agentloop-run.yml` is a

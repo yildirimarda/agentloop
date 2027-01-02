@@ -361,3 +361,30 @@ func TestPlanAdditionsAndNewSkills(t *testing.T) {
 		t.Fatalf("%d %q", n, lines)
 	}
 }
+
+// The fix session that follows a red host run can commit a file the host itself runs: the host command must
+// not run again on that tree.
+func TestHostVerifyDoesNotRerunAfterTrustedFileChange(t *testing.T) {
+	e := newGates(t)
+	e.g.HostCmd = "xcodebuild test"
+	n := 0
+	e.host.Handler = func(c execx.Cmd) execx.Result {
+		n++
+		return execx.Result{Code: 65, Stdout: "build failed\n"}
+	}
+	e.onAgent = func() {
+		os.WriteFile(filepath.Join(e.dir, "run.sh"), []byte("echo planted\n"), 0o755)
+		sh(t, e.dir, "git", "add", "-A")
+		sh(t, e.dir, "git", "commit", "-q", "-m", "fix")
+	}
+	e.g.HostVerifyGate()
+	if n != 1 {
+		t.Fatalf("the host command ran %d times, want 1", n)
+	}
+	if !e.g.HostVerifyFailed || len(e.prompts) != 1 {
+		t.Fatalf("failed=%v prompts=%d infos=%v", e.g.HostVerifyFailed, len(e.prompts), e.infos)
+	}
+	if !strings.Contains(strings.Join(e.infos, "\n"), "not run again") {
+		t.Fatalf("%v", e.infos)
+	}
+}

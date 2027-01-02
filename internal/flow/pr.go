@@ -192,7 +192,7 @@ func (p *PR) SizeHold(pr string) bool {
 		}
 		// attributes come from the base branch: the PR's own .gitattributes must not exempt its files from the cap
 		// (--source needs git 2.40; where it fails the file simply counts)
-		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "--source=origin/" + p.Base, "linguist-generated", "--", f.Path}, Dir: p.Dir})
+		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"check-attr", "--source=origin/" + p.Base, "linguist-generated", "--", f.Path}, Dir: p.Dir, Env: execx.TrustedGitEnv(p.Dir)})
 		if r.OK() {
 			if regexp.MustCompile(`: (set|true)$`).MatchString(strings.TrimRight(r.Stdout, "\n")) {
 				continue
@@ -231,7 +231,7 @@ func (p *PR) RiskHold(pr string) bool {
 		rules = append(rules, rule{regexp.MustCompile("(?i)" + globToRegexp(g).String()), true}) // a case-insensitive checkout reaches the same file
 	}
 	for _, g := range strings.Fields(p.HumanPaths) {
-		rules = append(rules, rule{globToRegexp(g), false})
+		rules = append(rules, rule{regexp.MustCompile("(?i)" + globToRegexp(g).String()), false}) // the same file on a case-insensitive checkout
 	}
 	hit, hitTrusted := "", false
 	paths, ok := p.GH.FilePathsOK(pr)
@@ -300,6 +300,7 @@ func (p *PR) EnsureAutomergeLabel(pr string) bool {
 	}
 	if has("plan") {
 		p.Flag = "plan"
+		p.GH.DisableAutoMerge(pr) // a plan PR is merged by a human: a session may have armed auto-merge
 		return false
 	}
 	if p.RiskHold(pr) {
@@ -394,7 +395,7 @@ func (p *PR) OpenFromBash(item, branch string) bool {
 func (p *PR) baseGenerated(path string) bool {
 	if p.genPatterns == nil {
 		p.genPatterns = []*regexp.Regexp{}
-		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"show", "origin/" + p.Base + ":.gitattributes"}, Dir: p.Dir})
+		r := p.Run.Run(execx.Cmd{Name: "git", Args: []string{"show", "origin/" + p.Base + ":.gitattributes"}, Dir: p.Dir, Env: execx.TrustedGitEnv(p.Dir)})
 		if r.OK() {
 			for _, l := range strings.Split(r.Stdout, "\n") {
 				f := strings.Fields(l)

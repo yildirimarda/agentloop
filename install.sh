@@ -207,6 +207,9 @@ fi
 TARGET="${TARGET:-$PWD}"
 [[ -d "$TARGET" ]] || die "target directory not found: $TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
+if [[ -f "$TARGET/install.sh" && -d "$TARGET/template/.agents" && -f "$TARGET/cmd/agentloop/main.go" ]]; then
+  die "$TARGET is the agentloop source repository itself, not a project. Give the project directory as the target."
+fi
 STAMP="$TARGET/.agentloop"
 FOREIGN=""   # managed files that are someone else's here: kept, recorded in the stamp as foreign:REL
 is_foreign() { [[ -f "$STAMP" ]] && grep -qxF "foreign:$1" "$STAMP"; }

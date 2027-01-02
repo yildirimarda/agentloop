@@ -75,6 +75,7 @@ func (l *Loop) DoInit(text string) int {
 	pr, ok := l.GH.CurrentPR()
 	l.println()
 	if ok {
+		l.holdPlanPR(pr)
 		l.itemPR = pr
 		l.ItemEnd("plan-pr")
 		l.DoneNote = fmt.Sprintf("plan PR #%s is waiting for your review", pr)

@@ -295,6 +295,12 @@ grep -q '^installed: ' <<< "$chk_out" || fail "--check did not report installed 
 [[ -e AGENTS.md.agentloop-new ]] && fail "--uninstall left .agentloop-new files behind"
 grep -q "local customisation" AGENTS.md || fail "--uninstall touched a user file (AGENTS.md)"
 [[ -e PLAN.md && -e opencode.json && -e Dockerfile.agent ]] || fail "--uninstall removed user files"
+
+# the installer refuses to run against its own source repository (a missing target defaults to the
+# current directory, so --update or --uninstall from a clone used to rewrite the clone)
+if out="$("$ROOT/install.sh" "$ROOT" --uninstall 2>&1)"; then fail "install.sh accepted its own source repository as the target"; fi
+case "$out" in *"source repository"*) ;; *) fail "refusal for the source repository is not explained: $out" ;; esac
+[[ -f "$ROOT/run.sh" && -f "$ROOT/setup-github.sh" ]] || fail "the refused uninstall still deleted files in the source repository"
 [[ -e CLAUDE.md && -e .mcp.json && -e .claude/settings.json ]] || fail "--uninstall removed merged files"
 "$ROOT/install.sh" . >/dev/null 2>&1 || fail "reinstall after --uninstall failed"
 [[ -x run.sh && -f .agentloop ]] || fail "reinstall incomplete"

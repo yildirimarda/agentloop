@@ -14,7 +14,7 @@ as it is on purpose, with the reason.
 
 | What | Why it is not proven | How to close it |
 |---|---|---|
-| Release chain: release-please, `release.yml` starting `release-binaries.yml`, four binaries, `sha256sums.txt`, `install.sh` fetching them | Checked by reading, `actionlint` and a fake release directory, not on GitHub | Look at the first release; a missed build is redone with `gh workflow run release-binaries.yml -f tag=vX.Y.Z` |
+| Release chain: release-please, `release.yml` starting `release-binaries.yml`, four binaries, `sha256sums.txt`, `install.sh` fetching them | Checked by reading, `actionlint` and a fake release directory, not on GitHub | Look at the first release; the binaries are attached a few minutes after the release, so check `gh release view vX.Y.Z --json assets` (four binaries and `sha256sums.txt`) before announcing; a missed build is redone with `gh workflow run release-binaries.yml -f tag=vX.Y.Z` |
 | macOS code signing of the darwin/arm64 binary | Whether the ad-hoc signature survives `-ldflags -s -w` is unknown | `codesign -dv` on a downloaded binary |
 | Linux end to end | The loop test runs on Ubuntu with stubs; a long session with real Docker on a Linux host never ran (container user is uid 1000, see docs/SETUP.md) | One real run on a Linux host |
 | Claude and codex engines | Real runs used opencode only; the other two went through the stubbed loop test | One real item with each |
@@ -22,7 +22,6 @@ as it is on purpose, with the reason.
 | Parity harness (`tests/parity/diff.sh`) | Last ran before the bash loop was retired; later differences are deliberate (CRLF plans, trusted git config, config restore, disarmed PRs, trusted-path holds, paginated PR reads) and were not compared | Re-run it and read the differences |
 | The first binary release | Until it exists the newest tag is the bash loop, so the "Go binary" text in README and SETUP is not fully true yet (the quick start says so) | Publish the release |
 | The new agent image in a real engine session | The image builds and `claude mcp list` shows graphify; a full item on the new image (Graphify MCP, pinned CLIs) was not run | `./run.sh --build`, then one item |
-| The installer against old tags | No end-to-end test installs an old bash-loop tag with `--ref` over a newer install | `install.sh . --update --ref <old tag>` on a scratch project |
 | Windows | Not supported: the shim is bash and the binaries are darwin and linux only | — |
 
 ### Needs the repository owner (Owner)
@@ -50,7 +49,12 @@ as it is on purpose, with the reason.
 | Prompts have no overall size cap | A prompt above the kernel's argument limit (about 128 KiB) fails to start |
 | `git worktree` and submodule projects | `.git` is a file there: the hook protection does not apply and the container cannot use them |
 | The installer checks `sha256sums.txt` of the same release, not `gh attestation verify` | Integrity against corruption, not authenticity; the command is in docs/SETUP.md |
+| The Swift and Android ARGs (`SWIFT_SHA256`, `ANDROID_CMDLINE_TOOLS`, `ANDROID_PLATFORM`, `ANDROID_BUILD_TOOLS`, `AAPT2_ARM64_SHA256`) have no `# renovate:` annotation | They are manual pins paired with checksums; a bump needs the new checksum, which Renovate cannot supply |
 | Node via NodeSource is pinned to the major (22) only; the gh apt package, Ubuntu packages and the Java/Android/Apple layers are not version-pinned | The base image is pinned by digest and Renovate moves it; the CLIs, graphify, headroom, uv and Terraform (by checksum) are pinned |
+| A run killed mid-session (SIGKILL, power loss) can leave a planted `.git/config` that the next start takes as its baseline, and the first host `git status` runs before any guard | The start-up path kills the leftover container but does not vet the config; the guard runs after every session of the new run. Inspect `.git/config` after a hard kill |
+| A reused pid keeps a stale run lock alive after a reboot or crash | The lock records the pid only; the refusal message names it, and removing `.git/agentloop.lock` (a directory) is the way out |
+| `depends:` matches by substring of the other open items' text | A short value such as `auth` holds every item that mentions it; write the whole item text |
+| A PLAN.md with no checkbox items exits 0 after printing how to format it | Kept as it was in the bash loop |
 | No `context.Context` in the Go code (cancellation is a flag plus a panic); errors are not wrapped with `%w` | A refactor across every package for no behaviour change today |
 | `writeJSON` is not byte-identical to jq `tojson`; the codex prompt is not separated by `--` | The prompts are built by the loop and never start with `-`; the JSON is only read by the loop itself |
 | `--resume` takes the first matching stash and the first ticked-open item | A work branch ticks exactly one item and the stash is named after the branch; checked, no change needed |
@@ -61,28 +65,26 @@ as it is on purpose, with the reason.
 | What | Detail |
 |---|---|
 | `internal/loop` | No unit tests of its own: the end-to-end loop test covers it |
-| `doctor` and `selftest` | Helpers are unit-tested; the checks themselves are not |
-| `Fallback` and `Escalation` in `internal/session`; a concurrent lock take-over | No dedicated tests (the `Retrier` and the watchdog flag have them now) |
+| `doctor` and `selftest` | Helpers and the plan checks are unit-tested; the Docker, git and GitHub checks and `selftest` are not (they call `exec.LookPath` directly) |
 | `tests/install-test.sh` sections that extract a function from the frozen bash loop | They test the bash copy (guard, `SETTING_KEYS`, `skill_problems`, `rate_gate`), not the Go code, which has its own unit tests |
-| Tests that compare with the frozen bash original skip when it is missing | `scripts/go.sh` sets `REQUIRE_ORACLE=1` so they fail there; the pending CI change does the same in `go-ci.yml` |
-| The `history` test is skipped where awk counts bytes (gawk on Linux) | Where it runs it compares whitespace-squeezed text |
-| Review scope | The review agents read the code; `-race` runs only once the pending CI change is applied |
+| Tests that compare with the frozen bash original skip when it is missing | `scripts/go.sh` sets `REQUIRE_ORACLE=1` so they fail there; `go-ci.yml` sets it too |
+| The `history` test is skipped where awk counts characters, not bytes (gawk in a UTF-8 locale on Linux) | Where it runs it compares whitespace-squeezed text |
+| Review scope | The review agents read the code; `-race` runs in `go-ci.yml` |
 
 ## Done
 
-Everything below was found in the review rounds and is fixed, tested where a test is possible, and merged (or in
-the current pull request).
+Everything below was found in the review rounds and is fixed, tested where a test is possible, and and merged.
 
 | Area | What was fixed |
 |---|---|
-| **Host safety model** | The host loop never runs what the agent can rewrite: read-only mounts for `.git/hooks`, `.agentloop-bin`, `.agentloop.local` and an untracked `run.sh`; a trusted git environment for host git; `.git/config` restored after every container step (allowlisted keys); uncommitted edits to trusted files reverted; no symlink following in `logs/`; session logs 0600 |
-| **PR risk policy** | New PRs are disarmed (no label, no auto-merge) until review, gates and policy pass; always-held paths (files the host runs) plus `HUMAN_PATHS`; the size hold exempts only real lockfiles, by name; the PR file list is paginated and a PR over 3000 files is held; every GitHub read fails closed; a fix session that commits nothing ends the retries |
-| **Loop edge cases** | Auto-replan result and an unreadable plan are reported; "no item can run" exits 1 when nothing ran; a detached HEAD is refused; one-off, init and replan pull the base first; `--watch-issues` reports `gh` failures; the lock is taken over atomically; branch names from outside are validated before `git switch`; a watchdog flag exists only if the kill happened; a panic cannot leave the session's overrides set |
+| **Host safety model** | The host loop never runs what the agent can rewrite: read-only mounts for `.git/hooks`, `.agentloop-bin`, `.agentloop.local` and an untracked `run.sh`; a trusted git environment for host git; `.git/config` restored after every container step (allowlisted keys); uncommitted edits to trusted files reverted; no symlink following in `logs/`; session logs 0600, the host gate does not run again on a tree whose fix session changed a trusted file, the guard runs before the rebase between retries, host writes into `logs/` use `safefs` |
+| **PR risk policy** | New PRs are disarmed (no label, no auto-merge) until review, gates and policy pass; always-held paths (files the host runs) plus `HUMAN_PATHS`; the size hold exempts only real lockfiles, by name; the PR file list is paginated and a PR over 3000 files is held; every GitHub read fails closed; a fix session that commits nothing ends the retries, armed auto-merge is removed as soon as the session's PR is seen (not after the gates), plan PRs are disarmed and labelled `plan` by the host, `HUMAN_PATHS` match case-insensitively |
+| **Loop edge cases** | Auto-replan result and an unreadable plan are reported; "no item can run" exits 1 when nothing ran; a detached HEAD is refused; one-off, init and replan pull the base first; `--watch-issues` reports `gh` failures; the lock is taken over atomically; branch names from outside are validated before `git switch`; a watchdog flag exists only if the kill happened; a panic cannot leave the session's overrides set, a CI fix session's commit is pushed by the host, keys read for a routed engine are dropped after that item |
 | **CI waiting** | Failure states (`startup_failure`, `stale`, `action_required`) count as failures; the wait resets its failure memory; comments and PR reads are paginated; the fallback auto-merge watcher also waits for queued workflow runs and reads 100 check runs |
 | **Engines and sessions** | Incremental transcript reading, stop-once watchdog, flag-file fallback, `Retry-After` in any case and as an HTTP date, bounded JSON depth, overrides built with `json.Marshal`, retry logic tested |
 | **Config and doctor** | Option-like values rejected, number caps, atomic validated `--save`, JSONC-aware model lookup, scoped probe tokens, `check-ignore`, git version warning, profile-name filter, random suffixes from `crypto/rand`, volume slug independent of the locale |
 | **Prompts** | A renamed optional block is left alone instead of panicking; every combination of the optional parts renders (tested) |
-| **Installer** | Foreign files survive `--update` and `--uninstall`; the old bash loop is refused; atomic binary and JSON writes; the stamp keeps the binary release; `--only` keeps the old version; releases only (no pre-release); commit refs; ssh URLs; download versus missing-asset notes; https-only download; a note for `AGENTLOOP_BIN_BASE_URL`; a note when a clone is not at a release tag |
+| **Installer** | Foreign files survive `--update` and `--uninstall`; the old bash loop is refused; atomic binary and JSON writes; the stamp keeps the binary release; `--only` keeps the old version; releases only (no pre-release); commit refs; ssh URLs; download versus missing-asset notes; https-only download; a note for `AGENTLOOP_BIN_BASE_URL`; a note when a clone is not at a release tag, refuses its own source repository as a target, an older tag installs over a newer one without errors (checked by hand with `--ref v0.21.0`) |
 | **Image and volumes** | Base image pinned by digest, `pipefail`, tool versions pinned (Terraform checked against its checksum), Graphify MCP registered in the image and an empty `.mcp.json` shipped (the installer migrates the old entry), per-project Docker volumes (the old shared `agent-venv`, `agent-cache` and `agent-claude-home` are removed), `enforce_admins=true` by default |
 | **Templates and CI files** | Action references pinned by SHA (also in the template workflows), release-please pinned, automerge label re-read, hosted-runner proposal installs from the project's own release instead of `main`, workflow snippets shellcheck-clean, self-hosted Renovate (weekly, `RENOVATE_TOKEN`, merges itself when `ci` is green; the token expires at most a year after it was made and has to be renewed) for tool versions, base image digest and action SHAs, oracle-required and `-race` Go CI, macOS bash 3.2 installer job |
 | **Docs** | README, SETUP (stop messages, protection layers, hook managers, config restore, git version, size-hold list, binary download, volumes, image pinning, `enforce_admins`, exit codes, host verify), ENGINES, GO-MIGRATION, PARITY, usage text, PLAN template |

@@ -340,6 +340,10 @@ func (l *Loop) Plan() int {
 			l.NudgeUncommitted(item)
 			// Verify against GitHub first: a PR for this branch = work definitely happened.
 			pr, _ = l.GH.CurrentPR()
+			if pr != "" {
+				// the gates below take minutes: a PR the session opened armed must not merge meanwhile
+				l.PR.Disarm(pr)
+			}
 			if pr != "" || l.Repo.MadeCommits() {
 				l.G.VerifyGate(item)
 				l.G.ItemVerifyGate(item, l.ItemVerify)
