@@ -59,10 +59,13 @@ jobs:
           # read repo settings with the PAT — allow_auto_merge is only visible
           # with push access, which the workflow token may lack
           allow="$(GH_TOKEN="$MERGE_TOKEN" gh api "repos/$REPO" --jq '.allow_auto_merge // false' 2>/dev/null || echo false)"
-          if [ "$allow" = "true" ]; then
+          # native auto-merge waits for the required checks only when branch protection requires some: without them
+          # (setup-github.sh could not set it, a wrong check name) `gh pr merge --auto` merges at once
+          req="$(GH_TOKEN="$MERGE_TOKEN" gh api "repos/$REPO/branches/$BASE" --jq '(.protection.required_status_checks.contexts // []) | length' 2>/dev/null || echo 0)"
+          if [ "$allow" = "true" ] && [ "${req:-0}" -gt 0 ]; then
             GH_TOKEN="$MERGE_TOKEN" gh pr merge --auto --squash "$PR" --repo "$REPO"
           else
-            echo "no auto-merge on this repo — watching this PR's checks instead"
+            echo "no auto-merge, or no required checks on $BASE — watching this PR's checks instead"
             # NOT gh pr checks --watch: that waits for ALL checks including
             # THIS job, i.e. it deadlocks on itself. Poll the check-runs REST
             # API instead (stable shape), excluding our own job ("enable").
@@ -115,4 +118,5 @@ jobs:
           MERGE_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.ref }}
           RUN_ID: ${{ github.run_id }}

@@ -164,7 +164,11 @@ else
   exit 1
 fi
 
-CONTEXTS_JSON="$(printf '"%s",' "${CHECK_LIST[@]}")"
+CONTEXTS_JSON=""
+for c in "${CHECK_LIST[@]}"; do   # a check name may hold a quote or a backslash: escape it for JSON
+  c="${c//\\/\\\\}"; c="${c//\"/\\\"}"
+  CONTEXTS_JSON="$CONTEXTS_JSON\"$c\","
+done
 CONTEXTS_JSON="[${CONTEXTS_JSON%,}]"
 
 echo "repo:            $REPO"
@@ -173,7 +177,7 @@ echo
 if [[ "${AGENTLOOP_YES:-}" == "1" ]]; then
   echo "AGENTLOOP_YES=1 — proceeding without confirmation."
 else
-  read -rp "This will lock down $BASE and enable auto-merge. Continue? [y/N] " ans
+  read -rp "This will lock down $BASE and enable auto-merge. Continue? [y/N] " ans || { echo; echo "aborted (no terminal to ask on: set AGENTLOOP_YES=1 to proceed)."; exit 1; }
   [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "aborted."; exit 0; }
 fi
 
@@ -232,10 +236,13 @@ set -e
 
 echo
 echo "> labels"
-gh label create automated --color 0e8a16 --description "Opened by the agent, auto-merge when green" --force >/dev/null
-gh label create blocked   --color d93f0b --description "Agent is stuck, needs a human" --force >/dev/null
-gh label create plan      --color 1d76db --description "Change to PLAN.md, review before merging" --force >/dev/null
-echo "  OK  automated, blocked, plan"
+if gh label create automated --color 0e8a16 --description "Opened by the agent, auto-merge when green" --force >/dev/null \
+  && gh label create blocked --color d93f0b --description "Agent is stuck, needs a human" --force >/dev/null \
+  && gh label create plan --color 1d76db --description "Change to PLAN.md, review before merging" --force >/dev/null; then
+  echo "  OK  automated, blocked, plan"
+else
+  echo "  WARN could not create the labels (does the token have Issues write access?): create automated, blocked and plan by hand" >&2
+fi
 
 cat <<'EOF'
 

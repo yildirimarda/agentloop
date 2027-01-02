@@ -237,5 +237,6 @@ func TrustedGitEnv(dir string) []string {
 		add("core.hooksPath", dir+"/.git/hooks")
 	}
 	add("core.fsmonitor", "false")
-	return append(env, "GIT_CONFIG_COUNT="+strconv.Itoa(n))
+	// replace refs (.git/refs/replace, writable by a session) must not change what the host's git shows
+	return append(env, "GIT_NO_REPLACE_OBJECTS=1", "GIT_CONFIG_COUNT="+strconv.Itoa(n))
 }

@@ -52,6 +52,12 @@ type Gates struct {
 	RunAgent func(prompt string) int
 	// Recheck re-applies the risk policy to a PR a fix session pushed to; true = held (the label is gone).
 	Recheck func(pr string) bool
+	// Disarm takes the automated label and auto-merge off a PR before a fix or conflict session runs on it,
+	// and Rearm puts them back once the session is through and the PR is not held (false = not armed: held or
+	// blocked). Without the disarm GitHub would merge whatever the session pushes as soon as CI is green,
+	// before the host has looked at it. Both nil in tests that do not care.
+	Disarm func(pr string)
+	Rearm  func(pr string) bool
 	// Check unwinds the run when it was interrupted (nil in tests).
 	Check func()
 	// EscalateOn and EscalateOff bracket a fix session: it runs on the stronger model.
@@ -64,7 +70,9 @@ type Gates struct {
 	FailLog func(pr string) string
 
 	VerifyFailed, ItemVerifyFailed, HostVerifyFailed bool
+	HostVerifySkipped                                bool // the host command was not run again: a fix session changed a file the host runs
 	AwaitRC, AwaitFixes, AwaitSyncs                  int
+	disarmed                                         bool // the PR was disarmed for the running fix or conflict session
 }
 
 func (g *Gates) info(s string) {
@@ -170,7 +178,7 @@ func (g *Gates) ItemVerifyGate(item, cmd string) {
 
 // HostVerifyGate is host_verify_gate: HOST_VERIFY_CMD on the host, after the Docker gate is green.
 func (g *Gates) HostVerifyGate() {
-	g.HostVerifyFailed = false
+	g.HostVerifyFailed, g.HostVerifySkipped = false, false
 	if g.HostCmd == "" {
 		return
 	}
@@ -182,7 +190,12 @@ func (g *Gates) HostVerifyGate() {
 	// itself runs (the wrapper script, the shim, ...), that code must not run before a human has looked: the
 	// PR is held for review anyway (the trusted-path hold), so the host gate is skipped. The check is made
 	// before every run, not only the first: the fix session that follows a red run can commit such a file too.
+	// origin/<base> is a ref under .git that a session can rewrite: it is fetched again (in the container, as
+	// elsewhere) before every comparison, and a failed fetch counts as "changed" (fail closed).
 	trustedChanged := func() []string {
+		if g.D != nil && !g.D.InContainer("git", "fetch", "-q", "origin", g.Base).OK() {
+			return []string{"(origin/" + g.Base + " could not be refreshed)"}
+		}
 		args := append([]string{"diff", "--name-only", "origin/" + g.Base, "--"}, gitx.TrustedPaths...)
 		return strings.Fields(strings.TrimSpace(g.Repo.Git(args...).Stdout))
 	}
@@ -196,6 +209,7 @@ func (g *Gates) HostVerifyGate() {
 			if !first {
 				if changed := trustedChanged(); len(changed) > 0 {
 					g.info("host verify: not run again — the fix session changed " + strings.Join(changed, " ") + ", files the host runs; the PR is held for review")
+					g.HostVerifySkipped = true
 					return execx.Result{Code: 1}
 				}
 			}
@@ -254,6 +268,7 @@ func (g *Gates) SyncPRBranch(pr, desc string) bool {
 	conflicts := strings.Join(indented, "\n")
 	g.info("conflicts with " + g.Base + " in:")
 	g.out(conflicts)
+	g.disarm(pr)
 	g.fix(prompts.Conflict(g.Skills, g.Base, desc, pr, conflicts))
 	if g.Repo.Git("rev-parse", "-q", "--verify", "MERGE_HEAD").OK() || strings.TrimSpace(g.Repo.Git("diff", "--name-only", "--diff-filter=U").Stdout) != "" {
 		g.Repo.Git("merge", "--abort")
@@ -287,11 +302,12 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 			g.out(Rule)
 			g.out(fmt.Sprintf("PR #%s is out of date with %s — sync attempt %d/%d", pr, g.Base, g.AwaitSyncs, g.CIRetries))
 			g.out(Rule)
+			g.disarmed = false
 			if !g.SyncPRBranch(pr, desc) {
 				g.AwaitRC, g.AwaitSyncs = ghx.NeedsUpdate, g.CIRetries
 				return
 			}
-			if g.held(pr) {
+			if g.held(pr) || !g.rearm(pr) {
 				return
 			}
 			continue
@@ -317,16 +333,44 @@ func (g *Gates) AwaitMergeAndAutofix(pr, desc string) {
 		if log == "" {
 			log = "<log unavailable — reproduce locally>"
 		}
+		g.disarmed = false
+		g.disarm(pr)
 		g.fix(prompts.CIFix(g.Skills, desc, pr, log))
-		if g.held(pr) {
-			return
-		}
 		if headAfter := strings.TrimSpace(g.Repo.Git("rev-parse", "HEAD").Stdout); headBefore != "" && headAfter == headBefore {
+			if g.held(pr) {
+				return
+			}
 			g.out("  the fix session made no commit — not waiting for another CI run; the PR is left as it is.")
+			if g.disarmed {
+				g.out("  (the 'automated' label was taken off while the session ran — add it back to let the PR merge.)")
+			}
 			return
 		}
-		g.PushAfterFix()
+		g.PushAfterFix() // pushed before the policy is checked: the check must see what GitHub will merge
+		if g.held(pr) || !g.rearm(pr) {
+			return
+		}
 	}
+}
+
+func (g *Gates) disarm(pr string) {
+	if g.Disarm != nil {
+		g.Disarm(pr)
+		g.disarmed = true
+	}
+}
+
+// rearm puts the automerge label back after a session; false = the PR is held or blocked and the wait ends.
+func (g *Gates) rearm(pr string) bool {
+	if !g.disarmed || g.Rearm == nil {
+		return true
+	}
+	g.disarmed = false
+	if g.Rearm(pr) {
+		return true
+	}
+	g.AwaitRC = ghx.TimedOut
+	return false
 }
 
 // held re-checks the risk policy after a session changed the PR; a held PR ends the wait.

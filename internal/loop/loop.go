@@ -135,7 +135,7 @@ func (l *Loop) budgetReached() bool {
 	}
 	var b float64
 	fmt.Sscanf(l.C.MaxCost, "%f", &b)
-	return l.Sess.RunCost > 0 && l.Sess.RunCost >= b
+	return b > 0 && l.Sess.RunCost > 0 && l.Sess.RunCost >= b // a budget of 0 means no limit
 }
 
 func round4(x float64) float64 { return math.Round(x*10000) / 10000 }

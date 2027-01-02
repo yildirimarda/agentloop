@@ -11,8 +11,9 @@
 #                        branch). Only relevant in remote mode.
 #   --repo URL           agentloop repo URL (default baked below; also
 #                        AGENTLOOP_REPO env var)
-#   --update             refresh an existing install (requires the .agentloop
-#                        stamp; managed files are replaced, yours are not)
+#   --update             refresh an existing install (managed files are
+#                        replaced, yours are not; without the .agentloop stamp
+#                        it behaves as a fresh install)
 #   --force              skip the already-installed and not-a-git-repo guards
 #   --model ID           set opencode.json "model". A plain vendor/model id gets
 #                        the openrouter/ prefix; an id that already starts with
@@ -207,8 +208,8 @@ fi
 TARGET="${TARGET:-$PWD}"
 [[ -d "$TARGET" ]] || die "target directory not found: $TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
-if [[ -f "$TARGET/install.sh" && -d "$TARGET/template/.agents" && -f "$TARGET/cmd/agentloop/main.go" ]]; then
-  die "$TARGET is the agentloop source repository itself, not a project. Give the project directory as the target."
+if (( UNINSTALL )) && [[ -f "$TARGET/install.sh" && -d "$TARGET/template/.agents" && -f "$TARGET/cmd/agentloop/main.go" ]]; then
+  die "$TARGET is the agentloop source repository itself (it carries its own dogfood install): --uninstall would delete its run.sh and setup-github.sh. Give the project directory as the target."
 fi
 STAMP="$TARGET/.agentloop"
 FOREIGN=""   # managed files that are someone else's here: kept, recorded in the stamp as foreign:REL
@@ -260,7 +261,7 @@ if (( UNINSTALL )); then
   while IFS= read -r pf; do
     [[ -n "$pf" && -e "$TARGET/$pf" ]] || continue
     if is_foreign "$pf"; then note "kept      $pf (it was never agentloop's)"; continue; fi
-    [[ "$pf" == /* || "$pf" == *..* ]] && continue   # a stamp is data: never delete outside the project
+    case "$pf" in /*|../*|*/../*|*/..|..) continue ;; esac   # a stamp is data: never delete outside the project
     if (( DRY )); then note "[dry] remove  $pf"; else rm -f "$TARGET/$pf"; note "removed   $pf"; fi
   done < <({ grep '^profile-file:' "$STAMP" 2>/dev/null || true; } | cut -d: -f2-)
   while IFS= read -r nf; do

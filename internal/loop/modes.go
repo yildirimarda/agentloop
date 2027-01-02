@@ -39,7 +39,6 @@ func (l *Loop) DoLintPlan() int {
 	l.info(fmt.Sprintf("%d open item(s), session model: %s", remaining, model))
 	l.ItemBegin("lint", "lint-plan")
 	l.RunAgent(prompts.Lint())
-	l.setModel(keep)
 	if l.Repo.Dirty() {
 		l.println()
 		l.println("  the lint session changed files although it was told not to — putting them back:")
@@ -50,7 +49,8 @@ func (l *Loop) DoLintPlan() int {
 		l.Repo.Git("clean", "-fdq")
 	}
 	l.ItemOutcome = "linted"
-	l.ItemEnd("linted")
+	l.ItemEnd("linted") // records the model that ran, so restore after
+	l.setModel(keep)
 	l.println()
 	l.println("--lint-plan changes nothing: rewrite the weak items yourself, or run --replan for a plan PR.")
 	return 0
@@ -166,7 +166,11 @@ func (l *Loop) WatchIssues(label string, pass []string) int {
 			if code != 0 {
 				l.info(fmt.Sprintf("the --issue %s run ended with exit code %d (the issue will not be retried)", n, code))
 			}
-			l.Repo.Git("switch", l.C.Base, "--quiet")
+			if !l.Repo.Git("switch", l.C.Base, "--quiet").OK() {
+				// the next iteration would run the working tree's run.sh from whatever branch the session left
+				l.info(fmt.Sprintf("--watch-issues: could not switch back to %s after the --issue %s run; stopping", l.C.Base, n))
+				return 1
+			}
 			url := ""
 			for _, line := range strings.Split(l.D.GH("pr", "list", "--state", "all", "--limit", "200", "--json", "url,headRefName", "-q",
 				`.[] | select(.headRefName | startswith("issue/`+n+`-")) | .url`).Stdout, "\n") {

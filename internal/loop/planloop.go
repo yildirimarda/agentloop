@@ -141,10 +141,10 @@ func (l *Loop) resumePrepare(snap string) (item string, rc int) {
 func openLine(s string) bool { return plan.Parse(s).Remaining() == 1 }
 func doneLine(s string) bool { return plan.Parse(s).DoneCount() == 1 }
 func openText(s string) string {
-	return strings.TrimLeft(strings.TrimPrefix(strings.TrimLeft(s, " \t"), "- [ ]"), " \t")
+	return strings.TrimLeft(strings.TrimPrefix(strings.TrimLeft(strings.TrimRight(s, "\r"), " \t"), "- [ ]"), " \t")
 }
 func doneText(s string) string {
-	t := strings.TrimLeft(s, " \t")
+	t := strings.TrimLeft(strings.TrimRight(s, "\r"), " \t")
 	t = strings.TrimPrefix(strings.TrimPrefix(t, "- [x]"), "- [X]")
 	return strings.TrimLeft(t, " \t")
 }
@@ -181,6 +181,7 @@ func (l *Loop) Plan() int {
 	defer os.Remove(snap)
 	defer os.Remove(skillSnap)
 	completed, totalAdded := 0, 0
+	opened := 0    // PRs opened under --no-wait (not merged, so not counted as completed)
 	stuck := false // open items exist but none can run
 	l.blocked = nil
 	os.Remove(l.C.StopFile) // a request left from an earlier run must not stop this one
@@ -355,7 +356,11 @@ func (l *Loop) Plan() int {
 				}
 				if l.G.HostVerifyFailed && pr != "" {
 					l.GH.AddLabel(pr, "blocked")
-					l.GH.Comment(pr, "Host verification (`"+l.C.HostVerifyCmd+"`) is still red after one fix session. Labelled blocked: no CI covers this gate.")
+					if l.G.HostVerifySkipped {
+						l.GH.Comment(pr, "Host verification (`"+l.C.HostVerifyCmd+"`) was not run again: the fix session changed a file the host runs, so a human has to look at this PR. Labelled blocked: no CI covers this gate.")
+					} else {
+						l.GH.Comment(pr, "Host verification (`"+l.C.HostVerifyCmd+"`) is still red after one fix session. Labelled blocked: no CI covers this gate.")
+					}
 				}
 				break
 			}
@@ -423,6 +428,7 @@ func (l *Loop) Plan() int {
 			l.info("--no-wait: continuing without waiting for the merge")
 			l.info("note: PLAN.md on " + l.C.Base + " is stale; this item is skipped for the rest of the run")
 			l.SkipItems = append(l.SkipItems, item)
+			opened++
 			l.ItemEnd("opened")
 			l.taskBanner("stop", fmt.Sprintf("PR #%s opened, not waiting (--no-wait)", pr))
 			continue
@@ -589,7 +595,7 @@ func (l *Loop) Plan() int {
 		l.StopReason = "a PR needs a human (--continue-on-blocked kept the run going)"
 		return 1
 	}
-	if stuck && completed == 0 {
+	if stuck && completed == 0 && opened == 0 {
 		// nothing ran and nothing can: say so in the exit code (a finished plan stays 0; so does a run that
 		// did some work before it ran out of runnable items)
 		l.StopReason = "no item can run: every open item is blocked or waits on a dependency"

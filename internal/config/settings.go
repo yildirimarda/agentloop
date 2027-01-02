@@ -188,9 +188,12 @@ func (s *Settings) profileKey(profile, k, v string, warn io.Writer) {
 		return
 	}
 	if !s.explicit[k] && s.v[k] == s.dflt[k] {
-		s.v[k] = Unquote(strings.TrimSuffix(v, "\r"))
+		s.v[k] = Unquote(TrimValue(v))
 	}
 }
+
+// ValidModel reports whether s looks like a model id (the check MODEL and friends get).
+func ValidModel(s string) bool { return reModel.MatchString(s) }
 
 var (
 	rePlatform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$`)
@@ -216,6 +219,9 @@ func (s *Settings) Validate() error {
 		if !wholeNumber.MatchString(s.v[k]) {
 			return fmt.Errorf("%s must be a whole number (got '%s')", k, s.v[k])
 		}
+	}
+	if s.v["LOOP_REPEAT"] == "1" {
+		return fmt.Errorf("LOOP_REPEAT must be 0 (off) or at least 2: 1 would end a session on any single tool call (got '1')")
 	}
 	for _, k := range []string{"TIMEOUT_MIN", "STALL_MIN", "WATCH_MIN", "RETRY_WAIT"} {
 		if n, _ := strconv.Atoi(s.v[k]); n > 1000000 { // minutes and seconds this large overflow a time.Duration

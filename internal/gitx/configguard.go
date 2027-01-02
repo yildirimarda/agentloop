@@ -57,6 +57,8 @@ func (r *Repo) remoteNames() map[string]bool {
 // uncommitted edits to the files the host runs.
 func (r *Repo) Guard() {
 	r.RestoreConfig()
+	r.ClearHiddenFlags()
+	r.DropReplaceRefs()
 	r.RestoreTrustedFiles()
 }
 
@@ -124,3 +126,40 @@ func (r *Repo) RestoreTrustedFiles() {
 // git pathspecs and loop globs at once: a * matches across directories.
 var TrustedPaths = []string{"setup-github.sh", "run.sh", "Dockerfile.agent", "opencode.json", ".claude/*", ".mcp.json",
 	".agentloop*", "profiles/*", ".github/*", "scripts/tart-verify.sh", "scripts/gradle-quiet.sh", "scripts/swift-quiet.sh"}
+
+// ClearHiddenFlags clears skip-worktree and assume-unchanged on every tracked file: a session can set them
+// so that edits to a file the host runs never show in git diff or git status.
+func (r *Repo) ClearHiddenFlags() {
+	var hidden []string
+	for _, e := range strings.Split(r.Git("ls-files", "-v", "-z").Stdout, "\x00") {
+		if len(e) < 3 {
+			continue
+		}
+		if c := e[0]; c == 'S' || (c >= 'a' && c <= 'z') {
+			hidden = append(hidden, e[2:])
+		}
+	}
+	if len(hidden) == 0 {
+		return
+	}
+	for i := 0; i < len(hidden); i += 200 {
+		j := min(i+200, len(hidden))
+		// one flag per call: git honours only the last of the two options when they are combined
+		for _, flag := range []string{"--no-skip-worktree", "--no-assume-unchanged"} {
+			r.Git(append([]string{"update-index", flag, "--"}, hidden[i:j]...)...)
+		}
+	}
+	r.info("a session marked tracked files skip-worktree or assume-unchanged — flags cleared: " + strings.Join(hidden, " "))
+}
+
+// DropReplaceRefs deletes refs/replace/*: a replace ref makes git show other content for an object, which
+// hides a changed file from git diff.
+func (r *Repo) DropReplaceRefs() {
+	refs := strings.Fields(r.gitOut("for-each-ref", "--format=%(refname)", "refs/replace"))
+	for _, ref := range refs {
+		r.Git("update-ref", "-d", ref)
+	}
+	if len(refs) > 0 {
+		r.info("a session created replace refs — removed")
+	}
+}

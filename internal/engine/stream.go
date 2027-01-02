@@ -164,19 +164,28 @@ func ViewLines(e *Obj) []string {
 // messages' usage (the final "result" event repeats those tokens, so it is not counted here).
 func SessionTokens(log string) int {
 	var t float64
+	seen := map[string]bool{}
 	for _, e := range Events(log) {
-		t += eventTokens(e)
+		t += eventTokens(e, seen)
 	}
 	return int(math.Floor(t))
 }
 
-func eventTokens(e *Obj) float64 {
+// eventTokens counts one event; a claude message split into several assistant events (one per content
+// block) shares its id and usage, so seen makes it count once.
+func eventTokens(e *Obj, seen map[string]bool) float64 {
 	switch ToString(Get(e, "type")) {
 	case "step_finish":
 		return Num(Get(e, "part", "tokens", "total"))
 	case "turn.completed":
 		return Num(Get(e, "usage", "input_tokens")) + Num(Get(e, "usage", "output_tokens"))
 	case "assistant":
+		if id := ToString(Or(Get(e, "message", "id"), "")); id != "" {
+			if seen[id] {
+				return 0
+			}
+			seen[id] = true
+		}
 		return Num(Get(e, "message", "usage", "input_tokens")) + Num(Get(e, "message", "usage", "output_tokens"))
 	}
 	return 0
