@@ -55,4 +55,7 @@ For `blocked`, replace the middle sections with: what you tried, what
 happened (the exact error), and what you need from a human.
 
 Title: a Conventional Commit (`feat: ...`, `fix: ...`). It becomes the
-squash-merge commit and drives the release notes.
+squash-merge commit and drives the release notes. Pass it with `--title`:
+`gh pr create --fill` on a branch with more than one commit titles the PR with
+the branch name (the loop repairs such a title when it labels the PR, but do
+not rely on it).

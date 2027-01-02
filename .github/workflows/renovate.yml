@@ -3,7 +3,9 @@ name: renovate
 # Self-hosted Renovate: keeps the pinned tool versions in the Dockerfile.agent files, the base
 # image digest and the action SHAs current (config: renovate.json). It needs the repository
 # secret RENOVATE_TOKEN, a fine-grained personal access token for this repository only with
-# Contents and Pull requests set to read and write. The default GITHUB_TOKEN is not enough:
+# Contents, Pull requests and Workflows set to read and write (action SHA updates change files under
+# .github/workflows/, and GitHub refuses that push without the Workflows permission). The default
+# GITHUB_TOKEN is not enough:
 # pull requests it opens do not start CI.
 
 on:

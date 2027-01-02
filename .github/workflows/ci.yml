@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0   # the image step below diffs against the pull request base
 
       - name: Install shellcheck
         run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck
@@ -59,6 +61,40 @@ jobs:
 
       - name: Installer test suite
         run: bash tests/install-test.sh
+
+      # A bump of a pinned tool (Renovate, or by hand) must not break the agent image: build it and run
+      # every tool once. Only when a Dockerfile.agent changes, so most pull requests skip it.
+      - name: Does this change the agent image?
+        id: img
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=false
+          if [ -n "$BASE_SHA" ] && [ -n "$(git diff --name-only "$BASE_SHA" HEAD -- Dockerfile.agent template/Dockerfile.agent)" ]; then
+            changed=true
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - name: Build the agent image
+        if: steps.img.outputs.changed == 'true'
+        run: docker build -t agent-ci - < template/Dockerfile.agent
+
+      - name: Run every pinned tool once
+        if: steps.img.outputs.changed == 'true'
+        run: |
+          docker run --rm agent-ci bash -c '
+            set -e
+            opencode --version
+            claude --version
+            codex --version
+            headroom --version
+            graphify --help > /dev/null
+            /opt/graphify/bin/python -c "import graphify.serve"
+            terraform version
+            uv --version
+            gh --version
+            git --version
+          '
 
   # The installer must keep working on macOS's own bash 3.2 (no associative arrays, no mapfile).
   installer-bash32:
